@@ -917,17 +917,18 @@ const SEC=(()=>{
   function startApp(){if(started)return;started=true;const t=document.getElementById('appMain');const sc=document.createElement('script');sc.textContent=t.textContent;document.body.appendChild(sc);
     if(key){watch();nag()}}
   function lockScreen(){addCss();const d=document.createElement('div');d.id='secLock';
-    d.innerHTML=`<form class="secbox" id="secUnlock" autocomplete="off"><img class="seclogo" alt="Schullogo" src="${logo()}"><h2 style="text-align:center">SchulApp gesperrt</h2><p style="text-align:center">PIN eingeben, um die Daten auf diesem Gerät zu entschlüsseln.</p>
-      ${pinField('secPin','PIN')}<div class="secerr" id="secErr" aria-live="polite"></div><button class="secbtn" type="submit">Entsperren</button><button class="secbtn alt" type="button" id="secForgot">PIN vergessen?</button></form>`;
+    d.innerHTML=`<form class="secbox" id="secUnlock" autocomplete="off"><img class="seclogo" alt="Schullogo" src="${logo()}"><h2 style="text-align:center">SchulApp gesperrt</h2><p style="text-align:center">Passwort eingeben, um die Daten auf diesem Gerät zu entschlüsseln.</p>
+      ${pinField('secPin','Passwort')}<div class="secerr" id="secErr" aria-live="polite"></div><button class="secbtn" type="submit">Entsperren</button><button class="secbtn alt" type="button" id="secForgot">Passwort vergessen?</button></form>`;
     document.body.appendChild(d);setTimeout(()=>{const i=document.getElementById('secPin');i&&i.focus()},80);
     d.querySelector('#secUnlock').addEventListener('submit',async e=>{e.preventDefault();const err=document.getElementById('secErr'),inp=document.getElementById('secPin');
       if(Date.now()<waitUntil){err.textContent=`Bitte ${Math.ceil((waitUntil-Date.now())/1000)} Sekunden warten.`;return}
       err.textContent='Entschlüssele …';const o=blob();
-      try{const sl=unb64(o.salt),k=await derive(inp.value,sl,o.iter);mem=await dec(k,o);key=k;salt=sl;fails=0;d.remove();last=Date.now();startApp()}
-      catch(x){fails++;if(fails>=5){waitUntil=Date.now()+30000*Math.pow(2,fails-5)}err.textContent=fails>=5?'Falsche PIN. Kurze Wartezeit vor dem nächsten Versuch.':'Falsche PIN.';inp.value='';const b=d.querySelector('.secbox');b.classList.remove('secshake');void b.offsetWidth;b.classList.add('secshake');inp.focus()}});
+      try{const sl=unb64(o.salt),k=await derive(inp.value,sl,o.iter);mem=await dec(k,o);key=k;salt=sl;fails=0;const short=inp.value.length<MINLEN;d.remove();last=Date.now();startApp();if(short)setTimeout(shortPw,500)}
+      catch(x){fails++;if(fails>=5){waitUntil=Date.now()+30000*Math.pow(2,fails-5)}err.textContent=fails>=5?'Falsches Passwort. Kurze Wartezeit vor dem nächsten Versuch.':'Falsches Passwort.';inp.value='';const b=d.querySelector('.secbox');b.classList.remove('secshake');void b.offsetWidth;b.classList.add('secshake');inp.focus()}});
     d.querySelector('#secForgot').addEventListener('click',forgot)}
-  function forgot(){modal(`<h2>PIN vergessen</h2><p>Ohne PIN lassen sich die Daten auf diesem Gerät nicht entschlüsseln – auch nicht von der Schule oder der Systembetreuung.</p>
-      <p>Du kannst die App leeren und danach eine <b>Sicherung einlesen</b>. Dafür brauchst du die PIN, die beim Erstellen dieser Sicherung galt.</p>
+  function shortPw(){modal(`<h2>Passwort verlängern</h2><p>Dein Passwort hat weniger als 12 Zeichen. Bevor deine Daten auf dem Schulserver gesichert werden, braucht es ein längeres Passwort, z. B. vier Wörter: Kreide-Pausenhof-Tafel-Mappe.</p><button class="secbtn" id="secGo">Jetzt ändern</button><button class="secbtn alt" id="secCancel">Später</button>`);document.getElementById('secGo').onclick=changePin;document.getElementById('secCancel').onclick=closeModal}
+  function forgot(){modal(`<h2>Passwort vergessen</h2><p>Ohne Passwort lassen sich die Daten auf diesem Gerät nicht entschlüsseln – auch nicht von der Schule oder der Systembetreuung.</p>
+      <p>Du kannst die App leeren und danach eine <b>Sicherung einlesen</b>. Dafür brauchst du das Passwort, das beim Erstellen dieser Sicherung galt.</p>
       <div class="secerr" id="secE2"></div><button class="secbtn red" id="secWipe">Daten auf diesem Gerät löschen</button><button class="secbtn alt" id="secBack">Zurück</button>`);
     document.getElementById('secBack').onclick=closeModal;
     const w=document.getElementById('secWipe');w.onclick=()=>{if(!w.dataset.sure){w.dataset.sure='1';w.textContent='Wirklich löschen? Nochmal tippen';return}ls.del(EK);ls.del(KEY);setMeta({lastBackup:null});location.reload()}}
@@ -954,38 +955,38 @@ const SEC=(()=>{
     modal(`<h2>Sicherheit und Sicherung</h2>
       <div class="secrow"><span>App-Sperre</span><b>${on()?'an · '+mins()+' Min.':'aus'}</b></div>
       <div class="secrow"><span>Letzte Sicherung</span><b>${esc(lbt)}</b></div>
-      <p style="margin-top:12px">${on()?'Die Daten sind auf diesem Gerät mit deiner PIN verschlüsselt.':'Ohne App-Sperre liegen die Daten unverschlüsselt im Browser-Speicher dieses Geräts. Vor echten Schülerdaten einschalten.'}</p>
+      <p style="margin-top:12px">${on()?'Die Daten sind auf diesem Gerät mit deinem Passwort verschlüsselt.':'Ohne App-Sperre liegen die Daten unverschlüsselt im Browser-Speicher dieses Geräts. Vor echten Schülerdaten einschalten.'}</p>
       ${on()?`<label for="secMin">Automatisch sperren nach</label><select id="secMin">${[2,5,10,15,30].map(n=>`<option value="${n}" ${n===mins()?'selected':''}>${n} Minuten ohne Nutzung</option>`).join('')}</select>
         <button class="secbtn" id="secLockNow">Jetzt sperren</button>`:`<button class="secbtn" id="secSetup">App-Sperre einrichten</button>`}
       <button class="secbtn alt" id="secBackup">Sicherung erstellen</button>
       <button class="secbtn alt" id="secRestore">Sicherung einlesen</button>
-      ${on()?'<button class="secbtn alt" id="secChange">PIN ändern</button><button class="secbtn red" id="secOff">App-Sperre ausschalten</button>':''}
+      ${on()?'<button class="secbtn alt" id="secChange">Passwort ändern</button><button class="secbtn red" id="secOff">App-Sperre ausschalten</button>':''}
       <button class="secbtn alt" id="secClose">Schließen</button>
       <input type="file" id="secFile" accept=".json,application/json" hidden>`);
     const $=id=>document.getElementById(id),bind=(id,fn)=>{const b=$(id);if(b)b.onclick=fn};
     bind('secClose',closeModal);bind('secSetup',setup);bind('secLockNow',askLock);bind('secBackup',backup);bind('secChange',changePin);bind('secOff',disable);
     bind('secRestore',()=>$('secFile').click());const f=$('secFile');f.onchange=()=>{if(f.files[0])restore(f.files[0])};
     const sm=$('secMin');if(sm)sm.onchange=()=>{setMeta({lock:Number(sm.value)});note('Sperrzeit geändert')}}
-  function pinOk(a,b,err){if(a.length<6){err.textContent='Die PIN braucht mindestens 6 Zeichen.';return false}if(a!==b){err.textContent='Die beiden Eingaben stimmen nicht überein.';return false}return true}
-  function setup(){modal(`<h2>App-Sperre einrichten</h2><p>Mindestens 6 Zeichen. Längere Codes oder ein Wort mit Zahlen sind deutlich sicherer als 6 Ziffern.</p>
-      ${pinField('secA','Neue PIN','new-password')}${pinField('secB','PIN wiederholen','new-password')}
-      <p><b>Wichtig:</b> Die PIN lässt sich nicht zurücksetzen. Erstelle danach gleich eine Sicherung.</p>
+  const MINLEN=12;function pinOk(a,b,err){if(a.length<MINLEN){err.textContent='Das Passwort braucht mindestens 12 Zeichen – z. B. vier Wörter: Kreide-Pausenhof-Tafel-Mappe.';return false}if(a!==b){err.textContent='Die beiden Eingaben stimmen nicht überein.';return false}return true}
+  function setup(){modal(`<h2>App-Sperre einrichten</h2><p>Mindestens 12 Zeichen. Am einfachsten zu merken: vier Wörter mit Bindestrich, z. B. Kreide-Pausenhof-Tafel-Mappe. Kurze Zahlencodes lassen sich durchprobieren, wenn jemand die verschlüsselten Daten erbeutet.</p>
+      ${pinField('secA','Neues Passwort','new-password')}${pinField('secB','Passwort wiederholen','new-password')}
+      <p><b>Wichtig:</b> Das Passwort lässt sich nicht zurücksetzen. Erstelle danach gleich eine Sicherung.</p>
       <div class="secerr" id="secErr"></div><button class="secbtn" id="secGo">Einschalten</button><button class="secbtn alt" id="secCancel">Abbrechen</button>`);
     document.getElementById('secCancel').onclick=panel;
     document.getElementById('secGo').onclick=async()=>{const a=document.getElementById('secA').value,b=document.getElementById('secB').value,err=document.getElementById('secErr');if(!pinOk(a,b,err))return;
       err.textContent='Verschlüssele …';try{const sl=crypto.getRandomValues(new Uint8Array(16)),k=await derive(a,sl);mem=current()||'{}';key=k;salt=sl;await flush();ls.del(KEY);setMeta({lock:mins()});
         if(!started)startApp();else{watch()}panel();note('App-Sperre eingeschaltet');nag(true)}catch(x){key=null;err.textContent='Fehler: '+(x&&x.message||x)}}}
   async function checkPin(pin){const o=blob();const sl=unb64(o.salt),k=await derive(pin,sl,o.iter);await dec(k,o);return k}
-  function changePin(){modal(`<h2>PIN ändern</h2>${pinField('secOld','Bisherige PIN')}${pinField('secA','Neue PIN','new-password')}${pinField('secB','Neue PIN wiederholen','new-password')}
-      <p>Ältere Sicherungen lassen sich weiterhin nur mit der PIN öffnen, die beim Erstellen galt.</p><div class="secerr" id="secErr"></div><button class="secbtn" id="secGo">PIN ändern</button><button class="secbtn alt" id="secCancel">Abbrechen</button>`);
+  function changePin(){modal(`<h2>Passwort ändern</h2>${pinField('secOld','Bisheriges Passwort')}${pinField('secA','Neues Passwort','new-password')}${pinField('secB','Neues Passwort wiederholen','new-password')}
+      <p>Ältere Sicherungen lassen sich weiterhin nur mit dem Passwort öffnen, das beim Erstellen galt.</p><div class="secerr" id="secErr"></div><button class="secbtn" id="secGo">Passwort ändern</button><button class="secbtn alt" id="secCancel">Abbrechen</button>`);
     document.getElementById('secCancel').onclick=panel;
     document.getElementById('secGo').onclick=async()=>{const err=document.getElementById('secErr'),a=document.getElementById('secA').value,b=document.getElementById('secB').value;if(!pinOk(a,b,err))return;
-      err.textContent='Prüfe …';try{await checkPin(document.getElementById('secOld').value)}catch(x){err.textContent='Die bisherige PIN ist falsch.';return}
-      const sl=crypto.getRandomValues(new Uint8Array(16));key=await derive(a,sl);salt=sl;mem=current();await flush();panel();note('PIN geändert')}}
-  function disable(){modal(`<h2>App-Sperre ausschalten</h2><p>Danach liegen alle Daten wieder unverschlüsselt auf diesem Gerät.</p>${pinField('secOld','PIN')}
+      err.textContent='Prüfe …';try{await checkPin(document.getElementById('secOld').value)}catch(x){err.textContent='Das bisherige Passwort ist falsch.';return}
+      const sl=crypto.getRandomValues(new Uint8Array(16));key=await derive(a,sl);salt=sl;mem=current();await flush();panel();note('Passwort geändert')}}
+  function disable(){modal(`<h2>App-Sperre ausschalten</h2><p>Danach liegen alle Daten wieder unverschlüsselt auf diesem Gerät.</p>${pinField('secOld','Passwort')}
       <div class="secerr" id="secErr"></div><button class="secbtn red" id="secGo">Ausschalten</button><button class="secbtn alt" id="secCancel">Abbrechen</button>`);
     document.getElementById('secCancel').onclick=panel;
-    document.getElementById('secGo').onclick=async()=>{const err=document.getElementById('secErr');try{await checkPin(document.getElementById('secOld').value)}catch(x){err.textContent='Falsche PIN.';return}
+    document.getElementById('secGo').onclick=async()=>{const err=document.getElementById('secErr');try{await checkPin(document.getElementById('secOld').value)}catch(x){err.textContent='Falsches Passwort.';return}
       await flush();ls.set(KEY,current()||'{}');ls.del(EK);key=null;salt=null;mem=null;const n=document.getElementById('secNag');if(n)n.remove();panel();note('App-Sperre ausgeschaltet')}}
 
   /* ---------- Sicherung ---------- */
@@ -996,14 +997,14 @@ const SEC=(()=>{
     if(typeof saveFile==='function'){const r=await saveFile(name,f);return r==='declined'?'abort':'ok'}
     const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return'ok'}
   async function writeBackup(k,sl){await flush();const o=await enc(k,sl,current()||'{}');
-    const out=JSON.stringify(Object.assign({app:'SchulApp JPW',typ:'Sicherung',lehrkraft:teacher(),erstellt:new Date().toISOString(),hinweis:'Verschlüsselt. Öffnen nur in der SchulApp mit der PIN bzw. dem Sicherungspasswort.'},o));
+    const out=JSON.stringify(Object.assign({app:'SchulApp JPW',typ:'Sicherung',lehrkraft:teacher(),erstellt:new Date().toISOString(),hinweis:'Verschlüsselt. Öffnen nur in der SchulApp mit dem Passwort der App-Sperre bzw. dem Sicherungspasswort.'},o));
     const plain=current()||'{}';const r=await deliver(fileName(),out);if(r==='ok'){setMeta({lastBackup:new Date().toISOString(),bkHash:await hash(plain)});const n=document.getElementById('secNag');if(n)n.remove();status()}return r}
   function backup(){
     const intro=`<p>Die Datei ist verschlüsselt und trägt deinen Namen. Speichere sie im Teilen-Menü an einem sicheren Ort, z. B. in der Dateien-App.</p>`;
-    if(key){modal(`<h2>Sicherung erstellen</h2>${intro}<p>Geschützt mit deiner aktuellen PIN.</p><div class="secerr" id="secErr"></div><button class="secbtn" id="secGo">Sicherung erstellen</button><button class="secbtn alt" id="secCancel">Zurück</button>`);
+    if(key){modal(`<h2>Sicherung erstellen</h2>${intro}<p>Geschützt mit deinem aktuellen Passwort.</p><div class="secerr" id="secErr"></div><button class="secbtn" id="secGo">Sicherung erstellen</button><button class="secbtn alt" id="secCancel">Zurück</button>`);
       document.getElementById('secCancel').onclick=panel;
       document.getElementById('secGo').onclick=async()=>{const err=document.getElementById('secErr');err.textContent='Erstelle …';try{const r=await writeBackup(key,salt);err.textContent='';if(r==='ok'){panel();note('Sicherung erstellt')}else err.textContent='Abgebrochen.'}catch(x){err.textContent='Fehler: '+(x&&x.message||x)}};return}
-    modal(`<h2>Sicherung erstellen</h2>${intro}<p>Lege ein Sicherungspasswort fest (mindestens 6 Zeichen). Ohne dieses Passwort lässt sich die Datei nicht öffnen.</p>
+    modal(`<h2>Sicherung erstellen</h2>${intro}<p>Lege ein Sicherungspasswort fest (mindestens 12 Zeichen, z. B. vier Wörter). Ohne dieses Passwort lässt sich die Datei nicht öffnen.</p>
       ${pinField('secA','Sicherungspasswort','new-password')}${pinField('secB','Wiederholen','new-password')}<div class="secerr" id="secErr"></div><button class="secbtn" id="secGo">Sicherung erstellen</button><button class="secbtn alt" id="secCancel">Zurück</button>`);
     document.getElementById('secCancel').onclick=panel;
     document.getElementById('secGo').onclick=async()=>{const err=document.getElementById('secErr'),a=document.getElementById('secA').value,b=document.getElementById('secB').value;if(!pinOk(a,b,err))return;
@@ -1012,7 +1013,7 @@ const SEC=(()=>{
     if(!o||o.typ!=='Sicherung'||!o.ct){modal(`<h2>Sicherung einlesen</h2><p>Diese Datei ist keine Sicherung der SchulApp.</p><button class="secbtn alt" id="secCancel">Zurück</button>`);document.getElementById('secCancel').onclick=panel;return}
     const when=o.erstellt?new Date(o.erstellt).toLocaleString('de-DE',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}):'unbekannt';
     modal(`<h2>Sicherung einlesen</h2><div class="secrow"><span>Lehrkraft</span><b>${esc(o.lehrkraft||'–')}</b></div><div class="secrow"><span>Erstellt</span><b>${esc(when)}</b></div>
-      <p style="margin-top:12px">Alle Daten der SchulApp auf diesem Gerät werden durch die Sicherung ersetzt.</p>${pinField('secOld','PIN bzw. Sicherungspasswort beim Erstellen')}
+      <p style="margin-top:12px">Alle Daten der SchulApp auf diesem Gerät werden durch die Sicherung ersetzt.</p>${pinField('secOld','Passwort bzw. Sicherungspasswort beim Erstellen')}
       <div class="secerr" id="secErr"></div><button class="secbtn" id="secGo">Einlesen und ersetzen</button><button class="secbtn alt" id="secCancel">Abbrechen</button>`);
     document.getElementById('secCancel').onclick=()=>{if(started)panel();else closeModal()};
     document.getElementById('secGo').onclick=async()=>{const err=document.getElementById('secErr');let text;
