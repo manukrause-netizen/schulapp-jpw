@@ -189,7 +189,7 @@ li.done .t{color:var(--label3);text-decoration:line-through}
 .star[aria-pressed="true"]{color:var(--sun)}
 .star svg{width:20px;height:20px}
 .group .grow .s{white-space:normal}
-/* Schülerakte */
+/* Schülerbeobachtung */
 .split{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;align-items:start}
 .pdetail{min-width:0}
 .kv div{min-width:0;overflow-wrap:anywhere}
@@ -1048,7 +1048,7 @@ const MODULES=[
   {id:'whiteboard',name:'Whiteboard',icon:'i-pen',ready:true},
   {id:'noten',name:'Notenlisten',icon:'i-chart',ready:false,sm:'Notenverwaltung'},
   {id:'zeugnis',name:'Zeugnis',icon:'i-award',ready:false,sm:'Zeugnisse'},
-  {id:'schueler',name:'Schülerakte',icon:'i-users',ready:true,group:'Organisation'},
+  {id:'schueler',name:'Schülerbeobachtung',icon:'i-users',ready:true,group:'Organisation'},
   {id:'belehrung',name:'Belehrungen',icon:'i-shield',ready:true},
   {id:'ordner',name:'Lehrerordner',icon:'i-folder',ready:true}
 ];
@@ -1479,60 +1479,44 @@ function renderSchueler(){
   const list=filt(S.pupils).filter(p=>!q||pname(p).toLowerCase().includes(q)).sort((a,b)=>a.nn.localeCompare(b.nn));
   if(!pSel||!S.pupils.some(p=>p.id===pSel))pSel=list[0]?list[0].id:null;
   const p=S.pupils.find(x=>x.id===pSel);
-  const listHTML=list.map(x=>`<button class="pitem" data-act="psel" data-id="${x.id}" aria-current="${x.id===pSel}"><span class="av" aria-hidden="true">${esc(initials(x))}</span><span class="grow"><span class="t" style="display:block">${esc(x.nn)}, ${esc(x.vn)}</span><span class="badges">${revealed&&badges(x)?badges(x):'<span class="s">Klasse '+x.k+'</span>'}</span></span></button>`).join('')||'<p class="muted small" style="padding:8px">Keine Schüler gefunden.</p>';
+  const listHTML=list.map(x=>`<button class="pitem" data-act="psel" data-id="${x.id}" aria-current="${x.id===pSel}"><span class="av" aria-hidden="true">${esc(initials(x))}</span><span class="grow"><span class="t" style="display:block">${esc(x.nn)}, ${esc(x.vn)}</span><span class="badges"><span class="s">Klasse ${esc(x.k)}</span></span></span></button>`).join('')||'<p class="muted small" style="padding:8px">Keine Schüler gefunden.</p>';
   const classes=['alle',...new Set(S.pupils.map(x=>x.k))];
   document.getElementById('main').innerHTML=`
   <div class="toolbar"><button class="mlogo" data-act="settings" aria-label="Einstellungen"><img alt="Schullogo" src="${S.logo||LOGO}"></button>
     <button class="link" data-act="xp" data-m="schueler">Exportieren</button><button class="primary" data-act="p-new"><svg><use href="#i-plus"/></svg>Schüler</button></div>
-  <div class="large"><div><h1>Schülerakte</h1><p>${filt(S.pupils).length} Schüler · Stammdaten, Förderung, Gespräche und Notizen</p></div>
+  <div class="large"><div><h1>Schülerbeobachtung</h1><p>${filt(S.pupils).length} Schüler · Kontaktdaten, Beobachtungen und Gesprächsnotizen</p></div>
     <div class="seg" role="group" aria-label="Klasse filtern">${classes.map(c=>`<button data-act="klasse" data-k="${c}" aria-pressed="${S.klasse===c}">${c==='alle'?'Alle':c}</button>`).join('')}</div></div>
-  <div class="notice"><svg><use href="#i-lock"/></svg><div>Gesundheits- und Förderdaten sind besonders geschützt. Schalte die App-Sperre ein, dann werden sie verschlüsselt auf diesem Gerät gespeichert. Sensible Bereiche sind verdeckt, damit nichts versehentlich am Beamer erscheint.</div></div>
+  <div class="notice"><svg><use href="#i-lock"/></svg><div>Beobachtungen und Gesprächsnotizen sind vertraulich. Schalte die App-Sperre ein, dann werden sie verschlüsselt auf diesem Gerät gespeichert.</div></div>
   <div class="split ${pDetail?'detail':''}">
     <div class="plist"><label class="search"><svg><use href="#i-search"/></svg><input id="pQ" type="search" placeholder="Name suchen" value="${esc(pQ)}" aria-label="Schüler suchen"></label>${listHTML}</div>
     <div class="pdetail">${p?renderAkte(p):'<div class="card placeholder"><svg><use href="#i-users"/></svg><h2>Kein Schüler ausgewählt</h2></div>'}</div>
   </div>`;
 }
 function renderAkte(p){
-  const tabs=[['ueberblick','Überblick'],['foerderung','Förderung'],['gespraeche','Elterngespräche'],['beob','Beobachtungen'],['notizen','Notizen']];
+  const tabs=[['ueberblick','Kontakt'],['beob','Beobachtungen'],['gespraeche','Gesprächsnotizen']];if(!tabs.some(t=>t[0]===pTab))pTab='ueberblick';
   const obs=S.obs.filter(o=>o.s===pname(p)).sort((a,b)=>b.date.localeCompare(a.date));
   const veil=(inner)=>`<div class="veil ${revealed?'':'hidden'}"><div class="vc">${inner}</div><div class="vb"><button class="primary" data-act="reveal"><svg><use href="#i-eye"/></svg>Anzeigen</button></div></div>`;
   let body='';
   if(pTab==='ueberblick'){
-    body=`<section class="card"><div class="ch"><h2><svg><use href="#i-users"/></svg>Stammdaten</h2><button class="link" data-act="p-edit">Bearbeiten</button></div>
-      <div class="kv"><div class="k">Geburtsdatum</div><div>${p.geb?parseISO(p.geb).toLocaleDateString('de-DE')+' · '+age(p.geb)+' Jahre':'–'}</div>
+    body=`<section class="card"><div class="ch"><h2><svg><use href="#i-users"/></svg>Kontakt</h2><button class="link" data-act="p-edit">Bearbeiten</button></div>
+      <div class="kv"><div class="k">Name</div><div>${esc(pname(p))}</div>
       <div class="k">Klasse</div><div>${esc(p.k)}</div>
-      <div class="k">Adresse</div><div>${esc(p.adr||'–')}</div>
-      <div class="k">Erziehungsberechtigte</div><div style="white-space:pre-wrap">${esc(p.eltern||'–')}</div></div></section>
-      <section class="card" style="margin-top:16px"><div class="ch"><h2><svg><use href="#i-heart"/></svg>Gesundheit &amp; Notfall</h2>${revealed?'<button class="link" data-act="hide">Verdecken</button>':''}</div>
-      ${veil(`<div class="kv"><div class="k">Medikamente</div><div>${esc(p.med||'keine bekannt')}</div><div class="k">Allergien</div><div>${esc(p.allerg||'keine bekannt')}</div><div class="k">Im Notfall anrufen</div><div>${esc(p.notfall||'–')}</div></div>`)}</section>
+      <div class="k">Kontaktdaten</div><div style="white-space:pre-wrap">${esc(p.eltern||'–')}</div>
+      <div class="k">Adresse</div><div style="white-space:pre-wrap">${esc(p.adr||'–')}</div></div></section>
       <section class="card" style="margin-top:16px"><div class="ch"><h2><svg><use href="#i-clock"/></svg>Zuletzt</h2></div><ul class="rows">
-      ${[...p.talks.map(t=>({d:t.d,t:'Elterngespräch: '+t.a,tab:'gespraeche'})),...obs.map(o=>({d:o.date,t:o.c+': '+o.t,tab:'beob'})),...p.notes.map(n=>({d:n.d,t:'Notiz: '+n.t,tab:'notizen'}))].sort((a,b)=>b.d.localeCompare(a.d)).slice(0,4).map(x=>`<li><span class="time">${parseISO(x.d).toLocaleDateString('de-DE')}</span><div class="grow"><div class="t">${esc(x.t)}</div></div><button class="link" data-act="ptab" data-t="${x.tab}">Öffnen</button></li>`).join('')||'<li class="muted">Noch keine Einträge.</li>'}</ul></section>`;
-  }else if(pTab==='foerderung'){
-    const f=p.f||{};const tg=(key,l)=>`<label for="f_${key}"><span>${l}</span><input type="checkbox" class="sw" id="f_${key}" data-f="${key}" ${f[key]?'checked':''}></label>`;
-    body=`<section class="card"><div class="ch"><h2><svg><use href="#i-map"/></svg>Förderung</h2>${revealed?'<button class="link" data-act="hide">Verdecken</button>':''}</div>
-      ${veil(`<div class="ftog">${tg('la','Legasthenie (LA)')}${tg('lrs','Lese-Rechtschreib-Schwäche (LRS)')}${tg('rs','Rechenschwäche (RS)')}${tg('spf','Sonderpädagogischer Förderbedarf')}${tg('na','Nachteilsausgleich')}${tg('ns','Notenschutz')}</div>
-      <div class="row2" style="margin-top:14px"><div class="field"><label for="fFs">Förderschwerpunkt</label><input class="input" id="fFs" value="${esc(p.fs||'')}" placeholder="z. B. Lernen, Sprache"></div>
-      <div class="field"><label for="fBis">Gutachten / Bescheid gültig bis</label><input class="input" type="date" id="fBis" value="${p.fbis||''}"></div></div>
-      <div class="field"><label for="fNo2">Maßnahmen und Absprachen</label><textarea class="input" id="fNo2" placeholder="z. B. Zeitzuschlag, größere Schrift, Vorlesen der Aufgaben">${esc(p.fno||'')}</textarea></div>
-      <div style="display:flex;justify-content:flex-end"><button class="primary" data-act="f-save">Förderung sichern</button></div>`)}</section>`;
+      ${[...p.talks.map(t=>({d:t.d,t:'Gespräch: '+(t.a||t.w||''),tab:'gespraeche'})),...obs.map(o=>({d:o.date,t:o.c+': '+o.t,tab:'beob'}))].sort((a,b)=>b.d.localeCompare(a.d)).slice(0,4).map(x=>`<li><span class="time">${parseISO(x.d).toLocaleDateString('de-DE')}</span><div class="grow"><div class="t">${esc(x.t)}</div></div><button class="link" data-act="ptab" data-t="${x.tab}">Öffnen</button></li>`).join('')||'<li class="muted">Noch keine Einträge.</li>'}</ul></section>`;
   }else if(pTab==='gespraeche'){
     body=talkListHTML(p);
   }else if(pTab==='beob'){
     body=`<section class="card"><div class="ch"><h2><svg><use href="#i-eye"/></svg>Neue Beobachtung</h2></div>
-      <div class="seg" role="group" aria-label="Kategorie" id="bCat" style="margin-bottom:10px">${['Mitarbeit','Arbeitsverhalten','Sozialverhalten'].map((c,i)=>`<button data-act="obscat" data-c="${c}" aria-pressed="${i===0}">${c}</button>`).join('')}</div>
+      <div class="seg" role="group" aria-label="Kategorie" id="bCat" style="margin-bottom:10px">${['Mitarbeit','Arbeitsverhalten','Sozialverhalten','Sonstiges'].map((c,i)=>`<button data-act="obscat" data-c="${c}" aria-pressed="${i===0}">${c}</button>`).join('')}</div>
       <textarea class="input" id="bT" aria-label="Beobachtung" placeholder="Was ist dir aufgefallen?"></textarea>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span class="err" id="bErr"></span><button class="primary" data-act="b-add">Beobachtung sichern</button></div></section>
       <section class="card" style="margin-top:16px"><div class="ch"><h2>Alle Beobachtungen</h2><span class="muted small">${obs.length}</span></div>
       ${obs.map(o=>`<div class="entry"><div class="h"><span>${parseISO(o.date).toLocaleDateString('de-DE')}</span><span class="tag">${esc(o.c)}</span></div><div class="b">${esc(o.t)}</div></div>`).join('')||'<p class="muted">Noch keine Beobachtungen. Kurze Notizen gehen auch direkt vom Dashboard aus.</p>'}</section>`;
-  }else{
-    body=`<section class="card"><div class="ch"><h2><svg><use href="#i-note"/></svg>Neue Notiz</h2></div>
-      <textarea class="input" id="nT2" aria-label="Notiz" placeholder="z. B. Berufswunsch, Absprachen, Hinweise für Vertretung"></textarea>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span class="err" id="nErr2"></span><button class="primary" data-act="n-add">Notiz sichern</button></div></section>
-      <section class="card" style="margin-top:16px"><div class="ch"><h2>Notizen</h2><span class="muted small">${p.notes.length}</span></div>
-      ${p.notes.slice().sort((a,b)=>b.d.localeCompare(a.d)).map(n=>`<div class="entry"><div class="h"><span>${parseISO(n.d).toLocaleDateString('de-DE')}</span><button class="del" data-act="n-del" data-i="${p.notes.indexOf(n)}" aria-label="Notiz löschen"><svg><use href="#i-x"/></svg></button></div><div class="b">${esc(n.t)}</div></div>`).join('')||'<p class="muted">Noch keine Notizen.</p>'}</section>`;
   }
   return `<button class="link back" data-act="pback" style="margin-bottom:8px"><svg style="width:18px;height:18px"><use href="#i-left"/></svg>Alle Schüler</button>
-  <div class="phead"><span class="av lg" aria-hidden="true">${esc(initials(p))}</span><div><h2>${esc(pname(p))}</h2><div class="muted">Klasse ${esc(p.k)}${p.geb?' · '+age(p.geb)+' Jahre':''}</div><div class="badges" style="margin-top:6px">${revealed?badges(p):''}</div></div></div>
+  <div class="phead"><span class="av lg" aria-hidden="true">${esc(initials(p))}</span><div><h2>${esc(pname(p))}</h2><div class="muted">Klasse ${esc(p.k)}</div></div></div>
   <div class="seg" role="group" aria-label="Bereich" style="display:flex;overflow-x:auto;margin-bottom:16px">${tabs.map(([id,l])=>`<button style="flex:1 0 auto;white-space:nowrap;padding:6px 10px" data-act="ptab" data-t="${id}" aria-pressed="${pTab===id}">${l}</button>`).join('')}</div>
   ${body}`;
 }
@@ -2335,21 +2319,21 @@ function hintize(){const ps=document.querySelectorAll('#main p.demo:not([data-h]
 let enhT=null;const enhObs=new MutationObserver(()=>{if(enhT)return;enhT=requestAnimationFrame(()=>{enhT=null;dropdownize(document);overflowize(document);hintize()})});
 enhObs.observe(document.body,{childList:true,subtree:true});
 
-/* ===== Elterngespräche mit Handschrift und Fotos ===== */
+/* ===== Gesprächsnotizen mit Handschrift und Fotos ===== */
 const INK_W=1000,INK_H=1300;
 let talkDraft=null,talkIdx=-1,inkPage=0,inkPen={c:'#1C1C1E',w:3,erase:false},inkSeenPen=false,inkUndo=[];
 function talkListHTML(p){
   const ts=p.talks.map((t,i)=>({t,i})).sort((a,b)=>b.t.d.localeCompare(a.t.d));
-  return `<section class="card"><div class="ch"><h2><svg><use href="#i-chat"/></svg>Elterngespräche</h2><button class="primary" data-act="g-new"><svg><use href="#i-plus"/></svg>Neues Gespräch</button></div>
+  return `<section class="card"><div class="ch"><h2><svg><use href="#i-chat"/></svg>Gesprächsnotizen</h2><button class="primary" data-act="g-new"><svg><use href="#i-plus"/></svg>Neues Gespräch</button></div>
    ${ts.length?`<div class="talks">${ts.map(({t,i})=>{const ink=(t.ink||[]).filter(Boolean),ph=t.photos||[];const thumb=ink[0]||ph[0];
      return `<button class="talkcard" data-act="g-open" data-i="${i}">${thumb?`<span class="tthumb" style="background-image:url(${thumb})"></span>`:`<span class="tthumb empty"><svg><use href="#i-chat"/></svg></span>`}
-       <span class="grow"><span class="s">${parseISO(t.d).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'})} · ${esc(t.w||'Eltern')}</span><span class="t" style="display:block">${esc(t.a||'Gespräch')}</span>
+       <span class="grow"><span class="s">${parseISO(t.d).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'})} · ${esc(t.w||'Gespräch')}</span><span class="t" style="display:block">${esc(t.a||'Gespräch')}</span>
        <span class="s tclamp">${esc(t.e||t.n||'')}</span><span class="badges" style="margin-top:4px">${t.n?'<span class="bd">Notizen</span>':''}${ink.length?`<span class="bd">Handschrift${ink.length>1?' · '+ink.length+' Seiten':''}</span>`:''}${ph.length?`<span class="bd">${ph.length} Foto${ph.length>1?'s':''}</span>`:''}</span></span></button>`}).join('')}</div>`
-   :'<p class="muted">Noch keine Elterngespräche. Mit „Neues Gespräch“ legst du eins an – tippen, mit dem Apple Pencil schreiben oder eine Papiernotiz fotografieren.</p>'}</section>`}
+   :'<p class="muted">Noch keine Gesprächsnotizen. Mit „Neues Gespräch“ legst du eine an (mit Schüler, Eltern oder Kollegium) – tippen, mit dem Apple Pencil schreiben oder eine Papiernotiz fotografieren.</p>'}</section>`}
 function talkSheetHTML(t){const pages=t.ink.length||1;
-  return `<div class="row2"><div class="field"><label for="tD">Datum</label><input class="input" type="date" id="tD" value="${t.d}"></div><div class="field"><label for="tW">Teilnehmende</label><input class="input" id="tW" value="${esc(t.w||'')}" placeholder="z. B. Mutter, Beratungslehrkraft"></div></div>
+  return `<div class="row2"><div class="field"><label for="tD">Datum</label><input class="input" type="date" id="tD" value="${t.d}"></div><div class="field"><label for="tW">Teilnehmende</label><input class="input" id="tW" value="${esc(t.w||'')}" placeholder="z. B. Schüler, Mutter, Beratungslehrkraft"></div></div>
    <div class="field"><label for="tA">Anlass</label><input class="input" id="tA" value="${esc(t.a||'')}" placeholder="z. B. Leistungsstand, Verhalten, Quali"></div>
-   <div class="field"><label for="tN">Gesprächsnotizen</label><textarea class="input tbig" id="tN" placeholder="Verlauf, Sichtweise der Eltern, Beobachtungen … (mit dem Apple Pencil kannst du hier auch direkt per Handschrift schreiben)">${esc(t.n||'')}</textarea></div>
+   <div class="field"><label for="tN">Gesprächsnotizen</label><textarea class="input tbig" id="tN" placeholder="Verlauf, Sichtweisen, Beobachtungen … (mit dem Apple Pencil kannst du hier auch direkt per Handschrift schreiben)">${esc(t.n||'')}</textarea></div>
    <div class="field"><label for="tE">Ergebnis und Vereinbarungen</label><textarea class="input" id="tE" style="min-height:110px" placeholder="Wer macht was bis wann?">${esc(t.e||'')}</textarea></div>
    <div class="field"><label>Handschriftliche Notiz</label>
      <div class="inktools">
@@ -2447,12 +2431,12 @@ const XP={
  whiteboard:{t:'Tafelbild exportieren',opts:[],f:[{k:'png',l:'Tafelbild als Bild (PNG)',run:async()=>{const r=await boardImage();if(r.png)return r.png;XP_FALLBACK='svg';return new Blob([r.svg],{type:'image/svg+xml'})},name:()=>`Tafelbild_${curBoard().n.replace(/[^A-Za-z0-9]+/g,'_')}.${XP_FALLBACK==='svg'?'svg':'png'}`},
    {k:'pdf',l:'Tafelbild als PDF (A4 quer)',run:async()=>{const r=await boardImage();if(!r.dataURL)throw new Error('img');const doc=await pdfDoc(true);const y=pdfHead(doc,'Tafelbild: '+curBoard().n,`${S.school} · ${new Date().toLocaleDateString('de-DE')}`);const w=269,h=w*BH/BW;doc.addImage(r.dataURL,'PNG',14,y,w,Math.min(h,170),undefined,'FAST');return doc.output('blob')},name:()=>`Tafelbild_${curBoard().n.replace(/[^A-Za-z0-9]+/g,'_')}.pdf`},
    {k:'json',l:'Tafelbild-Datei zum Weitergeben (JSON)',run:async()=>JSON.stringify({typ:'SchulApp-JPW-Tafelbild',version:1,board:curBoard()},null,1),name:()=>`Tafelbild_${curBoard().n.replace(/[^A-Za-z0-9]+/g,'_')}.json`}]},
- schueler:{t:'Schülerakte exportieren',opts:[{id:'ges',l:'Gesundheit und Notfall einschließen',chk:false},{id:'foe',l:'Förderung einschließen',chk:false},{id:'tal',l:'Elterngespräche mit Handschrift und Fotos',chk:true},{id:'obs',l:'Beobachtungen und Notizen',chk:true}],
-  f:[{k:'pdf',l:'Akte des ausgewählten Schülers (PDF)',run:async o=>pupilPDF(S.pupils.find(p=>p.id===pSel),o),name:()=>{const p=S.pupils.find(x=>x.id===pSel);return `Schuelerakte_${p.nn}_${p.vn}.pdf`}},
-   {k:'csv',l:'Klassenliste mit Kontaktdaten (CSV)',run:async o=>{const ps=filt(S.pupils).sort((a,b)=>a.nn.localeCompare(b.nn));const h=['Nachname','Vorname','Klasse','Geburtsdatum','Adresse','Erziehungsberechtigte','Im Notfall'];if(o.ges)h.push('Medikamente','Allergien');if(o.foe)h.push('LA','LRS','RS','Förderbedarf','Nachteilsausgleich','Notenschutz');
-     return csvOf([h,...ps.map(p=>{const r=[p.nn,p.vn,p.k,dDE(p.geb),p.adr||'',p.eltern||'',p.notfall||''];if(o.ges)r.push(p.med||'',p.allerg||'');if(o.foe){const f=p.f||{};r.push(...['la','lrs','rs','spf','na','ns'].map(x=>f[x]?'ja':''))}return r})])},name:()=>`Klassenliste_${S.klasse==='alle'?'alle':S.klasse}.csv`},
+ schueler:{t:'Schülerbeobachtung exportieren',opts:[{id:'obs',l:'Beobachtungen',chk:true},{id:'tal',l:'Gesprächsnotizen mit Handschrift und Fotos',chk:true}],
+  f:[{k:'pdf',l:'Ausgewählter Schüler (PDF)',run:async o=>pupilPDF(S.pupils.find(p=>p.id===pSel),o),name:()=>{const p=S.pupils.find(x=>x.id===pSel);return `Schuelerbeobachtung_${p.nn}_${p.vn}.pdf`}},
+   {k:'csv',l:'Klassenliste mit Kontaktdaten (CSV)',run:async()=>{const ps=filt(S.pupils).sort((a,b)=>a.nn.localeCompare(b.nn));
+     return csvOf([['Nachname','Vorname','Klasse','Kontaktdaten','Adresse'],...ps.map(p=>[p.nn,p.vn,p.k,p.eltern||'',p.adr||''])])},name:()=>`Klassenliste_${S.klasse==='alle'?'alle':S.klasse}.csv`},
    {k:'pdf',l:'Klassenliste mit Kontaktdaten (PDF)',run:async o=>{const doc=await pdfDoc(true);const y=pdfHead(doc,`Klassenliste ${S.klasse==='alle'?'alle Klassen':S.klasse}`);const ps=filt(S.pupils).sort((a,b)=>a.nn.localeCompare(b.nn));
-     pdfTable(doc,y,['Name','Klasse','Geburtsdatum','Adresse','Erziehungsberechtigte','Im Notfall'],ps.map(p=>[p.nn+', '+p.vn,p.k,dDE(p.geb),p.adr||'',p.eltern||'',p.notfall||'']));pdfFoot(doc,'Klassenliste – vertraulich');return doc.output('blob')},name:()=>`Klassenliste_${S.klasse==='alle'?'alle':S.klasse}.pdf`}]},
+     pdfTable(doc,y,['Name','Klasse','Kontaktdaten','Adresse'],ps.map(p=>[p.nn+', '+p.vn,p.k,p.eltern||'',p.adr||'']));pdfFoot(doc,'Klassenliste – vertraulich');return doc.output('blob')},name:()=>`Klassenliste_${S.klasse==='alle'?'alle':S.klasse}.pdf`}]},
  ordner:{t:'Lehrerordner exportieren',opts:[],f:[{k:'pdf',l:'Formularliste als PDF',run:async()=>{const doc=await pdfDoc(false);const y=pdfHead(doc,'Lehrerordner – Formulare');pdfTable(doc,y,['Kategorie','Formular','Notiz','Link'],S.forms.slice().sort((a,b)=>a.c.localeCompare(b.c)||a.n.localeCompare(b.n)).map(f=>[f.c,f.n,f.no||'',f.u||'noch kein Link']),{columnStyles:{3:{cellWidth:60}}});pdfFoot(doc,'Lehrerordner');return doc.output('blob')},name:()=>'Lehrerordner_Formulare.pdf'},
    {k:'csv',l:'Formularliste als CSV',run:async()=>csvOf([['Kategorie','Formular','Notiz','Link','Favorit'],...S.forms.map(f=>[f.c,f.n,f.no||'',f.u||'',f.fav?'ja':''])]),name:()=>'Lehrerordner_Formulare.csv'}]},
  quali:{t:'Quali-Übersicht exportieren',opts:[],f:[{k:'pdf',l:'Quali-Übersicht als PDF',run:async()=>{const k=ntClass(),doc=await pdfDoc(true);const y=pdfHead(doc,`Quali-Übersicht ${k} · 2027`,`${S.school} · Rechner nach § 25 MSO · Stand ${new Date().toLocaleDateString('de-DE')}`);
@@ -2761,15 +2745,13 @@ XP.proben={t:'Proben exportieren',opts:[{id:'n',l:'Zeitraum',sel:[[30,'nächste 
    {k:'csv',l:'Alle Proben als CSV',run:async()=>{const k=prClass();return csvOf([['Datum','Fach','Klasse','Thema','Gewichtung','Stoff','Schüler-App','Stand','Rückgabe','Nachschreiben','Nachschreibtermin','Unterschriften'],...haIn(S.proben,k).slice().sort((a,b)=>a.date.localeCompare(b.date)).map(p=>[dDE(p.date),fach(p.f).n,p.k,p.t,String(prW(p)).replace('.',',')+'fach',p.no||'',p.sent?'ja':'nein',PSTL[prSt(p)],dDE(p.ret),prNames(p.fehlt).join(', '),dDE(p.nachD),(p.unt||[]).length+' von '+prKids(p.k).length])])},name:()=>`Proben_${prClass()}.csv`}]};
 
 
-async function pupilPDF(p,o){const doc=await pdfDoc(false);let y=pdfHead(doc,`Schülerakte ${p.vn} ${p.nn}`,`${S.school} · Klasse ${p.k} · vertraulich · Stand ${new Date().toLocaleDateString('de-DE')}`);
-  y=pdfSection(doc,y,'Stammdaten');y=pdfTable(doc,y,['Feld','Angabe'],[['Geburtsdatum',p.geb?dDE(p.geb)+' ('+age(p.geb)+' Jahre)':''],['Klasse',p.k],['Adresse',p.adr||''],['Erziehungsberechtigte',p.eltern||''],...(o.ges?[['Medikamente',p.med||'keine bekannt'],['Allergien',p.allerg||'keine bekannt'],['Im Notfall',p.notfall||'']]:[])],{columnStyles:{0:{cellWidth:45,fontStyle:'bold'}}});
-  if(o.foe){const f=p.f||{};y=pdfSection(doc,y,'Förderung');y=pdfTable(doc,y,['Merkmal','Angabe'],[['Legasthenie (LA)',f.la?'ja':'nein'],['Lese-Rechtschreib-Schwäche (LRS)',f.lrs?'ja':'nein'],['Rechenschwäche (RS)',f.rs?'ja':'nein'],['Sonderpäd. Förderbedarf',f.spf?'ja'+(p.fs?' – '+p.fs:''):'nein'],['Nachteilsausgleich',f.na?'ja':'nein'],['Notenschutz',f.ns?'ja':'nein'],['Gültig bis',dDE(p.fbis)],['Maßnahmen',p.fno||'']],{columnStyles:{0:{cellWidth:65,fontStyle:'bold'}}})}
-  if(o.tal&&p.talks.length){y=pdfSection(doc,y,'Elterngespräche');const H=doc.internal.pageSize.getHeight();
+async function pupilPDF(p,o){const doc=await pdfDoc(false);let y=pdfHead(doc,`Schülerbeobachtung ${p.vn} ${p.nn}`,`${S.school} · Klasse ${p.k} · vertraulich · Stand ${new Date().toLocaleDateString('de-DE')}`);
+  y=pdfSection(doc,y,'Kontakt');y=pdfTable(doc,y,['Feld','Angabe'],[['Name',pname(p)],['Klasse',p.k],['Kontaktdaten',p.eltern||''],['Adresse',p.adr||'']],{columnStyles:{0:{cellWidth:45,fontStyle:'bold'}}});
+  if(o.obs){const obs=S.obs.filter(x=>x.s===pname(p)).sort((a,b)=>a.date.localeCompare(b.date));y=pdfSection(doc,y,'Beobachtungen');y=pdfTable(doc,y,['Datum','Kategorie','Beobachtung'],obs.map(x=>[dDE(x.date),x.c,x.t]),{columnStyles:{0:{cellWidth:24},1:{cellWidth:34}}})}
+  if(o.tal&&p.talks.length){y=pdfSection(doc,y,'Gesprächsnotizen');const H=doc.internal.pageSize.getHeight();
     for(const t of p.talks.slice().sort((a,b)=>a.d.localeCompare(b.d))){y=pdfTable(doc,y,[`${dDE(t.d)} · ${t.a||'Gespräch'} · ${t.w||''}`],[[ (t.n?'Notizen: '+t.n+'\n':'')+(t.e?'Ergebnis und Vereinbarungen: '+t.e:'') || '–']]);
       for(const img of [...(t.ink||[]).filter(Boolean),...(t.photos||[])]){const isInk=img.startsWith('data:image/png');const w=isInk?120:110,h=isInk?w*1.3:w*1.33;if(y+h>H-15){doc.addPage();y=20}try{doc.addImage(img,isInk?'PNG':'JPEG',14,y,w,h,undefined,'FAST');doc.setDrawColor(200);doc.rect(14,y,w,h)}catch(_){}y+=h+6}}}
-  if(o.obs){const obs=S.obs.filter(x=>x.s===pname(p)).sort((a,b)=>a.date.localeCompare(b.date));y=pdfSection(doc,y,'Beobachtungen');y=pdfTable(doc,y,['Datum','Kategorie','Beobachtung'],obs.map(x=>[dDE(x.date),x.c,x.t]),{columnStyles:{0:{cellWidth:24},1:{cellWidth:34}}});
-    y=pdfSection(doc,y,'Notizen');y=pdfTable(doc,y,['Datum','Notiz'],p.notes.slice().sort((a,b)=>a.d.localeCompare(b.d)).map(n=>[dDE(n.d),n.t]),{columnStyles:{0:{cellWidth:24}}})}
-  pdfFoot(doc,'Schülerakte – vertraulich');return doc.output('blob')}
+  pdfFoot(doc,'Schülerbeobachtung – vertraulich');return doc.output('blob')}
 function xpSheet(body,m){const X=XP[m];
   body.innerHTML=`${X.opts.map(op=>op.sel?`<div class="field"><label for="xp_${op.id}">${op.l}</label><select class="input" id="xp_${op.id}">${op.sel.map(([v,l])=>`<option value="${v}" ${v==op.def?'selected':''}>${l}</option>`).join('')}</select></div>`:`<label class="toggle" for="xp_${op.id}"><span>${op.l}</span><input type="checkbox" class="sw" id="xp_${op.id}" ${op.chk?'checked':''}></label>`).join('')}
     <div class="xplist">${X.f.map((f,i)=>`<button class="xpbtn" data-act="xp-run" data-m="${m}" data-i="${i}"><span class="xpk">${f.k.toUpperCase()}</span><span>${f.l}</span><svg><use href="#i-down"/></svg></button>`).join('')}</div>
@@ -2821,6 +2803,11 @@ const NA_LIMIT=3;
   S.boards=(S.boards||[]).filter(b=>!([1,2,3].includes(b.id)&&['Wochenplan','Stillarbeit','Klassenrat'].includes(b.n)));if(!S.boards.length)S.boards=defaultBoards();S.boardSel=S.boards[0].id;
   S.seatPlans=(S.seatPlans||[]).filter(p=>!([1,2].includes(p.id)&&['Churer Modell','Prüfung (Reihen)'].includes(p.n)));if(!S.seatPlans.length)S.seatPlans=defaultSeatPlans();S.seatSel=S.seatPlans[0].id;
   S.demoFree=1;S.probeVer=1;S.listVer=1;S.hkDemo=1;save()})();
+/* Schülerakte → Schülerbeobachtung: nur Name, Klasse, Kontakt, Adresse; frühere Notizen werden zu Beobachtungen „Sonstiges“ */
+(function obsOnly(){if(S.obsOnly)return;
+  (S.pupils||[]).forEach(p=>{(p.notes||[]).forEach(n=>{if(n&&n.t)S.obs.push({s:pname(p),c:'Sonstiges',t:n.t,date:n.d||iso(today0())})});
+    ['geb','med','allerg','notfall','f','fs','fbis','fno','notes'].forEach(k=>{delete p[k]});if(!p.talks)p.talks=[]});
+  S.obsOnly=1;save()})();
 const hkDoneNA=(hid,pid)=>(S.nacharbeit||[]).some(n=>n.pid===pid&&n.hw.includes(hid));
 function hkOpenMiss(pid){return S.hw.filter(h=>(h.st||{})[pid]==='fehlt'&&!hkDoneNA(h.id,pid)).sort((a,b)=>a.due.localeCompare(b.due))}
 function hkCount(pid){const t=S.hw.filter(h=>(h.st||{})[pid]==='teil').length;return{miss:hkOpenMiss(pid).length,teil:t}}
@@ -3465,7 +3452,7 @@ function openSheet(mode,type){
   }else if(mode==='times'){timesSheet(body,title);
   }else if(mode==='xp'){title.textContent=XP[type].t;xpSheet(body,type);document.getElementById('sheetSave').textContent='Fertig';
   }else if(mode==='talk'){
-    const p=S.pupils.find(x=>x.id===pSel);title.textContent=(talkIdx>=0?'Elterngespräch':'Neues Elterngespräch')+' · '+p.vn+' '+p.nn;
+    const p=S.pupils.find(x=>x.id===pSel);title.textContent=(talkIdx>=0?'Gespräch':'Neues Gespräch')+' · '+p.vn+' '+p.nn;
     document.querySelector('.sheet').classList.add('xl');body.innerHTML=talkSheetHTML(talkDraft);setTimeout(inkLoad,0);document.getElementById('sheetSave').textContent='Sichern';
   }else if(mode==='ln'){
     const ln=type?S.grades.lns.find(l=>l.id===type):null;title.textContent=ln?'Leistungsnachweis':'Neuer Leistungsnachweis';
@@ -3595,15 +3582,13 @@ function openSheet(mode,type){
       <p class="small muted">Gilt für jede Woche. Bereits geplante Themen bleiben erhalten.</p>`;
     document.getElementById('sheetSave').textContent='Sichern';
   }else if(mode==='pupil'){
-    const p=S.pupils.find(x=>x.id===type)||{vn:'',nn:'',k:S.klasse!=='alle'?S.klasse:'9a',geb:'',adr:'',eltern:'',med:'',allerg:'',notfall:''};
+    const p=S.pupils.find(x=>x.id===type)||{vn:'',nn:'',k:S.klasse!=='alle'?S.klasse:'9a',adr:'',eltern:''};
     editId=p.id||null;
-    title.textContent=editId?'Stammdaten bearbeiten':'Neuer Schüler';
+    title.textContent=editId?'Kontakt bearbeiten':'Neuer Schüler';
     body.innerHTML=`<div class="row2"><div class="field"><label for="pVn">Vorname</label><input class="input" id="pVn" value="${esc(p.vn)}"></div><div class="field"><label for="pNn">Nachname</label><input class="input" id="pNn" value="${esc(p.nn)}"></div></div>
-      <div class="row2"><div class="field"><label for="pK">Klasse</label><input class="input" id="pK" value="${esc(p.k)}"></div><div class="field"><label for="pGeb">Geburtsdatum</label><input class="input" type="date" id="pGeb" value="${p.geb||''}"></div></div>
-      <div class="field"><label for="pAdr">Adresse</label><input class="input" id="pAdr" value="${esc(p.adr||'')}"></div>
-      <div class="field"><label for="pEl">Erziehungsberechtigte und Telefon</label><textarea class="input" id="pEl" placeholder="Name (Mutter) · Telefon">${esc(p.eltern||'')}</textarea></div>
-      <div class="row2"><div class="field"><label for="pMed">Medikamente</label><input class="input" id="pMed" value="${esc(p.med||'')}"></div><div class="field"><label for="pAl">Allergien</label><input class="input" id="pAl" value="${esc(p.allerg||'')}"></div></div>
-      <div class="field"><label for="pNf">Im Notfall anrufen</label><input class="input" id="pNf" value="${esc(p.notfall||'')}"></div>
+      <div class="field"><label for="pK">Klasse</label><input class="input" id="pK" value="${esc(p.k)}"></div>
+      <div class="field"><label for="pEl">Kontaktdaten</label><textarea class="input" id="pEl" placeholder="z. B. Mutter: Name · Telefon · E-Mail">${esc(p.eltern||'')}</textarea></div>
+      <div class="field"><label for="pAdr">Adresse</label><textarea class="input" id="pAdr" style="min-height:64px" placeholder="Straße, PLZ Ort">${esc(p.adr||'')}</textarea></div>
       <div class="err" id="pErr"></div>
       ${editId?'<button class="link" data-act="p-del" style="color:var(--red);padding-left:0">Schüler aus der Liste löschen</button>':''}`;
     document.getElementById('sheetSave').textContent=editId?'Sichern':'Hinzufügen';
@@ -3676,7 +3661,7 @@ function saveSheet(){
   }else if(sheetMode==='xp'){closeSheet();
   }else if(sheetMode==='talk'){talkReadFields();inkSaveCanvas();const t=talkDraft;while(t.ink.length&&!t.ink[t.ink.length-1])t.ink.pop();
     if(!t.a&&!t.n.trim()&&!t.e.trim()&&!t.ink.length&&!t.photos.length){document.getElementById('tErr').textContent='Bitte mindestens einen Anlass oder eine Notiz eintragen.';return}
-    if(!t.a)t.a='Elterngespräch';if(!t.w)t.w='Eltern';const p=S.pupils.find(x=>x.id===pSel);if(talkIdx>=0)p.talks[talkIdx]=t;else p.talks.push(t);save();closeSheet();renderSchueler();toast('Gespräch gesichert');
+    if(!t.a)t.a='Gespräch';const p=S.pupils.find(x=>x.id===pSel);if(talkIdx>=0)p.talks[talkIdx]=t;else p.talks.push(t);save();closeSheet();renderSchueler();toast('Gespräch gesichert');
   }else if(sheetMode==='ln'){if(ntSaveLn()){closeSheet();renderNoten();toast('Gesichert')}
   }else if(sheetMode==='ntpupil'||sheetMode==='ntexport'){closeSheet();
   }else if(sheetMode==='ntcfg'){const k=ntClass();
@@ -3724,10 +3709,10 @@ function saveSheet(){
     const vn=document.getElementById('pVn').value.trim(),nn=document.getElementById('pNn').value.trim();
     if(!vn||!nn){document.getElementById('pErr').textContent='Bitte Vor- und Nachnamen eintragen.';return}
     const g=id=>document.getElementById(id).value.trim();
-    const data={vn,nn,k:g('pK')||'9a',geb:g('pGeb'),adr:g('pAdr'),eltern:g('pEl'),med:g('pMed'),allerg:g('pAl'),notfall:g('pNf')};
+    const data={vn,nn,k:g('pK')||'9a',adr:g('pAdr'),eltern:g('pEl')};
     if(editId){const p=S.pupils.find(x=>x.id===editId);const old=pname(p);Object.assign(p,data);S.obs.forEach(o=>{if(o.s===old)o.s=pname(p)})}
-    else{const id=Date.now();S.pupils.push(Object.assign({id,f:{},fs:'',fbis:'',fno:'',notes:[],talks:[]},data));pSel=id;pDetail=true}
-    save();closeSheet();render();toast(editId?'Stammdaten gesichert':'Schüler angelegt');
+    else{const id=Date.now();S.pupils.push(Object.assign({id,talks:[]},data));pSel=id;pDetail=true}
+    save();closeSheet();render();toast(editId?'Kontakt gesichert':'Schüler angelegt');
   }else if(sheetMode==='form'){
     const n=document.getElementById('fN').value.trim(),u=document.getElementById('fU').value.trim(),err=document.getElementById('fErr');
     if(!n){err.textContent='Bitte einen Namen eintragen.';return}
@@ -3901,7 +3886,7 @@ document.addEventListener('click',e=>{
   else if(act==='p-del'){const p=S.pupils.find(x=>x.id===editId);S.obs=S.obs.filter(o=>o.s!==pname(p));S.pupils=S.pupils.filter(x=>x.id!==editId);pSel=null;pDetail=false;save();closeSheet();render();toast('Schüler gelöscht')}
   else if(act==='f-save'){const p=S.pupils.find(x=>x.id===pSel);p.f={};document.querySelectorAll('[data-f]').forEach(c=>p.f[c.dataset.f]=c.checked);p.fs=document.getElementById('fFs').value.trim();p.fbis=document.getElementById('fBis').value;p.fno=document.getElementById('fNo2').value.trim();save();renderSchueler();toast('Förderung gesichert')}
   else if(act==='g-add'){const p=S.pupils.find(x=>x.id===pSel),A=document.getElementById('gA').value.trim();if(!A){document.getElementById('gErr').textContent='Bitte den Anlass eintragen.';return}
-    p.talks.push({d:document.getElementById('gD').value||iso(today0()),w:document.getElementById('gW').value.trim()||'Eltern',a:A,e:document.getElementById('gE').value.trim()});save();renderSchueler();toast('Elterngespräch gesichert')}
+    p.talks.push({d:document.getElementById('gD').value||iso(today0()),w:document.getElementById('gW').value.trim()||'Eltern',a:A,e:document.getElementById('gE').value.trim()});save();renderSchueler();toast('Gespräch gesichert')}
   else if(act==='g-del'){const p=S.pupils.find(x=>x.id===pSel);p.talks.splice(Number(a.dataset.i),1);save();renderSchueler()}
   else if(act==='b-add'){const p=S.pupils.find(x=>x.id===pSel),t=document.getElementById('bT').value.trim();if(!t){document.getElementById('bErr').textContent='Bitte zuerst eine Beobachtung eintragen.';return}
     S.obs.push({s:pname(p),c:document.querySelector('#bCat [aria-pressed="true"]').dataset.c,t,date:iso(today0())});save();renderSchueler();toast('Beobachtung gesichert')}
