@@ -508,7 +508,7 @@ textarea.input{line-height:1.45}
 }
 /* Export */
 .xplist{display:flex;flex-direction:column;gap:8px;margin:4px 0 12px}
-.qlcard{padding:10px 14px}.qlout{display:flex;align-items:center;gap:8px}.qlout .qlrow{flex:1;min-width:0}.qlrow{display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none}.qlrow::-webkit-scrollbar{display:none}
+.qlcard{padding:10px 14px}.qlout{display:flex;align-items:center;gap:8px}.qlout .qlrow{flex:1;min-width:0}.qlrow{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.qlrow::-webkit-scrollbar{display:none}
 .qlh{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--label2);white-space:nowrap;margin-right:4px}.qlh svg{width:16px;height:16px}
 .qlc{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;background:var(--bg);border:.5px solid var(--sep);color:var(--label);text-decoration:none;white-space:nowrap;font-size:15px;font-weight:500;flex:none;min-height:40px}
 .qlc .qli{width:28px;height:28px;border-radius:8px}.qlc .qli svg{width:16px;height:16px}.qlc:active{opacity:.7}.qlset{flex:none}
@@ -3318,12 +3318,13 @@ XP.listen={t:'Listen exportieren',opts:[],
 /* Klassen-QR für die Schüler-App */
 const APP_URL_DEF='https://manukrause-netizen.github.io/schulapp-jpw/schueler.html';
 const QL_DEF=[
- {id:'messenger',n:'Messenger',s:'Chats mit Klasse und Kollegium',i:'i-chat',c:'#3b82c4',u:'https://messenger.bycs.de/#/home'},
- {id:'lernplattform',n:'Lernplattform',s:'ByCS – meine Kurse',i:'i-book',c:'#c9a227',u:'https://lernplattform.bycs.de/my/courses.php'},
- {id:'drive',n:'ByCS-Drive',s:'Meine Dateien',i:'i-folder',c:'#66A590',u:'https://7743.drive.bycs.de/files/spaces/personal/'},
- {id:'ais',n:'AIS.chat',s:'KI-Chatbot für Schulen',i:'i-star',c:'#7a6fb0',u:'https://app.ais-chat.schule/'},
  {id:'sm',n:'Schulmanager',s:'Klassenbuch eintragen',i:'i-doc',c:'#5a6b7b',u:'https://login.schulmanager-online.de/#/modules/classbook/enter/my/overview'},
- {id:'mail',n:'Dienst-E-Mail',s:'Eigenes Postfach (Outlook im Web)',i:'i-send',c:'#B25A5F',u:'https://mail.schule.bayern.de/owa/#path=/mail'},
+ {id:'dash',n:'ByCS-Dashboard',s:'Startseite der BayernCloud Schule',i:'i-home',c:'#2f6f8f',u:'https://www.bycs.de/'},
+ {id:'drive',n:'ByCS-Drive',s:'Meine Dateien',i:'i-folder',c:'#66A590',u:'https://7743.drive.bycs.de/files/spaces/personal/'},
+ {id:'mail',n:'ByCS-Mail',s:'Dienst-E-Mail – eigenes Postfach (Outlook im Web)',i:'i-send',c:'#B25A5F',u:'https://mail.schule.bayern.de/owa/#path=/mail'},
+ {id:'messenger',n:'ByCS-Messenger',s:'Chats mit Klasse und Kollegium',i:'i-chat',c:'#3b82c4',u:'https://messenger.bycs.de/#/home'},
+ {id:'ais',n:'AIS.chat',s:'KI-Chatbot für Schulen',i:'i-star',c:'#7a6fb0',u:'https://app.ais-chat.schule/'},
+ {id:'lernplattform',n:'Lernplattform',s:'ByCS – meine Kurse',i:'i-book',c:'#c9a227',u:'https://lernplattform.bycs.de/my/courses.php'},
  {id:'lernaufgaben',off:1,n:'Digitale Lernaufgaben',s:'Aufgabensammlung des ISB',i:'i-book',c:'#c9a227',u:'https://lernaufgaben.mebis.bycs.de/'}];
 function smUrl(d){let u=qlUrl('sm')||'';if(!/classbook/.test(u))return u;const x=new Date((d||iso(new Date()))+'T12:00');x.setDate(x.getDate()-((x.getDay()+6)%7));
   const mon=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');u=u.replace(/([?&])start=\d{4}-\d{2}-\d{2}&?/,'$1').replace(/[?&]$/,'');return u+(u.includes('?')?'&':'?')+'start='+mon}
