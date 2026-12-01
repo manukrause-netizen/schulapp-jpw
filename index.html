@@ -918,14 +918,46 @@ const SEC=(()=>{
     if(key){watch();nag()}}
   function lockScreen(){addCss();const d=document.createElement('div');d.id='secLock';
     d.innerHTML=`<form class="secbox" id="secUnlock" autocomplete="off"><img class="seclogo" alt="Schullogo" src="${logo()}"><h2 style="text-align:center">SchulApp gesperrt</h2><p style="text-align:center">Passwort eingeben, um die Daten auf diesem Gerät zu entschlüsseln.</p>
-      ${pinField('secPin','Passwort')}<div class="secerr" id="secErr" aria-live="polite"></div><button class="secbtn" type="submit">Entsperren</button><button class="secbtn alt" type="button" id="secForgot">Passwort vergessen?</button></form>`;
-    document.body.appendChild(d);setTimeout(()=>{const i=document.getElementById('secPin');i&&i.focus()},80);
+      ${fidOn()?'<button class="secbtn" type="button" id="secFid">Mit Face ID entsperren</button>':''}${pinField('secPin','Passwort')}<div class="secerr" id="secErr" aria-live="polite"></div><button class="secbtn${fidOn()?' alt':''}" type="submit">Entsperren</button><button class="secbtn alt" type="button" id="secForgot">Passwort vergessen?</button></form>`;
+    document.body.appendChild(d);if(!fidOn())setTimeout(()=>{const i=document.getElementById('secPin');i&&i.focus()},80);
+    const fb=d.querySelector('#secFid');if(fb)fb.onclick=async()=>{const err=document.getElementById('secErr');err.textContent='Face ID …';
+      let pw;try{pw=await fidPassword()}catch(x){err.textContent=fidMsg(x);return}
+      err.textContent='Entschlüssele …';const o=blob();try{const sl=unb64(o.salt),k=await derive(pw,sl,o.iter);mem=await dec(k,o);key=k;salt=sl;fails=0;d.remove();last=Date.now();startApp()}
+      catch(x){setMeta({fid:null});err.textContent='Face ID passt nicht mehr zum Passwort. Bitte Passwort eingeben und Face ID danach neu einschalten.';fb.remove()}};
     d.querySelector('#secUnlock').addEventListener('submit',async e=>{e.preventDefault();const err=document.getElementById('secErr'),inp=document.getElementById('secPin');
       if(Date.now()<waitUntil){err.textContent=`Bitte ${Math.ceil((waitUntil-Date.now())/1000)} Sekunden warten.`;return}
       err.textContent='Entschlüssele …';const o=blob();
       try{const sl=unb64(o.salt),k=await derive(inp.value,sl,o.iter);mem=await dec(k,o);key=k;salt=sl;fails=0;const short=inp.value.length<MINLEN;d.remove();last=Date.now();startApp();if(short)setTimeout(shortPw,500)}
       catch(x){fails++;if(fails>=5){waitUntil=Date.now()+30000*Math.pow(2,fails-5)}err.textContent=fails>=5?'Falsches Passwort. Kurze Wartezeit vor dem nächsten Versuch.':'Falsches Passwort.';inp.value='';const b=d.querySelector('.secbox');b.classList.remove('secshake');void b.offsetWidth;b.classList.add('secshake');inp.focus()}});
     d.querySelector('#secForgot').addEventListener('click',forgot)}
+  /* ---------- Face ID (Passkey mit PRF): das Passwort liegt mit einem Schlüssel aus dem Passkey verschlüsselt auf dem Gerät ---------- */
+  const fidOK=()=>!!(window.PublicKeyCredential&&window.isSecureContext&&location.protocol==='https:'&&navigator.credentials);
+  const fidOn=()=>fidOK()&&!!(meta().fid&&meta().fid.ct);
+  const fidMsg=x=>x&&x.name==='NotAllowedError'?'Face ID abgebrochen.':(x&&x.message)||'Face ID hat nicht geklappt.';
+  async function prfKey(cred,prfSalt){const r=cred.getClientExtensionResults&&cred.getClientExtensionResults();const out=r&&r.prf&&r.prf.results&&r.prf.results.first;
+    if(!out)throw new Error('Dieses Gerät unterstützt Face ID für die SchulApp nicht (iOS 18 oder neuer und iCloud-Schlüsselbund nötig).');
+    const base=await crypto.subtle.importKey('raw',out,'HKDF',false,['deriveKey']);
+    return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:prfSalt,info:te.encode('SchulApp JPW Face ID')},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+  async function fidAssert(id,prfSalt){return navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rpId:location.hostname,
+    allowCredentials:[{type:'public-key',id}],userVerification:'required',timeout:60000,extensions:{prf:{eval:{first:prfSalt}}}}})}
+  async function fidPassword(){const f=meta().fid;const prfSalt=unb64(f.ps);const c=await fidAssert(unb64(f.id),prfSalt);const k=await prfKey(c,prfSalt);
+    return td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(f.iv)},k,unb64(f.ct)))}
+  async function fidEnable(pw){const uid=crypto.getRandomValues(new Uint8Array(16)),name=teacher()||'Lehrkraft';
+    const c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'SchulApp JPW',id:location.hostname},
+      user:{id:uid,name:'SchulApp JPW – '+name,displayName:name},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+      authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',userVerification:'required'},timeout:60000,extensions:{prf:{}}}});
+    const ext=c.getClientExtensionResults&&c.getClientExtensionResults();if(!(ext&&ext.prf&&ext.prf.enabled!==false))throw new Error('Dieses Gerät unterstützt Face ID für die SchulApp nicht (iOS 18 oder neuer und iCloud-Schlüsselbund nötig).');
+    const prfSalt=crypto.getRandomValues(new Uint8Array(32)),id=new Uint8Array(c.rawId);const a=await fidAssert(id,prfSalt);const k=await prfKey(a,prfSalt);
+    const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,te.encode(pw)));
+    setMeta({fid:{id:b64(id),ps:b64(prfSalt),iv:b64(iv),ct:b64(ct)}})}
+  function fidSetup(){modal(`<h2>Face ID einschalten</h2><p>Danach entsperrst du die SchulApp mit Face ID. Dein Passwort bleibt gültig, z. B. für Sicherungen oder ein neues iPad.</p>
+      <p>Auf dem iPad wird dazu ein Passkey „SchulApp JPW“ im Schlüsselbund angelegt.</p>${pinField('secOld','Passwort der App-Sperre')}
+      <div class="secerr" id="secErr"></div><button class="secbtn" id="secGo">Face ID einschalten</button><button class="secbtn alt" id="secCancel">Abbrechen</button>`);
+    document.getElementById('secCancel').onclick=panel;
+    document.getElementById('secGo').onclick=async()=>{const err=document.getElementById('secErr'),pw=document.getElementById('secOld').value;
+      err.textContent='Prüfe …';try{await checkPin(pw)}catch(x){err.textContent='Falsches Passwort.';return}
+      err.textContent='Face ID …';try{await fidEnable(pw);panel();note('Face ID eingeschaltet')}catch(x){err.textContent=fidMsg(x)}}}
+  function fidOff(){setMeta({fid:null});panel();note('Face ID ausgeschaltet')}
   function shortPw(){modal(`<h2>Passwort verlängern</h2><p>Dein Passwort hat weniger als 12 Zeichen. Bevor deine Daten auf dem Schulserver gesichert werden, braucht es ein längeres Passwort, z. B. vier Wörter: Kreide-Pausenhof-Tafel-Mappe.</p><button class="secbtn" id="secGo">Jetzt ändern</button><button class="secbtn alt" id="secCancel">Später</button>`);document.getElementById('secGo').onclick=changePin;document.getElementById('secCancel').onclick=closeModal}
   function forgot(){modal(`<h2>Passwort vergessen</h2><p>Ohne Passwort lassen sich die Daten auf diesem Gerät nicht entschlüsseln – auch nicht von der Schule oder der Systembetreuung.</p>
       <p>Du kannst die App leeren und danach eine <b>Sicherung einlesen</b>. Dafür brauchst du das Passwort, das beim Erstellen dieser Sicherung galt.</p>
@@ -960,11 +992,11 @@ const SEC=(()=>{
         <button class="secbtn" id="secLockNow">Jetzt sperren</button>`:`<button class="secbtn" id="secSetup">App-Sperre einrichten</button>`}
       <button class="secbtn alt" id="secBackup">Sicherung erstellen</button>
       <button class="secbtn alt" id="secRestore">Sicherung einlesen</button>
-      ${on()?'<button class="secbtn alt" id="secChange">Passwort ändern</button><button class="secbtn red" id="secOff">App-Sperre ausschalten</button>':''}
+      ${on()&&fidOK()?(fidOn()?'<button class="secbtn alt" id="secFidOff">Face ID ausschalten</button>':'<button class="secbtn" id="secFidOn">Face ID einschalten</button>'):''}${on()?'<button class="secbtn alt" id="secChange">Passwort ändern</button><button class="secbtn red" id="secOff">App-Sperre ausschalten</button>':''}
       <button class="secbtn alt" id="secClose">Schließen</button>
       <input type="file" id="secFile" accept=".json,application/json" hidden>`);
     const $=id=>document.getElementById(id),bind=(id,fn)=>{const b=$(id);if(b)b.onclick=fn};
-    bind('secClose',closeModal);bind('secSetup',setup);bind('secLockNow',askLock);bind('secBackup',backup);bind('secChange',changePin);bind('secOff',disable);
+    bind('secClose',closeModal);bind('secSetup',setup);bind('secLockNow',askLock);bind('secBackup',backup);bind('secChange',changePin);bind('secFidOn',fidSetup);bind('secFidOff',fidOff);bind('secOff',disable);
     bind('secRestore',()=>$('secFile').click());const f=$('secFile');f.onchange=()=>{if(f.files[0])restore(f.files[0])};
     const sm=$('secMin');if(sm)sm.onchange=()=>{setMeta({lock:Number(sm.value)});note('Sperrzeit geändert')}}
   const MINLEN=12;function pinOk(a,b,err){if(a.length<MINLEN){err.textContent='Das Passwort braucht mindestens 12 Zeichen – z. B. vier Wörter: Kreide-Pausenhof-Tafel-Mappe.';return false}if(a!==b){err.textContent='Die beiden Eingaben stimmen nicht überein.';return false}return true}
@@ -982,12 +1014,12 @@ const SEC=(()=>{
     document.getElementById('secCancel').onclick=panel;
     document.getElementById('secGo').onclick=async()=>{const err=document.getElementById('secErr'),a=document.getElementById('secA').value,b=document.getElementById('secB').value;if(!pinOk(a,b,err))return;
       err.textContent='Prüfe …';try{await checkPin(document.getElementById('secOld').value)}catch(x){err.textContent='Das bisherige Passwort ist falsch.';return}
-      const sl=crypto.getRandomValues(new Uint8Array(16));key=await derive(a,sl);salt=sl;mem=current();await flush();panel();note('Passwort geändert')}}
+      const sl=crypto.getRandomValues(new Uint8Array(16));key=await derive(a,sl);salt=sl;mem=current();await flush();const hadFid=fidOn();setMeta({fid:null});panel();note(hadFid?'Passwort geändert – Face ID bitte neu einschalten':'Passwort geändert')}}
   function disable(){modal(`<h2>App-Sperre ausschalten</h2><p>Danach liegen alle Daten wieder unverschlüsselt auf diesem Gerät.</p>${pinField('secOld','Passwort')}
       <div class="secerr" id="secErr"></div><button class="secbtn red" id="secGo">Ausschalten</button><button class="secbtn alt" id="secCancel">Abbrechen</button>`);
     document.getElementById('secCancel').onclick=panel;
     document.getElementById('secGo').onclick=async()=>{const err=document.getElementById('secErr');try{await checkPin(document.getElementById('secOld').value)}catch(x){err.textContent='Falsches Passwort.';return}
-      await flush();ls.set(KEY,current()||'{}');ls.del(EK);key=null;salt=null;mem=null;const n=document.getElementById('secNag');if(n)n.remove();panel();note('App-Sperre ausgeschaltet')}}
+      await flush();ls.set(KEY,current()||'{}');ls.del(EK);setMeta({fid:null});key=null;salt=null;mem=null;const n=document.getElementById('secNag');if(n)n.remove();panel();note('App-Sperre ausgeschaltet')}}
 
   /* ---------- Sicherung ---------- */
   function fileName(){const t=teacher().replace(/[^A-Za-z0-9ÄÖÜäöüß]+/g,'-').replace(/^-|-$/g,'')||'Lehrkraft';const d=new Date();const p=n=>String(n).padStart(2,'0');
