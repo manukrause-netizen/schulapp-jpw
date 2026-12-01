@@ -1048,7 +1048,7 @@ const MODULES=[
   {id:'whiteboard',name:'Whiteboard',icon:'i-pen',ready:true},
   {id:'noten',name:'Notenlisten',icon:'i-chart',ready:false,sm:'Notenverwaltung'},
   {id:'zeugnis',name:'Zeugnis',icon:'i-award',ready:false,sm:'Zeugnisse'},
-  {id:'schueler',name:'Schülerbeobachtung',icon:'i-users',ready:true,group:'Organisation'},
+  {id:'schueler',name:'Schülerbeobachtung',icon:'i-users',ready:true},
   {id:'belehrung',name:'Belehrungen',icon:'i-shield',ready:true},
   {id:'ordner',name:'Lehrerordner',icon:'i-folder',ready:true}
 ];
@@ -1184,7 +1184,7 @@ let view=(location.hash||'#heute').slice(1);
 if(!MODULES.some(m=>m.id===view))view='heute';
 
 const modOn=m=>m.id==='heute'||!(S.modOff||[]).includes(m.id);
-const modGroup=m=>['schueler','belehrung','ordner'].includes(m.id)?'Organisation':'Module';
+const modGroup=m=>'Module';
 function renderNav(){
   let last='',html='';
   MODULES.filter(modOn).forEach((m,i)=>{const g=modGroup(m);if(g!==last){html+=`<li class="navh navrow" style="list-style:none"><span>${g}</span>${i===0?'<button class="link navedit" data-act="mods">Bearbeiten</button>':''}</li>`;last=g}
@@ -3438,7 +3438,7 @@ function openSheet(mode,type){
     document.getElementById('sheetSave').textContent='Hinzufügen';
   }else if(mode==='mods'){title.textContent='Module ein- und ausblenden';
     body.innerHTML=`<p class="muted" style="margin-top:0">Blende aus, was du nicht brauchst. Ausgeblendete Module behalten ihre Daten und lassen sich jederzeit wieder einblenden.</p>
-      ${['Module','Organisation'].map(g=>`<div class="sect">${g}</div><div class="group">${MODULES.filter(m=>modGroup(m)===g).map(m=>`<label class="toggle modrow" for="mod_${m.id}"><span style="display:flex;align-items:center;gap:12px"><svg style="width:22px;height:22px;color:var(--accentText)"><use href="#${m.icon}"/></svg>${m.name}${m.ready?'':' <span class="small muted">· folgt</span>'}</span><input type="checkbox" class="sw" id="mod_${m.id}" data-mod="${m.id}" ${modOn(m)?'checked':''} ${m.id==='heute'?'disabled':''}></label>`).join('')}</div>`).join('')}
+      ${['Module'].map(g=>`<div class="sect">${g}</div><div class="group">${MODULES.filter(m=>modGroup(m)===g).map(m=>`<label class="toggle modrow" for="mod_${m.id}"><span style="display:flex;align-items:center;gap:12px"><svg style="width:22px;height:22px;color:var(--accentText)"><use href="#${m.icon}"/></svg>${m.name}${m.ready?'':' <span class="small muted">· folgt</span>'}</span><input type="checkbox" class="sw" id="mod_${m.id}" data-mod="${m.id}" ${modOn(m)?'checked':''} ${m.id==='heute'?'disabled':''}></label>`).join('')}</div>`).join('')}
       <p class="small muted">„Heute“ bleibt immer eingeblendet.</p>`;
     document.getElementById('sheetSave').textContent='Fertig';
   }else if(mode==='ha'){haSheet(body,title,type,editId);
