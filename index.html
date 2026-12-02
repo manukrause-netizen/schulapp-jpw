@@ -1376,8 +1376,8 @@ function renderHeute(){
     <div><span class="tag green">${st.list.length&&st.mins<toMin(st.list[0].s)?'Unterricht beginnt bald':st.nxt&&!st.nextDay?'Pause':'Unterricht für heute beendet'}</span><h3 style="margin-top:6px">${st.nxt?fach(st.nxt.f).n+' · '+st.nxt.k:'Kein Unterricht geplant'}</h3><div class="meta">${st.nxt?(st.nextDay?st.nextDay+', ':'')+st.nxt.s+' Uhr · '+st.nxt.r:''}</div></div>`;
   }
   const after=st.cur?st.nxt:null;
-  const nextHTML=`<div class="next">${after?`<div class="k">Danach · ${after.s} Uhr</div><div class="v">${fach(after.f).n} · ${after.k}</div>`:`<div class="k">Heute</div><div class="v">${st.list.length} Stunden</div><div class="small muted">${filt(S.hw).filter(h=>!h.done&&diffDays(h.due)<=1).length} Hausaufgaben bis morgen</div>`}
-    <button class="primary" style="margin-top:12px" data-act="open-lesson" data-d="${st.cur?iso(today0()):(st.nxt&&st.nxt.date)||iso(today0())}" data-i="${(st.cur||st.nxt||{i:0}).i}"><svg><use href="#i-cal"/></svg>Im Klassenbuch öffnen</button></div>`;
+  const nextHTML=`<div class="next">${after?`<div class="k">Danach · ${after.s} Uhr</div><div class="v">${fach(after.f).n} · ${after.k}</div>`:`<div class="k">Heute</div><div class="v">${st.list.length} ${st.list.length===1?'Stunde':'Stunden'}</div><div class="small muted">${filt(S.hw).filter(h=>!h.done&&diffDays(h.due)<=1).length} Hausaufgaben bis morgen</div>`}
+    <button class="primary" style="margin-top:12px" data-act="open-lesson" data-d="${st.cur||st.list.length?iso(today0()):(st.nxt&&st.nxt.date)||iso(today0())}" data-i="${(st.cur||st.nxt||{i:0}).i}"><svg><use href="#i-cal"/></svg>${st.cur||st.list.length||!st.nxt||!st.nextDay?'Im Klassenbuch öffnen':'Klassenbuch: '+esc(st.nextDay)}</button></div>`;
 
   const dayList=st.list.length?st.list.filter(l=>S.klasse==='alle'||l.k===S.klasse).map(l=>{
     const past=toMin(l.e)<=st.mins,cur=st.cur&&st.cur.i===l.i;
