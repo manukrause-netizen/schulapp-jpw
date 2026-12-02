@@ -118,11 +118,6 @@ html.ferien-on,html.ferien-on body{background:#FFF4CC}@media (prefers-color-sche
 @keyframes roll{to{left:calc(100vw + 20px);transform:rotate(900deg)}}
 @media (prefers-reduced-motion:reduce){.wiggle,.ferbig{animation:none}}
 
-.spruch{display:flex;align-items:center;gap:12px;margin-bottom:12px;border-left:4px solid var(--tint);background:linear-gradient(90deg,color-mix(in srgb,var(--tint) 14%,var(--card)),var(--card) 70%)}
-.sprq{flex:1;min-width:0}.sprq .k{font-size:13px;color:var(--label2);font-weight:500}
-.sprt{font-size:19px;font-weight:600;line-height:1.35;margin-top:3px;overflow-wrap:break-word}
-.sprt.fade{animation:sprf .35s ease}@keyframes sprf{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-.sprb{width:44px;height:44px;border-radius:50%;border:0;background:var(--fill);color:var(--accentText);display:grid;place-items:center;flex:none}
 </style>
 </head>
 <body>
@@ -178,12 +173,6 @@ const dshort=s=>parseISO(s).toLocaleDateString('de-DE',{weekday:'short',day:'num
 function dueLabel(s){const n=diffDays(s);if(n===0)return 'heute';if(n===1)return 'morgen';if(n>1&&n<7)return 'bis '+wday(s);return 'bis '+dshort(s)}
 
 function emptyFeed(){return {typ:'SchulApp-JPW-Klassenfeed',version:1,schule:'JPW Theres',klasse:'',stand:null,hausaufgaben:[],proben:[]}}
-/* Motivationssprüche – bei jedem Öffnen ein anderer, per Knopf ein neuer */
-const SPRUECHE=['Hausaufgaben machen sich leider nicht von allein. Wir haben es getestet.','Du schaffst das – und wenn nicht heute, dann morgen. Aber lieber heute.','Erst die Aufgaben, dann die Abenteuer.','Auch ein Faultier kommt ans Ziel. Nur halt später.','Dein Gehirn ist ein Muskel. Heute ist Beintag … äh, Kopftag.','Fehler sind Beweise, dass du es versuchst.','Kleine Schritte sind auch Schritte. Sogar die ganz kleinen.','Wer zuerst Mathe macht, hat danach frei. So einfach ist das.','Heute schon was gelernt? Dieser Spruch zählt nicht.','Kaffee ist für Lehrer. Du hast Motivation.','Lieber jetzt zehn Minuten als morgen früh im Bus.','Superhelden machen auch Hausaufgaben. Sie reden nur nicht drüber.','Ein Arbeitsblatt am Tag hält die Panik fern.','Du bist schlauer, als dein Handy denkt.','Prokrastination ist auch eine Leistung. Nur keine gute.','Jeder Profi war mal Anfänger.','Das Wochenende kommt bestimmt. Die Hausaufgaben auch.','Heute ist ein guter Tag, um etwas abzuhaken.','Dranbleiben ist cooler als Aufgeben.','Wenn es einfach wäre, könnte es jeder. Du kannst es trotzdem.','Erst denken, dann rechnen, dann chillen.','Vokabeln lernen sich besser als ihr Ruf.','Nicht perfekt? Egal. Fertig ist auch schön.','Deine Zukunft sagt schon mal Danke.','Pause machen ist erlaubt. Für immer nicht.','Ein Haken nach dem anderen – so isst man auch Pizza.','Wissen ist das einzige, was mehr wird, wenn man es teilt.','Heute geübt, morgen gekonnt.','Auch der längste Aufsatz beginnt mit einem Satz.','Du hast schon schwierigere Level geschafft.','Lernen ist wie Zähneputzen: lieber regelmäßig.','Mut ist, die Matheaufgabe trotzdem anzufangen.','Glückwunsch, du hast die App geöffnet. Der erste Schritt ist geschafft!','Proben sind keine Monster. Nur gut verkleidete Übungen.','Wer fragt, ist zwei Minuten neugierig. Wer nicht fragt, bleibt es länger.','Ordnung ist das halbe Leben. Die andere Hälfte ist Freizeit.','Lies die Aufgabe zweimal. Dein Lehrer wird es lieben.','Du bist nicht spät dran – du bist im Endspurt.','Heute ein Kapitel, morgen ein Kapitän.','Auch Einstein musste das Einmaleins lernen.'];
-let sprIdx=Math.floor(Math.random()*SPRUECHE.length);
-function sprNext(){let n=sprIdx;if(SPRUECHE.length>1)while(n===sprIdx)n=Math.floor(Math.random()*SPRUECHE.length);sprIdx=n;const el=document.getElementById('sprT');if(el){el.textContent=SPRUECHE[sprIdx];el.classList.remove('fade');void el.offsetWidth;el.classList.add('fade')}}
-function spruchCard(){return `<section class="card spruch"><div class="sprq"><div class="k">Spruch des Moments</div><div class="sprt" id="sprT">${esc(SPRUECHE[sprIdx])}</div></div><button class="sprb" data-act="spruch" aria-label="Neuer Spruch"><svg><use href="#i-refresh"/></svg></button></section>`}
-
 let S=null;
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
   if(!S||typeof S!=='object')S={klasse:null,feed:emptyFeed(),done:{},own:[],tab:'heute',showDone:false};
@@ -236,18 +225,16 @@ function topBar(){return `<div class="top"><img src="${LOGO}" alt="Schullogo Joh
 function nextFerien(){const t=iso(today0());return FERIEN.find(f=>f.b>=t)}
 
 function renderWelcome(){document.getElementById('tabbar').classList.add('hide');document.getElementById('fab').classList.add('hide');
-  const cl=classes();
   document.getElementById('main').innerHTML=`<div class="welcome"><img src="${LOGO}" alt="Schullogo"><h1>Mein Hausaufgabenheft</h1><p class="lead">Hausaufgaben und Proben deiner Klasse auf einen Blick.</p></div>
-  <label class="lab" for="wK">In welche Klasse gehst du?</label><select id="wK"><option value="">Klasse wählen</option>${cl.map(k=>`<option>${k}</option>`).join('')}</select>
-  <div class="err" id="wErr"></div><button class="btn primary wide" data-act="start" style="margin-top:6px">Los geht's</button>
-  <div class="notice"><svg><use href="#i-lock"/></svg><div>Die App braucht keinen Namen und kein Konto. Was du abhakst, bleibt nur auf diesem Gerät.</div></div>`;if(window.__k){const w=document.getElementById('wK');if(w)w.value=window.__k}}
+  <section class="card" style="text-align:center"><div style="font-size:19px;font-weight:600;margin-bottom:6px">QR-Code scannen</div><div class="s" style="font-size:16px">Deine Klassenlehrkraft zeigt dir einen QR-Code. Scanne ihn mit der Kamera des iPads – dann ist deine Klasse eingestellt.</div></section>
+  <div class="notice"><svg><use href="#i-lock"/></svg><div>Die App braucht keinen Namen und kein Konto. Was du abhakst oder selbst einträgst, bleibt nur auf diesem Gerät.</div></div>`}
 
 function renderHeute(){{const fn=ferienNow();if(fn&&fn.a!==fn.b)return renderFerien(fn)}const t=iso(today0()),s1=schoolDay(1),hw=allHw().filter(h=>!h.past);
   const now=hw.filter(h=>h.due<=s1),openNow=now.filter(h=>!h.done).length,pr=allPr(),np=pr[0],fer=nextFerien();
   const h=new Date().getHours(),greet=h<11?'Guten Morgen':h<17?'Hallo':'Guten Abend';
   const later=hw.filter(h=>h.due>s1&&!h.done);
   return `${topBar()}<h1>${greet}!</h1><p class="lead">${today0().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</p>
-  ${friBanner()}${spruchCard()}
+  ${friBanner()}
   <div class="hero">
     <section class="card"><div class="k">Bis ${diffDays(s1)===1?'morgen':dshort(s1)}</div><div class="v">${openNow}<small> offen</small></div><div class="x">${now.length?(openNow?`${now.length-openNow} von ${now.length} erledigt`:'Alles erledigt 🎉'):'Nichts auf'}</div>${now.length?`<div class="bar"><i style="width:${Math.round((now.length-openNow)/now.length*100)}%"></i></div>`:''}</section>
     <section class="card"><div class="k">Nächste Probe</div>${np?`<div class="v">${diffDays(np.datum)===0?'Heute':diffDays(np.datum)+'<small> '+(diffDays(np.datum)===1?'Tag':'Tage')+'</small>'}</div><div class="x">${esc(fk(np.fach))}: ${esc(np.thema)}</div>`:'<div class="v">–</div><div class="x">Keine angekündigt</div>'}</section>
@@ -272,10 +259,11 @@ function renderProben(){const pr=allPr();
   <ul class="list">${pr.length?pr.map(prRow).join(''):'<li class="empty">Keine Proben angekündigt.</li>'}</ul>
   ${pr.length&&diffDays(pr[0].datum)<=7?`<div class="notice"><svg><use href="#i-book"/></svg><div><b>Tipp:</b> Lerne jeden Tag ein bisschen statt alles am Abend davor – zum Beispiel 20 Minuten mit dem Stoff aus dem Merkeintrag.</div></div>`:''}`}
 
-function renderMehr(){const cl=classes(),st=S.feed.stand?new Date(S.feed.stand):null;
+function renderMehr(){const st=S.feed.stand?new Date(S.feed.stand):null;
   return `${topBar()}<h1>Mehr</h1>
   <div class="sect"><span>Meine Klasse</span></div>
-  <select id="mK" aria-label="Klasse">${cl.map(k=>`<option ${k===S.klasse?'selected':''}>${k}</option>`).join('')}</select>
+  <ul class="setlist"><li><span>Klasse</span><span class="v">${esc(S.klasse)}</span></li></ul>
+  <p class="foot" style="text-align:left">Die Klasse ändert sich nur über den QR-Code deiner Klassenlehrkraft.</p>
   <div class="sect"><span>Einträge der Lehrkräfte</span></div>
   <ul class="setlist"><li><span>Stand</span><span class="v">${st?st.toLocaleDateString('de-DE')+', '+st.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'–'}</span></li>
     <li><span>Zuletzt abgerufen</span><span class="v">${S.lastSync?new Date(S.lastSync).toLocaleString('de-DE',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'–'}</span></li>
@@ -297,7 +285,6 @@ function render(){if(!S.klasse){renderWelcome();return}
   m.innerHTML=tab==='ha'?renderHa():tab==='proben'?renderProben():tab==='mehr'?renderMehr():renderHeute();
   const open=allHw().filter(h=>!h.done&&!h.past&&h.due<=schoolDay(1)).length,pip=document.getElementById('pipHa');pip.textContent=open;pip.classList.toggle('hide',!open);
   const hv=document.getElementById('hView');if(hv)hv.addEventListener('change',()=>{S.showDone=hv.value==='done';save();render()});
-  const mk=document.getElementById('mK');if(mk)mk.addEventListener('change',()=>{S.klasse=mk.value;save();render();toast('Klasse '+S.klasse);autoFetch(true)});
 }
 let tt;function toast(m){const e=document.getElementById('toast');e.textContent=m;e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),2400)}
 
@@ -329,11 +316,13 @@ function applyFeed(f,silent){
 document.getElementById('fileIn').addEventListener('change',e=>{const file=e.target.files[0];if(!file)return;const r=new FileReader();
   r.onload=()=>{try{applyFeed(JSON.parse(r.result))}catch(_){toast('Das ist keine Datei aus der SchulApp.')}};r.readAsText(file);e.target.value=''});
 /* Feed per Link: #feed=<base64url> */
-function readHash(){const mk=location.hash.match(/(?:^#|&)k=([^&]+)/);if(mk){const k=decodeURIComponent(mk[1]);try{history.replaceState(null,'',location.pathname+location.search)}catch(_){}if(!S.klasse){window.__k=k;const w=document.getElementById('wK');if(w)w.value=k}return}
+function readHash(){const mk=location.hash.match(/(?:^#|&)k=([^&]+)/);if(mk){const k=decodeURIComponent(mk[1]).trim(),mc=location.hash.match(/(?:^#|&)c=([A-Za-z0-9]+)/);try{history.replaceState(null,'',location.pathname+location.search)}catch(_){}
+    if(!/^[0-9]{1,2}[a-zA-Z]{0,3}$/.test(k)){toast('Der QR-Code konnte nicht gelesen werden.');return}
+    const neu=S.klasse!==k;S.klasse=k;S.kc=mc?mc[1]:'';if(neu){S.feed=emptyFeed();S.tab='heute'}save();render();setTimeout(()=>toast('Klasse '+k+' eingestellt'),300);autoFetch(true);return}
   const m=location.hash.match(/feed=([A-Za-z0-9_-]+)/);if(!m)return;let f;
   try{let b=m[1].replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';const bytes=Uint8Array.from(atob(b),c=>c.charCodeAt(0));f=JSON.parse(new TextDecoder().decode(bytes));if(f&&f.t==='k1')f=fromCompact(f)}catch(_){toast('Der QR-Code konnte nicht gelesen werden.');return}
   try{history.replaceState(null,'',location.pathname+location.search)}catch(_){}
-  if(S.klasse&&f.klasse&&f.klasse!=='alle'&&f.klasse!==S.klasse){setTimeout(()=>toast(`Dieser Code ist für Klasse ${f.klasse}. Deine Klasse änderst du unter „Mehr“.`),300);return}
+  if(S.klasse&&f.klasse&&f.klasse!=='alle'&&f.klasse!==S.klasse){setTimeout(()=>toast(`Dieser Code ist für Klasse ${f.klasse}, nicht für deine Klasse.`),300);return}
   const old=S.feed&&!S.feed.demo&&S.feed.stand;if(old&&f.stand&&f.stand<old&&(S.feed.klasse===f.klasse)){setTimeout(()=>toast('Du hast schon neuere Einträge.'),300);return}
   try{applyFeed(f)}catch(_){toast('Der QR-Code konnte nicht gelesen werden.')}}
 window.addEventListener('hashchange',readHash);
@@ -342,8 +331,8 @@ function syncUrl(){if(S.srv)return S.srv;try{return /^https?:/.test(location.pro
 (function srvFromHash(){const m=location.hash.match(/(?:^#|&)server=([^&]+)/);if(!m)return;try{const u=decodeURIComponent(m[1]);if(/^https:\/\//.test(u)){S.srv=u;save()}}catch(_){}})();
 let autoBusy=false,autoLast=0;
 async function autoFetch(force){if(!S.klasse||autoBusy||!navigator.onLine)return;if(!force&&Date.now()-autoLast<60000)return;const u=syncUrl();if(!u)return;autoBusy=true;autoLast=Date.now();
-  try{const r=await fetch(`${u}${u.includes('?')?'&':'?'}k=${encodeURIComponent(S.klasse)}`,{cache:'no-store'});
-    if(!r.ok)throw new Error(r.status===404?'Schulserver noch nicht eingerichtet':'Schulserver antwortet nicht');
+  try{const r=await fetch(`${u}${u.includes('?')?'&':'?'}k=${encodeURIComponent(S.klasse)}${S.kc?'&c='+encodeURIComponent(S.kc):''}`,{cache:'no-store'});
+    if(!r.ok)throw new Error(r.status===404?'Schulserver noch nicht eingerichtet':r.status===403?'QR-Code der Klassenlehrkraft neu scannen':'Schulserver antwortet nicht');
     const f=await r.json();if(!f||f.klasse!==S.klasse)throw new Error('Unerwartete Antwort');
     S.lastSync=new Date().toISOString();S.syncErr='';applyFeed(f,force==='manual'?false:'auto')}
   catch(e){S.syncErr=(e&&e.message&&!/fetch|network|json/i.test(e.message))?e.message:'keine Verbindung';save();if(force==='manual'){render();toast(S.syncErr)}}
@@ -355,10 +344,8 @@ document.addEventListener('click',e=>{
   if(e.target.closest('.top img, .welcome img')){logoTap();return}
   const tb=e.target.closest('[data-tab]');if(tb){S.tab=tb.dataset.tab;save();render();window.scrollTo(0,0);return}
   const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act;
-  if(act==='start'){const v=document.getElementById('wK').value;if(!v){document.getElementById('wErr').textContent='Bitte wähle deine Klasse.';return}S.klasse=v;S.tab='heute';save();render();autoFetch(true);return}
   if(act==='tick'){const k=a.dataset.k;const s1x=schoolDay(1),pre=allHw().filter(h=>!h.past&&h.due<=s1x);const before=pre.length>0&&pre.every(h=>h.done);if(S.done[k])delete S.done[k];else S.done[k]=1;save();allDoneCheck(before);
     const li=a.closest('li');a.setAttribute('aria-checked',!!S.done[k]);li.classList.toggle('done',!!S.done[k]);if(S.done[k]&&!(pre.length&&pre.every(h=>h.done||h.key===k)))toast('Erledigt ✓');setTimeout(render,450);return}
-  if(act==='spruch'){sprNext();return}
   if(act==='refresh'){autoFetch('manual');return}
   if(act==='own-new'){openOwn();return}
   if(act==='own-save'){saveOwn();return}

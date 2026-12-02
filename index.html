@@ -3368,17 +3368,21 @@ function qrPayload(k){const t=iso(today0()),lim=iso(new Date(today0().getTime()+
   return{url,hw:hw.length,pr:pr.length,dropped:n,total}}
 function qrSvg(el,text,cell){return loadQR().then(q=>{const c=q(0,'L');c.addData(text,'Byte');c.make();el.innerHTML=c.createSvgTag({cellSize:cell||4,margin:2,scalable:true});const s=el.querySelector('svg');if(s){s.setAttribute('role','img');s.setAttribute('aria-label','QR-Code für die Schüler-App')}}).catch(()=>{el.innerHTML='<span class="muted">Der QR-Code braucht eine Internetverbindung.</span>'})}
 let qrK=null;
+/* Klassencode für den QR-Code: HMAC aus Schulschlüssel und Klasse. Der Schulserver gibt den Klassen-Feed nur mit passendem Code heraus. */
+async function klassenCode(k){const key=(S.srv||{}).key;if(!key||!(window.crypto&&crypto.subtle))return '';
+  try{const ck=await crypto.subtle.importKey('raw',new TextEncoder().encode(key),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+    const sig=new Uint8Array(await crypto.subtle.sign('HMAC',ck,new TextEncoder().encode('klasse:'+k)));return Array.from(sig.slice(0,8),b=>b.toString(16).padStart(2,'0')).join('')}catch(_){return ''}}
 function qrSheet(body,title){const cl=allClasses();if(!qrK||!cl.includes(qrK))qrK=haAppClass();const k=qrK,P=qrPayload(k);
   document.querySelector('.sheet').classList.add('wide');title.textContent='QR-Code für die Schüler-App';
-  const mode=`<div class="row2"><div class="field"><label for="qrM">Inhalt</label><select class="input" id="qrM"><option value="feed" ${qrMode==='feed'?'selected':''}>Hausaufgaben und Proben der Klasse</option><option value="app" ${qrMode==='app'?'selected':''}>Nur Schüler-App verbinden</option></select></div>
+  const mode=`<div class="row2"><div class="field"><label for="qrM">Inhalt</label><select class="input" id="qrM"><option value="feed" ${qrMode==='feed'?'selected':''}>Hausaufgaben und Proben der Klasse</option><option value="app" ${qrMode==='app'?'selected':''}>Schüler-App einrichten (Klasse festlegen)</option></select></div>
     <div class="field"><label for="qrK">Klasse</label><select class="input" id="qrK">${cl.map(c=>`<option ${c===k?'selected':''}>${c}</option>`).join('')}</select></div></div>`;
-  if(qrMode==='app'){const u=appUrl()+'#k='+encodeURIComponent(k);
+  if(qrMode==='app'){let u=appUrl()+'#k='+encodeURIComponent(k);
     body.innerHTML=mode+`<div class="qrbig" id="qrBig"></div><p style="text-align:center;font-size:20px;font-weight:600;margin:12px 0 2px">Schüler-App öffnen – Klasse ${esc(k)}</p>
       <p class="muted" style="text-align:center;margin:0">Scannen, öffnen und über „Teilen → Zum Home-Bildschirm“ als App ablegen.</p>
       <p style="text-align:center;margin:8px 0 0;word-break:break-all" class="small">${esc(appUrl())}</p>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px"><button class="secondary" data-act="qr-copy"><svg><use href="#i-doc"/></svg>Link kopieren</button></div>
-      <p class="small muted" style="margin-top:16px">Fest eingetragene Adresse der Schüler-App der JPW. Danach bringt der QR-Code „Hausaufgaben und Proben“ die aktuellen Einträge in die App.</p>`;
-    qrSvg(document.getElementById('qrBig'),u,6);qrSheet.url=u;
+      <p class="small muted" style="margin-top:16px">Nur die Klassenlehrkraft zeigt diesen Code. Die Schüler können ihre Klasse in der App nicht selbst wählen; nach dem Scannen kommen Hausaufgaben und Probentermine aller Lehrkräfte der Klasse automatisch vom Schulserver.</p>`;
+    const qb=document.getElementById('qrBig');klassenCode(k).then(c=>{if(c)u+='&c='+c;qrSheet.url=u;qrSvg(qb,u,6)});qrSheet.url=u;
     document.getElementById('qrK').addEventListener('change',e=>{qrK=e.target.value;qrSheet(body,title)});document.getElementById('qrM').addEventListener('change',e=>{qrMode=e.target.value;qrSheet(body,title)});
     document.getElementById('sheetSave').textContent='Fertig';return}
   body.innerHTML=mode+`
