@@ -136,6 +136,7 @@ html.ferien-on,html.ferien-on body{background:#FFF4CC}@media (prefers-color-sche
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12m-5-5 5 5 5-5M5 20h14"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5M20 20v-4h-4"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 </svg>
 <main id="main"></main>
@@ -176,25 +177,17 @@ const wday=s=>parseISO(s).toLocaleDateString('de-DE',{weekday:'long'});
 const dshort=s=>parseISO(s).toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'});
 function dueLabel(s){const n=diffDays(s);if(n===0)return 'heute';if(n===1)return 'morgen';if(n>1&&n<7)return 'bis '+wday(s);return 'bis '+dshort(s)}
 
-function demoFeed(){const t=iso(today0()),s1=schoolDay(1),s2=schoolDay(2),s3=schoolDay(3),s5=schoolDay(5),s8=schoolDay(8),s12=schoolDay(12);
-  return {typ:'SchulApp-JPW-Klassenfeed',version:1,schule:'JPW Theres',klasse:'alle',stand:new Date().toISOString(),demo:true,
-    hausaufgaben:[
-      {id:5,klasse:'9a',fach:'Mathematik',aufgabe:'OneNote: Aufgaben vom 9.11.',hinweis:'',faellig:t},
-      {id:1,klasse:'9a',fach:'Mathematik',aufgabe:'Buch S. 84, Nr. 3–6 (Zinseszins)',hinweis:'Lösungsweg aufschreiben',faellig:s1},
-      {id:2,klasse:'9a',fach:'Deutsch',aufgabe:'Erörterung: drei Pro-Argumente notieren',hinweis:'',faellig:s1},
-      {id:3,klasse:'9a',fach:'Englisch',aufgabe:'Vocabulary Unit 3 lernen',hinweis:'Workbook p. 24',faellig:s3},
-      {id:6,klasse:'8a',fach:'Informatik',aufgabe:'Programm „Linienfolger“ fertigstellen',hinweis:'',faellig:s5}],
-    proben:[
-      {id:1,klasse:'9a',fach:'Mathematik',thema:'Kurzprobe Zinsrechnung',hinweis:'Merkeintrag Zinsen, Buch S. 80–84',datum:s2},
-      {id:2,klasse:'9a',fach:'Englisch',thema:'Vocabulary Test Unit 3',hinweis:'Unit 3, Seiten 40–52',datum:s3},
-      {id:3,klasse:'9a',fach:'Deutsch',thema:'Probe Erörterung',hinweis:'Aufbau, Argumente mit Beispiel',datum:s8},
-      {id:4,klasse:'8a',fach:'Mathematik',thema:'Probe Terme',hinweis:'',datum:s12}]}}
+function emptyFeed(){return {typ:'SchulApp-JPW-Klassenfeed',version:1,schule:'JPW Theres',klasse:'',stand:null,hausaufgaben:[],proben:[]}}
+/* Motivationssprüche – bei jedem Öffnen ein anderer, per Knopf ein neuer */
+const SPRUECHE=['Hausaufgaben machen sich leider nicht von allein. Wir haben es getestet.','Du schaffst das – und wenn nicht heute, dann morgen. Aber lieber heute.','Erst die Aufgaben, dann die Abenteuer.','Auch ein Faultier kommt ans Ziel. Nur halt später.','Dein Gehirn ist ein Muskel. Heute ist Beintag … äh, Kopftag.','Fehler sind Beweise, dass du es versuchst.','Kleine Schritte sind auch Schritte. Sogar die ganz kleinen.','Wer zuerst Mathe macht, hat danach frei. So einfach ist das.','Heute schon was gelernt? Dieser Spruch zählt nicht.','Kaffee ist für Lehrer. Du hast Motivation.','Lieber jetzt zehn Minuten als morgen früh im Bus.','Superhelden machen auch Hausaufgaben. Sie reden nur nicht drüber.','Ein Arbeitsblatt am Tag hält die Panik fern.','Du bist schlauer, als dein Handy denkt.','Prokrastination ist auch eine Leistung. Nur keine gute.','Jeder Profi war mal Anfänger.','Das Wochenende kommt bestimmt. Die Hausaufgaben auch.','Heute ist ein guter Tag, um etwas abzuhaken.','Dranbleiben ist cooler als Aufgeben.','Wenn es einfach wäre, könnte es jeder. Du kannst es trotzdem.','Erst denken, dann rechnen, dann chillen.','Vokabeln lernen sich besser als ihr Ruf.','Nicht perfekt? Egal. Fertig ist auch schön.','Deine Zukunft sagt schon mal Danke.','Pause machen ist erlaubt. Für immer nicht.','Ein Haken nach dem anderen – so isst man auch Pizza.','Wissen ist das einzige, was mehr wird, wenn man es teilt.','Heute geübt, morgen gekonnt.','Auch der längste Aufsatz beginnt mit einem Satz.','Du hast schon schwierigere Level geschafft.','Lernen ist wie Zähneputzen: lieber regelmäßig.','Mut ist, die Matheaufgabe trotzdem anzufangen.','Glückwunsch, du hast die App geöffnet. Der erste Schritt ist geschafft!','Proben sind keine Monster. Nur gut verkleidete Übungen.','Wer fragt, ist zwei Minuten neugierig. Wer nicht fragt, bleibt es länger.','Ordnung ist das halbe Leben. Die andere Hälfte ist Freizeit.','Lies die Aufgabe zweimal. Dein Lehrer wird es lieben.','Du bist nicht spät dran – du bist im Endspurt.','Heute ein Kapitel, morgen ein Kapitän.','Auch Einstein musste das Einmaleins lernen.'];
+let sprIdx=Math.floor(Math.random()*SPRUECHE.length);
+function sprNext(){let n=sprIdx;if(SPRUECHE.length>1)while(n===sprIdx)n=Math.floor(Math.random()*SPRUECHE.length);sprIdx=n;const el=document.getElementById('sprT');if(el){el.textContent=SPRUECHE[sprIdx];el.classList.remove('fade');void el.offsetWidth;el.classList.add('fade')}}
+function spruchCard(){return `<section class="card spruch"><div class="sprq"><div class="k">Spruch des Moments</div><div class="sprt" id="sprT">${esc(SPRUECHE[sprIdx])}</div></div><button class="sprb" data-act="spruch" aria-label="Neuer Spruch"><svg><use href="#i-refresh"/></svg></button></section>`}
 
 let S=null;
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
-  if(!S||typeof S!=='object')S={klasse:null,feed:demoFeed(),done:{},own:[],tab:'heute',showDone:false};
-  S.done=S.done||{};S.own=S.own||[];if(!S.feed)S.feed=demoFeed();
-  if(S.feed.demo)S.feed=Object.assign(demoFeed(),{});}
+  if(!S||typeof S!=='object')S={klasse:null,feed:emptyFeed(),done:{},own:[],tab:'heute',showDone:false};
+  S.done=S.done||{};S.own=S.own||[];if(!S.feed||S.feed.demo)S.feed=emptyFeed();}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 load();
 
@@ -254,7 +247,7 @@ function renderHeute(){{const fn=ferienNow();if(fn&&fn.a!==fn.b)return renderFer
   const h=new Date().getHours(),greet=h<11?'Guten Morgen':h<17?'Hallo':'Guten Abend';
   const later=hw.filter(h=>h.due>s1&&!h.done);
   return `${topBar()}<h1>${greet}!</h1><p class="lead">${today0().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</p>
-  ${friBanner()}
+  ${friBanner()}${spruchCard()}
   <div class="hero">
     <section class="card"><div class="k">Bis ${diffDays(s1)===1?'morgen':dshort(s1)}</div><div class="v">${openNow}<small> offen</small></div><div class="x">${now.length?(openNow?`${now.length-openNow} von ${now.length} erledigt`:'Alles erledigt 🎉'):'Nichts auf'}</div>${now.length?`<div class="bar"><i style="width:${Math.round((now.length-openNow)/now.length*100)}%"></i></div>`:''}</section>
     <section class="card"><div class="k">Nächste Probe</div>${np?`<div class="v">${diffDays(np.datum)===0?'Heute':diffDays(np.datum)+'<small> '+(diffDays(np.datum)===1?'Tag':'Tage')+'</small>'}</div><div class="x">${esc(fk(np.fach))}: ${esc(np.thema)}</div>`:'<div class="v">–</div><div class="x">Keine angekündigt</div>'}</section>
@@ -275,7 +268,7 @@ function renderHa(){const hw=allHw();const show=S.showDone?hw.filter(h=>h.done):
   <p class="foot">Mit + trägst du eigene Hausaufgaben ein, z. B. aus dem Wahlfach.</p>`}
 
 function renderProben(){const pr=allPr();
-  return `${topBar()}<h1>Proben</h1><p class="lead">Angekündigte Proben deiner Klasse</p>
+  return `${topBar()}<h1>Probentermine</h1><p class="lead">Angekündigte Proben deiner Klasse</p>
   <ul class="list">${pr.length?pr.map(prRow).join(''):'<li class="empty">Keine Proben angekündigt.</li>'}</ul>
   ${pr.length&&diffDays(pr[0].datum)<=7?`<div class="notice"><svg><use href="#i-book"/></svg><div><b>Tipp:</b> Lerne jeden Tag ein bisschen statt alles am Abend davor – zum Beispiel 20 Minuten mit dem Stoff aus dem Merkeintrag.</div></div>`:''}`}
 
@@ -283,14 +276,16 @@ function renderMehr(){const cl=classes(),st=S.feed.stand?new Date(S.feed.stand):
   return `${topBar()}<h1>Mehr</h1>
   <div class="sect"><span>Meine Klasse</span></div>
   <select id="mK" aria-label="Klasse">${cl.map(k=>`<option ${k===S.klasse?'selected':''}>${k}</option>`).join('')}</select>
-  <div class="sect"><span>Einträge der Lehrkraft</span></div>
+  <div class="sect"><span>Einträge der Lehrkräfte</span></div>
   <ul class="setlist"><li><span>Stand</span><span class="v">${st?st.toLocaleDateString('de-DE')+', '+st.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'–'}</span></li>
-    <li><span>Quelle</span><span class="v">${S.feed.demo?'Beispieldaten':'Klassen-Feed'}</span></li></ul>
-  <button class="btn plain wide" data-act="import" style="margin-top:12px"><svg><use href="#i-down"/></svg>Klassen-Feed laden</button>
-  <p class="foot" style="text-align:left">Deine Lehrkraft gibt dir die Datei „Klassenfeed_…json“, z. B. über AirDrop oder ByCS-Drive. Später kommen neue Einträge automatisch.</p>
+    <li><span>Zuletzt abgerufen</span><span class="v">${S.lastSync?new Date(S.lastSync).toLocaleString('de-DE',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'–'}</span></li>
+    <li><span>Verbindung</span><span class="v">${syncUrl()?(S.syncErr?esc(S.syncErr):'Schulserver'):'nicht verfügbar'}</span></li></ul>
+  <button class="btn plain wide" data-act="refresh" style="margin-top:12px"><svg><use href="#i-refresh"/></svg>Jetzt aktualisieren</button>
+  <button class="btn plain wide" data-act="import" style="margin-top:8px"><svg><use href="#i-down"/></svg>Klassen-Feed aus Datei laden</button>
+  <p class="foot" style="text-align:left">Hausaufgaben und Probentermine deiner Lehrkräfte kommen automatisch vom Schulserver, sobald das iPad online ist. Die Datei brauchst du nur, wenn deine Lehrkraft sie dir extra gibt.</p>
   <div class="sect"><span>Ferien</span></div>
   <ul class="setlist">${FERIEN.filter(f=>f.b>=iso(today0())).map(f=>`<li><span>${esc(f.l)}</span><span class="v">${f.a===f.b?dshort(f.a):dshort(f.a)+' – '+dshort(f.b)}</span></li>`).join('')}</ul>
-  <div class="notice"><svg><use href="#i-lock"/></svg><div>Die App speichert keinen Namen und schickt nichts weg. Abgehakte und eigene Hausaufgaben bleiben nur auf diesem Gerät.</div></div>
+  <div class="notice"><svg><use href="#i-lock"/></svg><div>Die App speichert keinen Namen und schickt nichts weg. Abgehakte und eigene Hausaufgaben bleiben nur in diesem Browser auf diesem Gerät. Deine Lehrkraft sieht sie nicht.</div></div>
   <button class="btn plain wide" data-act="reset" style="margin-top:16px;color:var(--red)">Alles auf diesem Gerät löschen</button>`}
 
 function render(){if(!S.klasse){renderWelcome();return}
@@ -302,7 +297,7 @@ function render(){if(!S.klasse){renderWelcome();return}
   m.innerHTML=tab==='ha'?renderHa():tab==='proben'?renderProben():tab==='mehr'?renderMehr():renderHeute();
   const open=allHw().filter(h=>!h.done&&!h.past&&h.due<=schoolDay(1)).length,pip=document.getElementById('pipHa');pip.textContent=open;pip.classList.toggle('hide',!open);
   const hv=document.getElementById('hView');if(hv)hv.addEventListener('change',()=>{S.showDone=hv.value==='done';save();render()});
-  const mk=document.getElementById('mK');if(mk)mk.addEventListener('change',()=>{S.klasse=mk.value;save();render();toast('Klasse '+S.klasse)});
+  const mk=document.getElementById('mK');if(mk)mk.addEventListener('change',()=>{S.klasse=mk.value;save();render();toast('Klasse '+S.klasse);autoFetch(true)});
 }
 let tt;function toast(m){const e=document.getElementById('toast');e.textContent=m;e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),2400)}
 
@@ -310,7 +305,8 @@ function openOwn(){const s1=schoolDay(1);
   document.getElementById('sBody').innerHTML=`<label class="lab" for="oF">Fach</label><select id="oF">${FAECHER.map(f=>`<option>${f}</option>`).join('')}</select>
   <label class="lab" for="oT">Was ist zu tun?</label><input id="oT" placeholder="z. B. Arbeitsblatt fertig machen" autocomplete="off">
   <label class="lab" for="oD">Bis wann?</label><input id="oD" type="date" value="${s1}" min="${iso(today0())}">
-  <div class="err" id="oErr"></div>`;
+  <div class="err" id="oErr"></div>
+  <div class="notice"><svg><use href="#i-lock"/></svg><div>Wird nur in diesem Browser auf deinem Gerät gespeichert. Deine Lehrkraft sieht das nicht.</div></div>`;
   document.getElementById('scrim').classList.add('open');setTimeout(()=>document.getElementById('oT').focus(),50)}
 function closeSheet(){document.getElementById('scrim').classList.remove('open')}
 function saveOwn(){const t=document.getElementById('oT').value.trim(),d=document.getElementById('oD').value,err=document.getElementById('oErr');
@@ -323,13 +319,13 @@ function fromCompact(c){return{typ:'SchulApp-JPW-Klassenfeed',version:1,klasse:S
   proben:(c.p||[]).map(r=>({id:r[0],klasse:c.k,fach:CODES[r[1]]||r[1],thema:r[2],hinweis:r[3],datum:d8(r[4])}))}}
 function applyFeed(f,silent){
   if(!f||f.typ!=='SchulApp-JPW-Klassenfeed'||!Array.isArray(f.hausaufgaben)||!Array.isArray(f.proben))throw new Error('feed');
-  const old=new Set((S.feed.demo?[]:(S.feed.hausaufgaben||[])).map(h=>h.id));
+  const old=new Set((S.feed.hausaufgaben||[]).map(h=>h.id));
   S.feed={typ:f.typ,version:f.version,schule:f.schule,klasse:f.klasse,stand:f.stand,
     hausaufgaben:f.hausaufgaben.map(h=>({id:h.id,klasse:String(h.klasse||f.klasse||''),fach:String(h.fach||''),aufgabe:String(h.aufgabe||''),hinweis:String(h.hinweis||''),faellig:String(h.faellig||'')})).filter(h=>/^\d{4}-\d{2}-\d{2}$/.test(h.faellig)),
     proben:f.proben.map(p=>({id:p.id,klasse:String(p.klasse||f.klasse||''),fach:String(p.fach||''),thema:String(p.thema||''),hinweis:String(p.hinweis||''),datum:String(p.datum||'')})).filter(p=>/^\d{4}-\d{2}-\d{2}$/.test(p.datum))};
   if(f.klasse&&f.klasse!=='alle'&&!S.klasse)S.klasse=f.klasse;
   const neu=S.feed.hausaufgaben.filter(h=>mine(h)&&!old.has(h.id)).length;
-  save();render();if(!silent)toast(neu?`${neu} neue ${neu===1?'Hausaufgabe':'Hausaufgaben'} geladen`:'Einträge aktualisiert')}
+  save();render();if(silent==='auto'){if(neu)toast(`${neu} neue ${neu===1?'Hausaufgabe':'Hausaufgaben'}`)}else if(!silent)toast(neu?`${neu} neue ${neu===1?'Hausaufgabe':'Hausaufgaben'} geladen`:'Einträge aktualisiert')}
 document.getElementById('fileIn').addEventListener('change',e=>{const file=e.target.files[0];if(!file)return;const r=new FileReader();
   r.onload=()=>{try{applyFeed(JSON.parse(r.result))}catch(_){toast('Das ist keine Datei aus der SchulApp.')}};r.readAsText(file);e.target.value=''});
 /* Feed per Link: #feed=<base64url> */
@@ -341,14 +337,29 @@ function readHash(){const mk=location.hash.match(/(?:^#|&)k=([^&]+)/);if(mk){con
   const old=S.feed&&!S.feed.demo&&S.feed.stand;if(old&&f.stand&&f.stand<old&&(S.feed.klasse===f.klasse)){setTimeout(()=>toast('Du hast schon neuere Einträge.'),300);return}
   try{applyFeed(f)}catch(_){toast('Der QR-Code konnte nicht gelesen werden.')}}
 window.addEventListener('hashchange',readHash);
+/* Spiegelung: Klassen-Feed vom Schulserver (sync.php). Adresse: #server=… (z. B. im Jamf-Web-Clip) oder sync.php neben dieser Datei */
+function syncUrl(){if(S.srv)return S.srv;try{return /^https?:/.test(location.protocol)?new URL('sync.php',location.href).href:''}catch(_){return ''}}
+(function srvFromHash(){const m=location.hash.match(/(?:^#|&)server=([^&]+)/);if(!m)return;try{const u=decodeURIComponent(m[1]);if(/^https:\/\//.test(u)){S.srv=u;save()}}catch(_){}})();
+let autoBusy=false,autoLast=0;
+async function autoFetch(force){if(!S.klasse||autoBusy||!navigator.onLine)return;if(!force&&Date.now()-autoLast<60000)return;const u=syncUrl();if(!u)return;autoBusy=true;autoLast=Date.now();
+  try{const r=await fetch(`${u}${u.includes('?')?'&':'?'}k=${encodeURIComponent(S.klasse)}`,{cache:'no-store'});
+    if(!r.ok)throw new Error(r.status===404?'Schulserver noch nicht eingerichtet':'Schulserver antwortet nicht');
+    const f=await r.json();if(!f||f.klasse!==S.klasse)throw new Error('Unerwartete Antwort');
+    S.lastSync=new Date().toISOString();S.syncErr='';applyFeed(f,force==='manual'?false:'auto')}
+  catch(e){S.syncErr=(e&&e.message&&!/fetch|network|json/i.test(e.message))?e.message:'keine Verbindung';save();if(force==='manual'){render();toast(S.syncErr)}}
+  finally{autoBusy=false}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoFetch()});
+window.addEventListener('online',()=>autoFetch(true));setInterval(()=>{if(!document.hidden)autoFetch()},5*60000);
 
 document.addEventListener('click',e=>{
   if(e.target.closest('.top img, .welcome img')){logoTap();return}
   const tb=e.target.closest('[data-tab]');if(tb){S.tab=tb.dataset.tab;save();render();window.scrollTo(0,0);return}
   const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act;
-  if(act==='start'){const v=document.getElementById('wK').value;if(!v){document.getElementById('wErr').textContent='Bitte wähle deine Klasse.';return}S.klasse=v;S.tab='heute';save();render();return}
+  if(act==='start'){const v=document.getElementById('wK').value;if(!v){document.getElementById('wErr').textContent='Bitte wähle deine Klasse.';return}S.klasse=v;S.tab='heute';save();render();autoFetch(true);return}
   if(act==='tick'){const k=a.dataset.k;const s1x=schoolDay(1),pre=allHw().filter(h=>!h.past&&h.due<=s1x);const before=pre.length>0&&pre.every(h=>h.done);if(S.done[k])delete S.done[k];else S.done[k]=1;save();allDoneCheck(before);
     const li=a.closest('li');a.setAttribute('aria-checked',!!S.done[k]);li.classList.toggle('done',!!S.done[k]);if(S.done[k]&&!(pre.length&&pre.every(h=>h.done||h.key===k)))toast('Erledigt ✓');setTimeout(render,450);return}
+  if(act==='spruch'){sprNext();return}
+  if(act==='refresh'){autoFetch('manual');return}
   if(act==='own-new'){openOwn();return}
   if(act==='own-save'){saveOwn();return}
   if(act==='own-del'){const id=Number(a.dataset.id);S.own=S.own.filter(o=>o.id!==id);delete S.done['o'+id];save();render();toast('Gelöscht');return}
@@ -359,7 +370,7 @@ document.addEventListener('click',e=>{
 document.getElementById('scrim').addEventListener('click',e=>{if(e.target.id==='scrim')closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet();if(e.key==='Enter'&&document.getElementById('scrim').classList.contains('open')&&e.target.id==='oT')saveOwn()});
 let lastDay=iso(today0());setInterval(()=>{if(iso(today0())!==lastDay){lastDay=iso(today0());render()}},60000);
-render();readHash();
+render();readHash();autoFetch(true);
 </script>
 </body>
 </html>
