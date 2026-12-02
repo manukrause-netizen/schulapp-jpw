@@ -123,6 +123,16 @@ html.ferien-on,html.ferien-on body{background:#FFF4CC}@media (prefers-color-sche
 #scan .frame{position:absolute;width:min(70vw,320px);aspect-ratio:1;border:3px solid #fff;border-radius:24px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
 #scan .hint{position:absolute;bottom:calc(110px + env(safe-area-inset-bottom));color:#fff;font-size:17px;text-align:center;padding:0 24px}
 #scan .close{position:absolute;top:calc(16px + env(safe-area-inset-top));right:16px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.2);color:#fff;display:grid;place-items:center}
+#eggPop{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:70;padding:20px}
+.eggcard{background:var(--card);border-radius:22px;padding:26px 22px 20px;max-width:360px;width:100%;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.eggcard .eggic{font-size:56px;line-height:1}.eggcard h2{margin:12px 0 6px;font-size:22px}.eggcard p{color:var(--label2);margin:0 0 18px;font-size:16px;line-height:1.4}
+.eggcard button.primary{border:0;border-radius:999px;background:var(--accent);color:#fff;font:inherit;font-weight:600;font-size:17px;padding:12px 28px;min-height:48px}
+.eggban .x{border:0;background:none;color:var(--label3);padding:6px;flex:none}.eggban .x svg{width:18px;height:18px}
+.boot{font-size:26px;margin-left:-4px}
+.snow{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+.snow i{position:absolute;top:-12px;color:#fff;text-shadow:0 0 3px rgba(0,0,0,.25);font-style:normal;animation:snowfall linear infinite;opacity:.85}
+@keyframes snowfall{to{transform:translate(var(--sx),105vh) rotate(240deg)}}
+@media (prefers-reduced-motion:reduce){.snow{display:none}}
 </style>
 </head>
 <body>
@@ -221,13 +231,39 @@ function renderFerien(f){const st=schoolStart(f),n=diffDays(st);
     <button class="btn plain" data-tab="ha" style="margin-top:18px">Na gut, Hausaufgaben zeigen</button></div>`}
 let logoTaps=[];function logoTap(){const now=Date.now();logoTaps=logoTaps.filter(t=>now-t<2500);logoTaps.push(now);if(logoTaps.length>=5){logoTaps=[];rollLogo()}}
 function rollLogo(){if(calm()){toast('🎡');return}const im=document.createElement('img');im.src=LOGO;im.alt='';im.className='rollogo';document.body.appendChild(im);setTimeout(()=>im.remove(),3300)}
-function allDoneCheck(before){const s1=schoolDay(1),now=allHw().filter(h=>!h.past&&h.due<=s1);if(!now.length)return;const all=now.every(h=>h.done);if(all&&!before){confetti(140);toast(DONE_LINES[Math.floor(Math.random()*DONE_LINES.length)])}}
+function allDoneCheck(before){const s1=schoolDay(1),now=allHw().filter(h=>!h.past&&h.due<=s1);if(!now.length)return;const all=now.every(h=>h.done);if(all&&!before){confetti(140);toast(DONE_LINES[Math.floor(Math.random()*DONE_LINES.length)]);streakDone()}}
+/* Eastereggs: einmal pro Tag merken, Serie, besondere Tage */
+function once(k){const t=iso(today0());S.egg=S.egg||{};if(S.egg[k]===t)return false;S.egg[k]=t;save();return true}
+function prevSchoolDay(d){let x=new Date(d.getTime());do{x=new Date(x.getTime()-DAY)}while(isFrei(x));return x}
+function streakDone(){const t=today0();if(isFrei(t))return;S.streak=(S.streak||[]).filter(d=>d>=iso(new Date(t.getTime()-40*DAY)));const ti=iso(t);if(!S.streak.includes(ti))S.streak.push(ti);
+  let n=0,d=t;while(S.streak.includes(iso(d))){n++;d=prevSchoolDay(d)}save();
+  if(n>0&&n%5===0&&once('streak'+n)){setTimeout(()=>{fireworks();fanfare();eggPop('🏅','Hausaufgaben-Profi!',`${n} Schultage am Stück alles erledigt. Respekt!`)},900);S.badge=(S.badge||0)+1;save()}}
+function lastDayBeforeFerien(){const t=today0();if(isFrei(t))return null;const ts=iso(t),nx=schoolDay(1);return FERIEN.find(f=>f.a!==f.b&&f.a>ts&&f.b<nx)||null}
+function firstDayAfterFerien(){const t=iso(today0());return FERIEN.find(f=>f.a!==f.b&&schoolStart(f)===t)}
+let emptyTaps=0;
+function eggBanners(){const t=iso(today0()),h=new Date().getHours(),out=[];
+  if(h>=22||h<5)out.push(['🌙','Ab ins Bett','Hausaufgaben laufen nicht weg.']);
+  const lf=lastDayBeforeFerien();if(lf)out.push(['🎉','Nur noch heute!',`Morgen beginnen die ${esc(lf.l)}.`]);
+  const ff=firstDayAfterFerien();if(ff)out.push(['👋','Willkommen zurück!','Wir haben dich vermisst. Die Hausaufgaben auch.']);
+  allPr().filter(p=>p.datum===t).forEach(p=>out.push(['🍀','Viel Glück in '+esc(fk(p.fach))+'!','Du hast dich vorbereitet. Das schaffst du.']));
+  if(t.slice(5)==='03-14'&&allHw().some(x=>!x.past&&/mathe/i.test(x.fach)))out.push(['π','Frohen Pi-Tag!','3,14159… und deine Mathe-Hausaufgabe wartet.']);
+  return out.map(([i,a,b])=>`<section class="card eggban"><div class="eggbig wiggle">${i}</div><div class="grow"><div class="eggt">${a}</div><div class="s">${b}</div></div></section>`).join('')}
+function snow(){if(calm()||document.querySelector('.snow'))return;const l=document.createElement('div');l.className='snow';l.setAttribute('aria-hidden','true');
+  for(let i=0;i<26;i++){const f=document.createElement('i');f.textContent=Math.random()<.5?'❄':'•';f.style.cssText=`left:${Math.random()*100}vw;font-size:${8+Math.random()*12}px;animation-duration:${9+Math.random()*10}s;animation-delay:${-Math.random()*18}s;--sx:${(Math.random()-.5)*60}px`;l.appendChild(f)}document.body.appendChild(l)}
+function piRain(){if(calm())return;const l=document.createElement('div');l.className='fxlayer';document.body.appendChild(l);
+  for(let i=0;i<40;i++){const p=document.createElement('i');p.textContent='π';p.style.cssText=`left:${Math.random()*innerWidth}px;top:-30px;font-size:${18+Math.random()*20}px;color:#007AFF;font-weight:700;animation:fxfall ${2+Math.random()*1.5}s ease-in forwards;--dx:${(Math.random()-.5)*80}px;--dy:${innerHeight+60}px;--r:${Math.random()*360}deg;animation-delay:${Math.random()*.8}s`;l.appendChild(p)}setTimeout(()=>l.remove(),4500)}
+function eggEffects(){const t=iso(today0()),md=t.slice(5);
+  if(md.slice(0,2)==='12')snow();else{const sn=document.querySelector('.snow');if(sn)sn.remove()}
+  if(lastDayBeforeFerien()&&once('lastday'))setTimeout(()=>confetti(160),400);
+  if(md==='03-14'&&allHw().some(x=>!x.past&&/mathe/i.test(x.fach))&&once('pi'))setTimeout(piRain,400);
+  if(md==='04-01'&&once('april')){setTimeout(()=>{eggPop('😱','Achtung!','Alle Hausaufgaben wurden verdoppelt!');setTimeout(()=>{const c=document.querySelector('#eggPop .eggcard');if(c){c.querySelector('.eggic').textContent='😄';c.querySelector('h2').textContent='April, April!';c.querySelector('p').textContent='Natürlich nicht. Schönen 1. April!'}},3000)},500)}}
+
 function hwRow(h){return `<li class="${h.done?'done':''}"><button class="check" role="checkbox" aria-checked="${h.done}" aria-label="Erledigt: ${esc(h.t)}" data-act="tick" data-k="${h.key}"><svg><use href="#i-check"/></svg></button>
   <div class="grow"><div class="fach" style="color:${fc(h.fach)}">${esc(fk(h.fach))}${h.own?'<span class="badge">eigene</span>':''}</div><div class="t">${esc(h.t)}</div>${h.no?`<div class="s">${esc(h.no)}</div>`:''}</div>
   ${h.own?`<button class="del" data-act="own-del" data-id="${h.id}" aria-label="Eigenen Eintrag löschen"><svg><use href="#i-x"/></svg></button>`:''}</li>`}
 function cdBox(s){const n=diffDays(s);const cls=n<=3?'soon':n<=7?'mid':'';return `<div class="cd ${cls}"><b>${n===0?'Heute':n===1?'1':n}</b><small>${n===0?'':n===1?'Tag':'Tage'}</small></div>`}
 function prRow(p){return `<li><span class="dot" style="background:${fc(p.fach)}"></span><div class="grow"><div class="fach" style="color:${fc(p.fach)}">${esc(fk(p.fach))}</div><div class="t">${esc(p.thema)}</div><div class="s">${dshort(p.datum)}${p.hinweis?' · Stoff: '+esc(p.hinweis):''}</div></div>${cdBox(p.datum)}</li>`}
-function topBar(){return `<div class="top"><img src="${LOGO}" alt="Schullogo Johann-Peter-Wagner-Schule Theres"><div><div class="school">Mein Hausaufgabenheft</div><div class="sub">Klasse ${esc(S.klasse)} · JPW Theres</div></div></div>`}
+function topBar(){return `<div class="top"><img src="${LOGO}" alt="Schullogo Johann-Peter-Wagner-Schule Theres">${iso(today0()).slice(5)==='12-06'?'<span class="boot" title="Frohen Nikolaus!" aria-label="Frohen Nikolaus">🥾</span>':''}<div><div class="school">Mein Hausaufgabenheft</div><div class="sub">Klasse ${esc(S.klasse)} · JPW Theres</div></div></div>`}
 function nextFerien(){const t=iso(today0());return FERIEN.find(f=>f.b>=t)}
 
 function renderWelcome(){document.getElementById('tabbar').classList.add('hide');document.getElementById('fab').classList.add('hide');
@@ -241,7 +277,7 @@ function renderHeute(){{const fn=ferienNow();if(fn&&fn.a!==fn.b)return renderFer
   const h=new Date().getHours(),greet=h<11?'Guten Morgen':h<17?'Hallo':'Guten Abend';
   const later=hw.filter(h=>h.due>s1&&!h.done);
   return `${topBar()}<h1>${greet}!</h1><p class="lead">${today0().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</p>
-  ${friBanner()}
+  ${friBanner()}${eggBanners()}
   <div class="hero">
     <section class="card"><div class="k">Bis ${diffDays(s1)===1?'morgen':dshort(s1)}</div><div class="v">${openNow}<small> offen</small></div><div class="x">${now.length?(openNow?`${now.length-openNow} von ${now.length} erledigt`:'Alles erledigt 🎉'):'Nichts auf'}</div>${now.length?`<div class="bar"><i style="width:${Math.round((now.length-openNow)/now.length*100)}%"></i></div>`:''}</section>
     <section class="card"><div class="k">Nächste Probe</div>${np?`<div class="v">${diffDays(np.datum)===0?'Heute':diffDays(np.datum)+'<small> '+(diffDays(np.datum)===1?'Tag':'Tage')+'</small>'}</div><div class="x">${esc(fk(np.fach))}: ${esc(np.thema)}</div>`:'<div class="v">–</div><div class="x">Keine angekündigt</div>'}</section>
@@ -281,6 +317,7 @@ function render(){if(!S.klasse){renderWelcome();return}
   m.innerHTML=tab==='ha'?renderHa():tab==='proben'?renderProben():tab==='mehr'?renderMehr():renderHeute();
   const open=allHw().filter(h=>!h.done&&!h.past&&h.due<=schoolDay(1)).length,pip=document.getElementById('pipHa');pip.textContent=open;pip.classList.toggle('hide',!open);
   const hv=document.getElementById('hView');if(hv)hv.addEventListener('change',()=>{S.showDone=hv.value==='done';save();render()});
+  eggEffects();
 }
 let tt;function toast(m){const e=document.getElementById('toast');e.textContent=m;e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),2400)}
 
@@ -359,6 +396,7 @@ async function startScan(){if(!navigator.mediaDevices||!navigator.mediaDevices.g
 
 document.addEventListener('click',e=>{
   if(e.target.closest('.top img, .welcome img')){logoTap();return}
+  if(e.target.closest('li.empty')){if(++emptyTaps>=3){emptyTaps=0;toast('Wirklich nichts. Geh spielen.')}return}
   const tb=e.target.closest('[data-tab]');if(tb){S.tab=tb.dataset.tab;save();render();window.scrollTo(0,0);return}
   const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act;
   if(act==='tick'){const k=a.dataset.k;const s1x=schoolDay(1),pre=allHw().filter(h=>!h.past&&h.due<=s1x);const before=pre.length>0&&pre.every(h=>h.done);if(S.done[k])delete S.done[k];else S.done[k]=1;save();allDoneCheck(before);
