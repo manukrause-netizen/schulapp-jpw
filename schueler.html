@@ -118,6 +118,11 @@ html.ferien-on,html.ferien-on body{background:#FFF4CC}@media (prefers-color-sche
 @keyframes roll{to{left:calc(100vw + 20px);transform:rotate(900deg)}}
 @media (prefers-reduced-motion:reduce){.wiggle,.ferbig{animation:none}}
 
+#scan{position:fixed;inset:0;background:#000;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#scan video{width:100%;height:100%;object-fit:cover}
+#scan .frame{position:absolute;width:min(70vw,320px);aspect-ratio:1;border:3px solid #fff;border-radius:24px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
+#scan .hint{position:absolute;bottom:calc(110px + env(safe-area-inset-bottom));color:#fff;font-size:17px;text-align:center;padding:0 24px}
+#scan .close{position:absolute;top:calc(16px + env(safe-area-inset-top));right:16px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.2);color:#fff;display:grid;place-items:center}
 </style>
 </head>
 <body>
@@ -132,6 +137,7 @@ html.ferien-on,html.ferien-on body{background:#FFF4CC}@media (prefers-color-sche
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5M20 20v-4h-4"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2v2M18 18h2v2h-2z"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 </svg>
 <main id="main"></main>
@@ -226,7 +232,8 @@ function nextFerien(){const t=iso(today0());return FERIEN.find(f=>f.b>=t)}
 
 function renderWelcome(){document.getElementById('tabbar').classList.add('hide');document.getElementById('fab').classList.add('hide');
   document.getElementById('main').innerHTML=`<div class="welcome"><img src="${LOGO}" alt="Schullogo"><h1>Mein Hausaufgabenheft</h1><p class="lead">Hausaufgaben und Proben deiner Klasse auf einen Blick.</p></div>
-  <section class="card" style="text-align:center"><div style="font-size:19px;font-weight:600;margin-bottom:6px">QR-Code scannen</div><div class="s" style="font-size:16px">Deine Klassenlehrkraft zeigt dir einen QR-Code. Scanne ihn mit der Kamera des iPads – dann ist deine Klasse eingestellt.</div></section>
+  <section class="card" style="text-align:center"><div style="font-size:19px;font-weight:600;margin-bottom:6px">QR-Code scannen</div><div class="s" style="font-size:16px">Deine Klassenlehrkraft zeigt dir einen QR-Code. Scanne ihn mit der Kamera des iPads – dann ist deine Klasse eingestellt.</div>
+    <button class="btn primary wide" data-act="scan" style="margin-top:14px"><svg><use href="#i-qr"/></svg>QR-Code scannen</button></section>
   <div class="notice"><svg><use href="#i-lock"/></svg><div>Die App braucht keinen Namen und kein Konto. Was du abhakst oder selbst einträgst, bleibt nur auf diesem Gerät.</div></div>`}
 
 function renderHeute(){{const fn=ferienNow();if(fn&&fn.a!==fn.b)return renderFerien(fn)}const t=iso(today0()),s1=schoolDay(1),hw=allHw().filter(h=>!h.past);
@@ -259,22 +266,11 @@ function renderProben(){const pr=allPr();
   <ul class="list">${pr.length?pr.map(prRow).join(''):'<li class="empty">Keine Proben angekündigt.</li>'}</ul>
   ${pr.length&&diffDays(pr[0].datum)<=7?`<div class="notice"><svg><use href="#i-book"/></svg><div><b>Tipp:</b> Lerne jeden Tag ein bisschen statt alles am Abend davor – zum Beispiel 20 Minuten mit dem Stoff aus dem Merkeintrag.</div></div>`:''}`}
 
-function renderMehr(){const st=S.feed.stand?new Date(S.feed.stand):null;
+function renderMehr(){
   return `${topBar()}<h1>Mehr</h1>
-  <div class="sect"><span>Meine Klasse</span></div>
-  <ul class="setlist"><li><span>Klasse</span><span class="v">${esc(S.klasse)}</span></li></ul>
-  <p class="foot" style="text-align:left">Die Klasse ändert sich nur über den QR-Code deiner Klassenlehrkraft.</p>
-  <div class="sect"><span>Einträge der Lehrkräfte</span></div>
-  <ul class="setlist"><li><span>Stand</span><span class="v">${st?st.toLocaleDateString('de-DE')+', '+st.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'–'}</span></li>
-    <li><span>Zuletzt abgerufen</span><span class="v">${S.lastSync?new Date(S.lastSync).toLocaleString('de-DE',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'–'}</span></li>
-    <li><span>Verbindung</span><span class="v">${syncUrl()?(S.syncErr?esc(S.syncErr):'Schulserver'):'nicht verfügbar'}</span></li></ul>
-  <button class="btn plain wide" data-act="refresh" style="margin-top:12px"><svg><use href="#i-refresh"/></svg>Jetzt aktualisieren</button>
-  <button class="btn plain wide" data-act="import" style="margin-top:8px"><svg><use href="#i-down"/></svg>Klassen-Feed aus Datei laden</button>
-  <p class="foot" style="text-align:left">Hausaufgaben und Probentermine deiner Lehrkräfte kommen automatisch vom Schulserver, sobald das iPad online ist. Die Datei brauchst du nur, wenn deine Lehrkraft sie dir extra gibt.</p>
-  <div class="sect"><span>Ferien</span></div>
-  <ul class="setlist">${FERIEN.filter(f=>f.b>=iso(today0())).map(f=>`<li><span>${esc(f.l)}</span><span class="v">${f.a===f.b?dshort(f.a):dshort(f.a)+' – '+dshort(f.b)}</span></li>`).join('')}</ul>
-  <div class="notice"><svg><use href="#i-lock"/></svg><div>Die App speichert keinen Namen und schickt nichts weg. Abgehakte und eigene Hausaufgaben bleiben nur in diesem Browser auf diesem Gerät. Deine Lehrkraft sieht sie nicht.</div></div>
-  <button class="btn plain wide" data-act="reset" style="margin-top:16px;color:var(--red)">Alles auf diesem Gerät löschen</button>`}
+  <section class="card" style="text-align:center;margin-top:14px"><div style="font-size:19px;font-weight:600;margin-bottom:6px">Klassen-Feed einrichten</div>
+    <div class="s" style="font-size:16px;margin-bottom:14px">Scanne den QR-Code deiner Klassenlehrkraft.</div>
+    <button class="btn primary wide" data-act="scan"><svg><use href="#i-qr"/></svg>QR-Code scannen</button></section>`}
 
 function render(){if(!S.klasse){renderWelcome();return}
   document.getElementById('tabbar').classList.remove('hide');
@@ -340,6 +336,27 @@ async function autoFetch(force){if(!S.klasse||autoBusy||!navigator.onLine)return
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoFetch()});
 window.addEventListener('online',()=>autoFetch(true));setInterval(()=>{if(!document.hidden)autoFetch()},5*60000);
 
+/* QR-Scanner (Kamera) für den Klassen-Feed der Klassenlehrkraft */
+let scanStream=null,scanRun=false,jsqrP=null;
+function loadJsQR(){if(window.jsQR)return Promise.resolve(window.jsQR);if(!jsqrP)jsqrP=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';sc.onload=()=>ok(window.jsQR);sc.onerror=()=>{jsqrP=null;no()};document.head.appendChild(sc)});return jsqrP}
+function stopScan(){scanRun=false;if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null}const d=document.getElementById('scan');if(d)d.remove()}
+function scanHit(txt){const i=String(txt||'').indexOf('#');const h=i>=0?txt.slice(i):'';if(!/(?:^#|&)(k|feed)=/.test(h)){toast('Das ist kein QR-Code der SchulApp.');return false}
+  stopScan();if(location.hash===h)readHash();else location.hash=h;return true}
+async function startScan(){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('Die Kamera ist hier nicht verfügbar. Nutze die Kamera-App des iPads.');return}
+  const d=document.createElement('div');d.id='scan';d.innerHTML='<video playsinline muted></video><div class="frame"></div><div class="hint">QR-Code der Klassenlehrkraft in den Rahmen halten</div><button class="close" data-act="scan-close" aria-label="Schließen"><svg><use href="#i-x"/></svg></button>';document.body.appendChild(d);
+  const v=d.querySelector('video');
+  try{scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});v.srcObject=scanStream;await v.play()}
+  catch(_){stopScan();toast('Kein Zugriff auf die Kamera. Bitte in den Einstellungen erlauben.');return}
+  let det=null;try{if('BarcodeDetector' in window)det=new BarcodeDetector({formats:['qr_code']})}catch(_){det=null}
+  let jq=null;if(!det){try{jq=await loadJsQR()}catch(_){stopScan();toast('Der Scanner braucht eine Internetverbindung.');return}}
+  const c=document.createElement('canvas'),g=c.getContext('2d',{willReadFrequently:true});scanRun=true;
+  const tick=async()=>{if(!scanRun)return;if(v.readyState>=2){
+      try{if(det){const r=await det.detect(v);if(r&&r[0]&&scanHit(r[0].rawValue))return}
+        else{const w=v.videoWidth,h=v.videoHeight,k=Math.min(1,640/Math.max(w,h));c.width=Math.round(w*k);c.height=Math.round(h*k);g.drawImage(v,0,0,c.width,c.height);
+          const r=jq(g.getImageData(0,0,c.width,c.height).data,c.width,c.height,{inversionAttempts:'dontInvert'});if(r&&r.data&&scanHit(r.data))return}}catch(_){}}
+    setTimeout(()=>requestAnimationFrame(tick),120)};
+  tick()}
+
 document.addEventListener('click',e=>{
   if(e.target.closest('.top img, .welcome img')){logoTap();return}
   const tb=e.target.closest('[data-tab]');if(tb){S.tab=tb.dataset.tab;save();render();window.scrollTo(0,0);return}
@@ -347,6 +364,8 @@ document.addEventListener('click',e=>{
   if(act==='tick'){const k=a.dataset.k;const s1x=schoolDay(1),pre=allHw().filter(h=>!h.past&&h.due<=s1x);const before=pre.length>0&&pre.every(h=>h.done);if(S.done[k])delete S.done[k];else S.done[k]=1;save();allDoneCheck(before);
     const li=a.closest('li');a.setAttribute('aria-checked',!!S.done[k]);li.classList.toggle('done',!!S.done[k]);if(S.done[k]&&!(pre.length&&pre.every(h=>h.done||h.key===k)))toast('Erledigt ✓');setTimeout(render,450);return}
   if(act==='refresh'){autoFetch('manual');return}
+  if(act==='scan'){startScan();return}
+  if(act==='scan-close'){stopScan();return}
   if(act==='own-new'){openOwn();return}
   if(act==='own-save'){saveOwn();return}
   if(act==='own-del'){const id=Number(a.dataset.id);S.own=S.own.filter(o=>o.id!==id);delete S.done['o'+id];save();render();toast('Gelöscht');return}
@@ -355,7 +374,7 @@ document.addEventListener('click',e=>{
   if(act==='reset'){if(!a.dataset.sure){a.dataset.sure='1';a.textContent='Wirklich alles löschen? Nochmals tippen';return}try{localStorage.removeItem(KEY)}catch(_){}S=null;load();render();toast('Gelöscht');return}
 });
 document.getElementById('scrim').addEventListener('click',e=>{if(e.target.id==='scrim')closeSheet()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet();if(e.key==='Enter'&&document.getElementById('scrim').classList.contains('open')&&e.target.id==='oT')saveOwn()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeSheet();stopScan()}if(e.key==='Enter'&&document.getElementById('scrim').classList.contains('open')&&e.target.id==='oT')saveOwn()});
 let lastDay=iso(today0());setInterval(()=>{if(iso(today0())!==lastDay){lastDay=iso(today0());render()}},60000);
 render();readHash();autoFetch(true);
 </script>
