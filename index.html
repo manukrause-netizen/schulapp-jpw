@@ -1631,7 +1631,8 @@ function renderStunden(){
   <div class="tt ${spEdit?'edit':''}">${cells}</div>
   <p class="demo">Der Stundenplan wiederholt sich jede Woche. Themen, Verlauf und Notizen speicherst du pro Stunde und Datum.</p>`;
 }
-function smDayUrl(d){const u=qlUrl('sm')||'';const m=u.match(/^(.*\/modules\/classbook\/enter\/my)\//);return m?m[1]+'/lesson/'+d:smUrl(d)}
+function smKbBase(){const u=qlUrl('sm')||'';const m=u.match(/^(.*\/modules\/classbook\/enter\/my)(\/|$)/);if(m)return m[1];let o='https://login.schulmanager-online.de/';try{const x=new URL(u);if(/schulmanager-online\.de$/i.test(x.hostname))o=x.origin+'/'}catch(e){}return o+'#/modules/classbook/enter/my'}
+function smDayUrl(d){return smKbBase()+'/lesson/'+d}
 function openLesson(d,i){const a=document.createElement('a');a.href=smDayUrl(d);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
 function readLesson(){
   const g=id=>document.getElementById(id);
@@ -3372,7 +3373,7 @@ const QL_DEF=[
  {id:'ais',n:'AIS.chat',s:'KI-Chatbot für Schulen',i:'i-star',c:'#7a6fb0',u:'https://app.ais-chat.schule/'},
  {id:'lernplattform',n:'Lernplattform',s:'ByCS – meine Kurse',i:'i-book',c:'#c9a227',u:'https://lernplattform.bycs.de/my/courses.php'},
  {id:'lernaufgaben',off:1,n:'Digitale Lernaufgaben',s:'Aufgabensammlung des ISB',i:'i-book',c:'#c9a227',u:'https://lernaufgaben.mebis.bycs.de/'}];
-function smUrl(d){let u=qlUrl('sm')||'';if(!/classbook/.test(u))return u;const x=new Date((d||iso(new Date()))+'T12:00');x.setDate(x.getDate()-((x.getDay()+6)%7));
+function smUrl(d){let u=qlUrl('sm')||'';if(!/classbook/.test(u))u=smKbBase()+'/overview';const x=new Date((d||iso(new Date()))+'T12:00');x.setDate(x.getDate()-((x.getDay()+6)%7));
   const mon=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');u=u.replace(/([?&])start=\d{4}-\d{2}-\d{2}&?/,'$1').replace(/[?&]$/,'');return u+(u.includes('?')?'&':'?')+'start='+mon}
 const qlUrl=id=>((S.qlinks||{})[id])||(QL_DEF.find(q=>q.id===id)||{}).u;
 const qlOpen=id=>{const u=qlUrl(id);if(u)window.open(u,'_blank','noopener')};
