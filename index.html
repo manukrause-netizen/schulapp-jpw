@@ -4124,13 +4124,16 @@ if(!sa){window.openDrive=function(u){window.open(u,'_blank','noopener')};return}
 var IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 window.openDrive=function(u){if(IOS)toSafari(u);else window.open(u,'_blank','noopener')};
 function isDrive(u){try{return /(^|\.)drive\.bycs\.de$/i.test(new URL(u,location.href).hostname)}catch(_){return false}}
+/* Klassenbuch-Links (Tag/Woche) ebenfalls im normalen Browser: dort bleibt die Schulmanager-Anmeldung erhalten und der Tag öffnet sich direkt */
+function isKb(u){try{var x=new URL(u,location.href);return /(^|\.)schulmanager-online\.de$/i.test(x.hostname)&&/\/modules\/classbook\//.test(x.hash)}catch(_){return false}}
+function isExt(u){return isDrive(u)||isKb(u)}
 function toSafari(u){var t=setTimeout(function(){if(document.visibilityState==='visible')location.href=u},1500);
  document.addEventListener('visibilitychange',function v(){if(document.visibilityState==='hidden'){clearTimeout(t);document.removeEventListener('visibilitychange',v)}});
  location.href='x-safari-'+u}
 document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href')||'';
- if(/^https?:\/\//i.test(h)&&isDrive(a.href)){if(IOS){e.preventDefault();toSafari(a.href)}else{a.setAttribute('target','_blank');a.setAttribute('rel','noopener')}return}
+ if(/^https?:\/\//i.test(h)&&isExt(a.href)){if(IOS){e.preventDefault();toSafari(a.href)}else{a.setAttribute('target','_blank');a.setAttribute('rel','noopener')}return}
  if(/^https?:\/\//i.test(h)&&a.host!==location.host){a.removeAttribute('target')}},true);
-var wo=window.open;window.open=function(u,t,f){if(u&&/^https?:\/\//i.test(u)&&isDrive(u)){if(IOS){toSafari(new URL(u,location.href).href);return null}return wo.call(window,u,'_blank','noopener')}
+var wo=window.open;window.open=function(u,t,f){if(u&&/^https?:\/\//i.test(u)&&isExt(u)){if(IOS){toSafari(new URL(u,location.href).href);return null}return wo.call(window,u,'_blank','noopener')}
  if(u&&/^https?:\/\//i.test(u)&&new URL(u,location.href).host!==location.host){location.href=u;return null}return wo.apply(window,arguments)};})();
 </script>
 </body>
