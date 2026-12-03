@@ -1265,8 +1265,8 @@ function renderNav(){
   document.getElementById('nav').innerHTML=html;
   const gk=document.getElementById('gK');if(gk){gk.innerHTML=['alle',...allClasses()].map(c=>`<option value="${c}" ${S.klasse===c?'selected':''}>${c==='alle'?'Alle Klassen':'Klasse '+c}</option>`).join('')}
   const pref=['heute','stunden','noten','schueler','whiteboard','sitzplan','belehrung','ordner'];
-  const tabs=[...pref,...MODULES.map(m=>m.id)].filter((id,i,a)=>a.indexOf(id)===i).map(id=>MODULES.find(m=>m.id===id)).filter(m=>m&&modOn(m)&&(m.ready||m.id==='heute')).slice(0,5);
-  document.getElementById('tabbar').innerHTML=tabs.map(m=>`<button data-view="${m.id}" ${m.id===view?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg>${m.id==='stunden'?'Stunden':m.id==='schueler'?'Schüler':m.id==='whiteboard'?'Tafel':m.name}</button>`).join('');
+  const tabs=[...pref,...MODULES.map(m=>m.id)].filter((id,i,a)=>a.indexOf(id)===i).map(id=>MODULES.find(m=>m.id===id)).filter(m=>m&&modOn(m)&&(m.ready||m.id==='heute')).slice(0,4);
+  document.getElementById('tabbar').innerHTML=`<button data-act="settings" aria-label="Einstellungen"><svg><use href="#i-gear"/></svg>Einstellungen</button>`+tabs.map(m=>`<button data-view="${m.id}" ${m.id===view?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg>${m.id==='stunden'?'Stunden':m.id==='schueler'?'Schüler':m.id==='whiteboard'?'Tafel':m.name}</button>`).join('');
 }
 
 function lessonState(){
@@ -1371,7 +1371,7 @@ const SMHOW_IMG=["data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQ
 function renderKalender(){const c=smCal();calOpen=true;
   const st=c.src==='datei'&&!c.url?`${(c.ev||[]).length} Termine aus ICS-Datei${c.fn?' „'+esc(c.fn)+'“':''} · eingelesen ${new Date(c.at).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} Uhr`:c.url?(c.err?`<span style="color:var(--red)">${esc(c.err)}</span>`:c.at?`${(c.ev||[]).length} Termine · zuletzt geladen ${new Date(c.at).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} Uhr`:'Wird geladen …'):'Noch nicht verbunden';
   document.getElementById('main').innerHTML=`
-  <div class="toolbar"><button class="mlogo" data-act="settings" aria-label="Einstellungen"><img alt="Schullogo" src="${S.logo||LOGO}"></button>
+  <div class="toolbar"><span class="mlogo"><img alt="Schullogo" src="${S.logo||LOGO}"></span>
     <a class="link" href="${esc(smCalUrl(calSel))}" target="_blank" rel="noopener" style="text-decoration:none"><svg><use href="#i-ext"/></svg>Im Schulmanager öffnen</a>
     ${c.url?'<button class="link" data-act="smcal-load">Aktualisieren</button>':''}<button class="${c.url?'link':'primary'}" data-act="smcal-set">${c.url?'Verbindung':'Abo-Link verbinden'}</button></div>
 
@@ -1450,9 +1450,8 @@ function renderHeute(){
 
   document.getElementById('main').innerHTML=`
   <div class="toolbar">
-    <button class="mlogo" data-act="settings" aria-label="Einstellungen"><img alt="Schullogo" src="${S.logo||LOGO}"></button>
+    <span class="mlogo"><img alt="Schullogo" src="${S.logo||LOGO}"></span>
     <button class="iconbtn" data-act="dash-edit" data-keep aria-label="Dashboard anpassen" title="Dashboard anpassen: Karten ein- und ausblenden, verschieben"><svg><use href="#i-seat"/></svg></button><button class="link" data-act="xp" data-m="heute">Exportieren</button><button class="link" data-act="new" data-type="probe">Probe eintragen</button><button class="link" data-act="ev-new">Termin hinzufügen</button>
-    <button class="iconbtn" data-act="settings" aria-label="Einstellungen"><svg><use href="#i-gear"/></svg></button>
     <button class="primary" data-act="new"><svg><use href="#i-plus"/></svg>Neu</button>
   </div>
   <div class="large">
@@ -1498,7 +1497,7 @@ function renderHeute(){
 }
 
 function renderSmSoon(){const m=MODULES.find(x=>x.id===view);
-  document.getElementById('main').innerHTML=`<div class="toolbar"><button class="mlogo" data-act="settings" aria-label="Einstellungen"><img alt="Schullogo" src="${S.logo||LOGO}"></button></div>
+  document.getElementById('main').innerHTML=`<div class="toolbar"><span class="mlogo"><img alt="Schullogo" src="${S.logo||LOGO}"></span></div>
   <div class="large"><div><h1>${m.name}</h1><p>Sprungbrett zum Schulmanager Online</p></div></div>
   <div class="card placeholder"><svg><use href="#${m.icon}"/></svg><h2>Funktion folgt!</h2><p class="muted">${m.sm} laufen künftig im Schulmanager Online. Das Modul ist an der JPW Theres noch nicht gebucht. Sobald es freigeschaltet ist, führt dieser Bereich direkt dorthin.</p><button class="primary" data-view="heute" style="margin-top:12px"><svg><use href="#i-home"/></svg>Zurück zu Heute</button></div>`}
 function renderPlaceholder(){
@@ -1521,7 +1520,7 @@ function odRemember(q){const c=odCfg();q=q.trim();if(!q)return;c.recent=[q,...(c
 function renderOrdner(){
   const c=odCfg(),ok=/^https:\/\//.test(c.u||'');
   document.getElementById('main').innerHTML=`
-  <div class="toolbar"><button class="mlogo" data-act="settings" aria-label="Einstellungen"><img alt="Schullogo" src="${S.logo||LOGO}"></button>
+  <div class="toolbar"><span class="mlogo"><img alt="Schullogo" src="${S.logo||LOGO}"></span>
     </div>
   <div class="large"><div><h1>Lehrerordner</h1><p>Suche im geteilten ByCS-Drive${ok?' · '+esc(c.n):''}</p></div></div>
   ${ok?`<section class="card"><form id="odForm" class="odform" autocomplete="off"><label class="search odsearch"><svg><use href="#i-search"/></svg><input id="odQ" type="search" enterkeyhint="search" placeholder="Dokument suchen, z. B. Elternbrief" aria-label="Dokument im ByCS-Drive suchen"></label>
@@ -1555,7 +1554,7 @@ function renderSchueler(){
   const listHTML=list.map(x=>`<button class="pitem" data-act="psel" data-id="${x.id}" aria-current="${x.id===pSel}"><span class="av" aria-hidden="true">${esc(initials(x))}</span><span class="grow"><span class="t" style="display:block">${esc(x.nn)}, ${esc(x.vn)}</span><span class="badges"><span class="s">Klasse ${esc(x.k)}</span></span></span></button>`).join('')||'<p class="muted small" style="padding:8px">Keine Schüler gefunden.</p>';
   const classes=['alle',...new Set(S.pupils.map(x=>x.k))];
   document.getElementById('main').innerHTML=`
-  <div class="toolbar"><button class="mlogo" data-act="settings" aria-label="Einstellungen"><img alt="Schullogo" src="${S.logo||LOGO}"></button>
+  <div class="toolbar"><span class="mlogo"><img alt="Schullogo" src="${S.logo||LOGO}"></span>
     <button class="link" data-act="xp" data-m="schueler">Exportieren</button><button class="primary" data-act="p-new"><svg><use href="#i-plus"/></svg>Schüler</button></div>
   <div class="large"><div><h1>Schülerbeobachtung</h1><p>${filt(S.pupils).length} Schüler · Kontaktdaten, Beobachtungen und Gesprächsnotizen</p></div>
     <div class="seg" role="group" aria-label="Klasse filtern">${classes.map(c=>`<button data-act="klasse" data-k="${c}" aria-pressed="${S.klasse===c}">${c==='alle'?'Alle':c}</button>`).join('')}</div></div>
@@ -1629,7 +1628,7 @@ function renderStunden(){
   const kwn=(()=>{const d=new Date(Date.UTC(spMon.getFullYear(),spMon.getMonth(),spMon.getDate()+3));const y=new Date(Date.UTC(d.getUTCFullYear(),0,1));return Math.ceil(((d-y)/DAY+1)/7)})();
   const classes=['alle',...new Set(Object.values(S.plan).flat().filter(Boolean).map(l=>l[1]))].sort((a,b)=>a==='alle'?-1:b==='alle'?1:a.localeCompare(b));
   document.getElementById('main').innerHTML=`
-  <div class="toolbar"><button class="mlogo" data-act="settings" aria-label="Einstellungen"><img alt="Schullogo" src="${S.logo||LOGO}"></button>
+  <div class="toolbar"><span class="mlogo"><img alt="Schullogo" src="${S.logo||LOGO}"></span>
     <button class="link" data-keep data-act="times" aria-label="Unterrichtszeiten ändern"><svg><use href="#i-clock"/></svg><span class="tl">Unterrichtszeiten</span></button><button class="${spEdit?'primary':'link'}" data-act="sp-edit">${spEdit?'Fertig':'Stundenplan bearbeiten'}</button></div>
   <div class="large"><div><h1>Stunden</h1><p>${spEdit?'Tippe auf ein Feld, um Fach, Klasse und Raum für jede Woche festzulegen.':`${planned} von ${total} Stunden gehalten`}</p></div>
     <div class="seg" role="group" aria-label="Klasse filtern">${classes.map(c=>`<button data-act="klasse" data-k="${c}" aria-pressed="${S.klasse===c}">${c==='alle'?'Alle':c}</button>`).join('')}</div></div>
@@ -1665,7 +1664,7 @@ function renderBel(){
   const nach=recs.filter(r=>r.fehlt);
   const groups=[...new Set(S.belKat.map(b=>b.t))];
   document.getElementById('main').innerHTML=`
-  <div class="toolbar"><button class="mlogo" data-act="settings" aria-label="Einstellungen"><img alt="Schullogo" src="${S.logo||LOGO}"></button>
+  <div class="toolbar"><span class="mlogo"><img alt="Schullogo" src="${S.logo||LOGO}"></span>
     <button class="link" data-act="export" data-mode="bel">Nachweis exportieren</button>
     <button class="primary" data-act="bel-new"><svg><use href="#i-plus"/></svg>Belehrung eintragen</button></div>
   <div class="large"><div><h1>Belehrungen</h1><p>Übersicht der durchgeführten Belehrungen je Klasse</p></div>
@@ -1859,7 +1858,7 @@ function loadDrawing(){const c=document.getElementById('wbCanvas');if(!c)return;
 function renderWB(){
   const b=curBoard(),vis=wbBoards();
   document.getElementById('main').innerHTML=`
-  <div class="toolbar"><button class="mlogo" data-act="settings" aria-label="Einstellungen"><img alt="Schullogo" src="${S.logo||LOGO}"></button>
+  <div class="toolbar"><span class="mlogo"><img alt="Schullogo" src="${S.logo||LOGO}"></span>
     <button class="link" data-act="xp" data-m="whiteboard">Exportieren</button><button class="link" data-act="wb-import">Tafelbild importieren</button>
     <button class="link" data-keep data-act="wb-draw" aria-pressed="${wbDraw}">${wbDraw?'Zeichnen beenden':'Zeichnen'}</button>
     <button class="primary" data-act="wb-present"><svg><use href="#i-play"/></svg>Präsentieren</button></div>
@@ -2060,7 +2059,7 @@ function renderSitz(){
   const pupils=S.pupils.filter(p=>p.k===plan.k).map(p=>p.vn+' '+p.nn);
   const free=pupils.filter(n=>!assigned.has(n));const seats=plan.items.reduce((a,i)=>a+(SPT[i.t].seats||0),0);
   document.getElementById('main').innerHTML=`
-  <div class="toolbar"><button class="mlogo" data-act="settings" aria-label="Einstellungen"><img alt="Schullogo" src="${S.logo||LOGO}"></button>
+  <div class="toolbar"><span class="mlogo"><img alt="Schullogo" src="${S.logo||LOGO}"></span>
     <button class="link" data-act="xp" data-m="sitzplan">Exportieren</button><button class="primary" data-act="sz-random"><svg><use href="#i-dice"/></svg>Zufällig verteilen</button></div>
   <div class="large" style="margin-bottom:12px"><div><h1>Sitzplan</h1><p>${esc(plan.n)} · Klasse ${esc(plan.k)} · ${seats} Arbeitsplätze, ${plan.items.filter(i=>i.t==='hocker').length} Hocker</p></div>
     <div class="seg" role="group" aria-label="Klasse">${['alle',...allClasses()].map(c=>`<button data-act="klasse" data-k="${c}" aria-pressed="${S.klasse===c}">${c==='alle'?'Alle':c}</button>`).join('')}</div></div>
@@ -2172,7 +2171,7 @@ function lnStats(ln){const ps=S.pupils.filter(p=>p.k===ln.k),cnt=[0,0,0,0,0,0];l
 function renderNoten(){const k=ntClass();
   const modeSeg=is9(k)?`<div class="seg" role="group" aria-label="Ansicht" style="margin-left:10px">${[['liste','Notenliste'],['quali','Quali']].map(([v,l])=>`<button data-act="nt-mode" data-v="${v}" aria-pressed="${ntMode===v}">${l}</button>`).join('')}</div>`:'';
   if(is9(k)&&ntMode==='quali'){
-    document.getElementById('main').innerHTML=`<div class="toolbar"><button class="mlogo" data-act="settings" aria-label="Einstellungen"><img alt="Schullogo" src="${S.logo||LOGO}"></button><button class="link" data-act="xp" data-m="quali">Exportieren</button></div>
+    document.getElementById('main').innerHTML=`<div class="toolbar"><span class="mlogo"><img alt="Schullogo" src="${S.logo||LOGO}"></span><button class="link" data-act="xp" data-m="quali">Exportieren</button></div>
     <div class="large" style="margin-bottom:12px"><div><h1>Quali ${esc(k)}</h1><p>Qualifizierender Abschluss der Mittelschule 2027 · Rechner nach § 25 MSO</p></div>
       <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px"><div class="seg" role="group" aria-label="Klasse">${allClasses().map(c=>`<button data-act="klasse" data-k="${c}" aria-pressed="${k===c}">${c}</button>`).join('')}</div>${modeSeg}</div></div>
     <div class="notice"><svg><use href="#i-lock"/></svg><div>Noten sind personenbezogene Daten. Schalte die App-Sperre ein, dann werden sie verschlüsselt auf diesem Gerät gespeichert.</div></div>
@@ -2191,7 +2190,7 @@ function renderNotenListe(){
   const heads=lns.map(l=>{const st=lnStats(l);return `<th class="nth"><button data-act="nt-ln" data-id="${l.id}" class="nthb"><span class="ntt">${esc(l.t)}</span><span class="ntd">${parseISO(l.d).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})}${l.mode==='punkte'?' · '+l.max+' P.':''} · Ø ${fmtN(st.avg)}</span></button></th>`}).join('');
   const risks=ps.filter(p=>{const r=ntCalc(p.id,k,f);return r.total!=null&&r.total>=4.5});
   document.getElementById('main').innerHTML=`
-  <div class="toolbar"><button class="mlogo" data-act="settings" aria-label="Einstellungen"><img alt="Schullogo" src="${S.logo||LOGO}"></button>
+  <div class="toolbar"><span class="mlogo"><img alt="Schullogo" src="${S.logo||LOGO}"></span>
     <button class="link" data-act="nt-cfg">Tendenzen und Rundung</button><button class="link" data-act="nt-export">Notenliste exportieren</button><button class="primary" data-act="nt-new"><svg><use href="#i-plus"/></svg>Leistungsnachweis</button></div>
   <div class="large" style="margin-bottom:12px"><div><h1>Notenlisten</h1><p>Klasse ${esc(k)} · ${esc(fach(f).n)} · ${lns.length} Leistungsnachweise</p></div>
     <div class="seg" role="group" aria-label="Klasse">${allClasses().map(c=>`<button data-act="klasse" data-k="${c}" aria-pressed="${k===c}">${c}</button>`).join('')}</div></div>
@@ -2549,7 +2548,7 @@ function renderHA(){
   const g=haGroups(open);const n1=nextSchoolDay(1);
   const sec=(title,arr)=>arr.length?`<div class="sect">${title}</div><div class="group"><ul class="rows harows">${arr.map(haRow).join('')}</ul></div>`:'';
   const pupils=S.pupils.filter(p=>k==='alle'||p.k===k);
-  const toolbar=`<div class="toolbar"><button class="mlogo" data-act="settings" aria-label="Einstellungen"><img alt="Schullogo" src="${S.logo||LOGO}"></button>
+  const toolbar=`<div class="toolbar"><span class="mlogo"><img alt="Schullogo" src="${S.logo||LOGO}"></span>
     <button class="link" data-act="xp" data-m="hausaufgaben">Exportieren</button><button class="link" data-act="ha-new" data-t="probe">Probe eintragen</button>
     <button class="link" data-keep data-act="sk-open" aria-label="Hausaufgaben kontrollieren"><svg><use href="#i-check"/></svg><span class="tl">Kontrollieren</span></button>
     <button class="primary" data-act="ha-new" data-t="hw"><svg><use href="#i-plus"/></svg>Hausaufgabe</button></div>`;
@@ -2705,7 +2704,7 @@ function renderProben(){
   const back=all.filter(p=>prSt(p)==='zurueck').sort((a,b)=>b.date.localeCompare(a.date));
   const unt=back.reduce((s,p)=>s+Math.max(0,prKids(p.k).length-(p.unt||[]).length),0);
   const nx=up[0];
-  const toolbar=`<div class="toolbar"><button class="mlogo" data-act="settings" aria-label="Einstellungen"><img alt="Schullogo" src="${S.logo||LOGO}"></button>
+  const toolbar=`<div class="toolbar"><span class="mlogo"><img alt="Schullogo" src="${S.logo||LOGO}"></span>
     <a class="link" data-keep href="${esc(smCalUrl())}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><svg style="width:18px;height:18px;flex:none"><use href="#i-cal"/></svg><span class="tl">Kalender Schulmanager</span></a>
     <button class="link" data-act="xp" data-m="proben">Exportieren</button>
     <button class="primary" data-act="pr-new"><svg><use href="#i-plus"/></svg>Probe</button></div>`;
@@ -3152,7 +3151,7 @@ function zgPreview(p,r){const c=zgCfg(),art=zgArtDef(),jg=zgJg(p.k),{pf,wpf}=zgS
 function renderZeugnis(){const k=zgClass(),cl=allClasses(),art=zgArtDef(),jg=zgJg(k),kids=zgKids();zgIdx=Math.max(0,Math.min(zgIdx,kids.length-1));const p=kids[zgIdx],vw=zgVw();
   const states=kids.map(x=>zgState(zgRec(x.id),x,zgJg(x.k),art));const fertig=states.filter(s=>s==='fertig').length;
   const arts=jg===9?['zwi','jah','abs','qa']:['zwi','jah'];
-  const head=`<div class="toolbar"><button class="mlogo" data-act="settings" aria-label="Einstellungen"><img alt="Schullogo" src="${S.logo||LOGO}"></button>
+  const head=`<div class="toolbar"><span class="mlogo"><img alt="Schullogo" src="${S.logo||LOGO}"></span>
     <button class="link" data-act="zg-cfg">Schuldaten</button><button class="link" data-act="xp" data-m="zeugnis">Exportieren</button><button class="primary" data-act="zg-pdf"><svg><use href="#i-down"/></svg>Herunterladen</button></div>
     <div class="large"><div><h1>Zeugnisse</h1><p>${fertig} von ${kids.length} fertig · Schuljahr ${esc(zgCfg().sj)}</p></div>
     <div class="hasel"><div class="seg" role="group" aria-label="Klasse">${cl.map(c=>`<button data-act="zg-k" data-k="${c}" aria-pressed="${k===c}">${c}</button>`).join('')}</div>
@@ -3330,7 +3329,7 @@ function liDetail(l){if(!l)return `<section class="card"><p class="muted" style=
       <button class="secondary" data-act="li-done" data-id="${l.id}">${l.done?'Wieder öffnen':'Als erledigt ablegen'}</button></div></section>`}
 function renderListen(){const k=liClass(),cl=allClasses();const all=haIn(S.lists,k).filter(l=>!!l.done===liShowDone).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')||a.t.localeCompare(b.t));
   if(!all.some(l=>l.id===liSel))liSel=all[0]?all[0].id:null;const sel=S.lists.find(l=>l.id===liSel);
-  document.getElementById('main').innerHTML=`<div class="toolbar"><button class="mlogo" data-act="settings" aria-label="Einstellungen"><img alt="Schullogo" src="${S.logo||LOGO}"></button>
+  document.getElementById('main').innerHTML=`<div class="toolbar"><span class="mlogo"><img alt="Schullogo" src="${S.logo||LOGO}"></span>
     <button class="link" data-act="xp" data-m="listen">Exportieren</button><button class="primary" data-act="li-new"><svg><use href="#i-plus"/></svg>Liste</button></div>
   <div class="large"><div><h1>Listen</h1><p>Abgaben, Unterschriften und Geld einsammeln – auch als Hausaufgabe</p></div>
     <div class="hasel"><div class="seg" role="group" aria-label="Klasse"><button data-act="li-k" data-k="alle" aria-pressed="${k==='alle'}">Alle</button>${cl.map(c=>`<button data-act="li-k" data-k="${c}" aria-pressed="${k===c}">${c}</button>`).join('')}</div>
