@@ -772,6 +772,32 @@ body.noscroll{overflow:hidden}
   .tabbar button[aria-current="page"]{color:var(--accentText)}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Easter Eggs 2 */
+.eggver{display:block;margin:18px auto 0;font-size:12px;color:var(--label3);background:none;border:0;padding:6px;cursor:default;-webkit-user-select:none;user-select:none}
+#schoolName{-webkit-user-select:none;user-select:none}
+.eggadv{display:block;font-size:13px;margin-top:2px;letter-spacing:1px}.eggadv .off{filter:grayscale(1);opacity:.3}
+#eggFrame{position:fixed;inset:6px;border:5px solid #d4af37;border-radius:18px;box-shadow:0 0 22px rgba(212,175,55,.55),inset 0 0 22px rgba(212,175,55,.4);pointer-events:none;z-index:45;animation:eggGlow 2.4s ease-in-out infinite alternate}
+@keyframes eggGlow{from{border-color:#c9a227}to{border-color:#f3d36b}}
+#eggStreamers{position:fixed;left:0;right:0;top:0;height:56px;pointer-events:none;z-index:44}
+.cup{position:relative;display:inline-block;width:34px;height:36px;border:3px solid var(--label2);border-top:0;border-radius:0 0 10px 10px;overflow:hidden;vertical-align:middle}
+.cup i{position:absolute;left:0;right:0;bottom:0;height:0;background:#7b4a2a;animation:cupFill 3s ease-out .4s forwards}
+.cup::after{content:"";position:absolute}
+.cupw{position:relative;display:inline-block}.cupw::after{content:"";position:absolute;right:-9px;top:8px;width:9px;height:14px;border:3px solid var(--label2);border-left:0;border-radius:0 8px 8px 0}
+@keyframes cupFill{to{height:82%}}
+.eggstamp{position:fixed;left:50%;top:42%;z-index:60;pointer-events:none;font:800 44px/1 var(--font);color:#c0392b;border:6px solid #c0392b;border-radius:14px;padding:10px 22px;transform:translate(-50%,-50%) rotate(-14deg) scale(2.4);opacity:0;animation:eggStamp 2.6s ease forwards;background:rgba(255,255,255,.75)}
+@keyframes eggStamp{12%{opacity:1;transform:translate(-50%,-50%) rotate(-14deg) scale(1)}80%{opacity:1;transform:translate(-50%,-50%) rotate(-14deg) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) rotate(-14deg) scale(1)}}
+.pi{position:fixed;top:-40px;z-index:58;pointer-events:none;font:700 28px/1 Georgia,serif;color:var(--tint);animation:piFall linear forwards}
+@keyframes piFall{to{transform:translateY(110vh) rotate(360deg)}}
+body.ohp .app{filter:sepia(.35) contrast(1.15) brightness(1.08) blur(.3px);transition:filter .4s}
+#ohp{position:fixed;inset:0;z-index:57;pointer-events:none;background:radial-gradient(ellipse at center,rgba(255,250,220,.12) 0,rgba(255,250,220,0) 45%,rgba(0,0,0,.55) 100%);animation:ohpOn .5s}
+#ohp b{position:absolute;right:18px;bottom:14px;font:600 13px var(--font);color:#fff;background:rgba(0,0,0,.45);padding:4px 10px;border-radius:8px}
+@keyframes ohpOn{0%{opacity:0}30%{opacity:1}40%{opacity:.4}100%{opacity:1}}
+body.tafel{--bg:#24392c;--card:#2f4a39;--sidebar:#1f3226;--label:#f4f1e8;--label2:rgba(244,241,232,.72);--label3:rgba(244,241,232,.45);--sep:rgba(244,241,232,.18);--fill:rgba(244,241,232,.1);--accentText:#f7e9a0;--accentFill:#6f8f5a;color-scheme:dark}
+body.tafel,body.tafel input,body.tafel button,body.tafel select{font-family:"Chalkboard SE","Chalkboard","Comic Sans MS","Segoe Print",cursive!important}
+body.shake .app{animation:eggShake .45s}
+@keyframes eggShake{20%{transform:translateX(-6px) rotate(-.4deg)}40%{transform:translateX(6px) rotate(.4deg)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@media (prefers-reduced-motion:reduce){#eggFrame,.cup i,.eggstamp,.pi,body.shake .app{animation:none}.cup i{height:82%}.eggstamp{opacity:1;transform:translate(-50%,-50%) rotate(-14deg)}}
 </style>
 </head>
 <body>
@@ -2596,7 +2622,7 @@ function haSave(){const isHw=sheetType==='hw',g=x=>document.getElementById(x),er
     {const wl=g('haL')&&g('haL').checked;let l=it.list?S.lists.find(x=>x.id===it.list):null;
      if(wl){if(!l){l={id:uid()+2,type:'check',v:{},note:'',done:false};S.lists.push(l)}if(!l.probe)l.k=it.k;l.t=it.t;l.due=d;l.hw=it.id;it.list=l.id}
      else if(l){l.hw=null;it.list=null}}if(oldK&&oldK!==it.k)it.st={}}else it.date=d;
-  save();toast(it.sent?'Gesichert · erscheint in der Schüler-App':'Gesichert · nur für dich');return true}
+  save();toast(it.sent?'Gesichert · erscheint in der Schüler-App':'Gesichert · nur für dich');if(isHw)eggHwWeek();return true}
 
 /* ICS und Feed */
 function icsEsc(s){return String(s||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/([,;])/g,'\\$1')}
@@ -3446,15 +3472,63 @@ function eggBanners(){const d=new Date(),t=iso(today0()),out=[];
   const z=ZEUGNIS.find(x=>x.d===t);if(z)out.push(`<section class="card eggban zeug"><div class="eggbig">🎆</div><div class="grow"><div class="small muted">${z.l} heute</div><div class="eggt">Du hast es geschafft. Wieder.</div></div><button class="secondary" data-act="egg-fw">Feuerwerk</button></section>`);
   const g=lastGong(d);if(g&&d.getTime()<g.end.getTime()+6e5)out.push(`<section class="card eggban gong"><div class="eggbig">⏳</div><div class="grow"><div class="small muted">Letzter Schultag vor den ${esc(g.f.l)} · Gong um ${g.endS} Uhr</div><div class="eggt" id="gongCd" data-end="${g.end.getTime()}">–</div></div></section>`);
   else if(d.getDay()===5&&d.getHours()>=12)out.push(`<section class="card eggban fri"><div class="eggbig wiggle">🎉</div><div class="grow"><div class="eggt">Fast geschafft.</div><div class="small muted">Freitagnachmittag. Das Wochenende ist in Sichtweite.</div></div></section>`);
-  return out.join('')}
+  return out.join('')+eggBanners2()}
 function gongTick(){const el=document.getElementById('gongCd');if(!el)return;const ms=Number(el.dataset.end)-Date.now();
-  if(ms<=0){if(!el.dataset.done){el.dataset.done='1';el.textContent='Ferien! 🎉';const k='gong-'+iso(today0());if(S.eggGong!==k){S.eggGong=k;save();fanfare();confetti(160)}}return}
+  if(ms<=0){if(!el.dataset.done){el.dataset.done='1';el.textContent='Ferien! 🎉';const k='gong-'+iso(today0());if(S.eggGong!==k){S.eggGong=k;save();fanfare();confetti(160);setTimeout(()=>eggPop('🖍️','Schöne Ferien!','Der Rotstift hat jetzt Pause.'),1400)}}return}
   const h=Math.floor(ms/36e5),m=Math.floor(ms%36e5/6e4),s=Math.floor(ms%6e4/1e3);el.textContent=(h?h+' Std. ':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+' bis zum letzten Gong'}
 setInterval(gongTick,1000);
-function eggAfterDash(){const t=iso(today0());if(ZEUGNIS.some(x=>x.d===t)&&S.eggZ!==t){S.eggZ=t;save();setTimeout(fireworks,400)}gongTick()}
+function eggAfterDash(){eggAfterDash2();const t=iso(today0());if(ZEUGNIS.some(x=>x.d===t)&&S.eggZ!==t){S.eggZ=t;save();setTimeout(fireworks,400)}gongTick()}
+/* Easter Eggs 2 – Lehrer-App */
+function eggOnce(k){S.eggs=S.eggs||{};const t=iso(today0());if(S.eggs[k]===t)return false;S.eggs[k]=t;save();return true}
+function easterSun(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=(h+l-7*m+114)%31+1;return new Date(y,mo-1,da)}
+function isFasching(d){const o=easterSun(d.getFullYear()),ash=new Date(o.getFullYear(),o.getMonth(),o.getDate()-46),from=new Date(ash.getFullYear(),ash.getMonth(),ash.getDate()-6),t=new Date(d.getFullYear(),d.getMonth(),d.getDate());return t>=from&&t<ash}
+function adventNo(d){const y=d.getFullYear(),a4=new Date(y,11,24);while(a4.getDay())a4.setDate(a4.getDate()-1);const t=new Date(y,d.getMonth(),d.getDate());if(t>new Date(y,11,24))return 0;let n=0;for(let k=3;k>=0;k--){const s=new Date(a4.getFullYear(),a4.getMonth(),a4.getDate()-7*k);if(t>=s)n++}return n}
+function backFromFerien(d0){const d=d0||new Date();if(d.getDay()%6===0||ferienAt(iso(d)))return null;let x=new Date(d.getFullYear(),d.getMonth(),d.getDate()-1),hit=null;
+  for(let n=0;n<40&&(x.getDay()%6===0||ferienAt(iso(x)));n++){const f=ferienAt(iso(x));if(f&&f.a!==f.b)hit=f;x.setDate(x.getDate()-1)}return hit}
+function planHas(){return Object.values(S.plan||{}).some(r=>(r||[]).some(Boolean))}
+function eggBanners2(){const d=new Date(),t=iso(today0()),wd=d.getDay(),out=[];
+  const bf=backFromFerien(d);if(bf)out.push(`<section class="card eggban cof"><div class="eggbig"><span class="cupw"><span class="cup"><i></i></span></span></div><div class="grow"><div class="small muted">Erster Schultag nach den ${esc(bf.l)}</div><div class="eggt">Willkommen zurück – Kaffee ist aufgefüllt ☕</div></div></section>`);
+  if(t.slice(5)==='10-05')out.push(`<section class="card eggban"><div class="eggbig">🍎</div><div class="grow"><div class="small muted">Weltlehrertag</div><div class="eggt">Danke für alles, was keiner sieht.</div></div></section>`);
+  if(wd%6&&!ferienAt(t)&&planHas()&&!(S.plan[wd]||[]).some(Boolean))out.push(`<section class="card eggban"><div class="eggbig">🧐</div><div class="grow"><div class="eggt">Frei? Verdächtig.</div><div class="small muted">Heute stehen keine Stunden in deinem Plan.</div></div></section>`);
+  return out.join('')}
+function eggStreamers(){if(document.getElementById('eggStreamers'))return;const c=['#e74c3c','#f1c40f','#2ecc71','#3498db','#9b59b6','#e67e22'];let p='';
+  for(let i=0;i<9;i++){const x=i*12+2,w=c[i%c.length];p+=`<path d="M${x} 0 q4 8 0 16 t0 16 t0 16" stroke="${w}" stroke-width="1.6" fill="none" stroke-linecap="round" transform="rotate(${(i%2?8:-8)} ${x} 0)"/>`}
+  const e=document.createElement('div');e.id='eggStreamers';e.innerHTML=`<svg viewBox="0 0 110 56" preserveAspectRatio="none" width="100%" height="56">${p}</svg>`;document.body.appendChild(e)}
+function eggAdvent(){const n=adventNo(new Date()),b=document.querySelector('.brand div');let e=document.getElementById('eggAdv');
+  if(!n){e&&e.remove();return}if(!b)return;if(!e){e=document.createElement('span');e.id='eggAdv';e.className='eggadv';b.appendChild(e)}
+  e.title=n+'. Advent';e.setAttribute('aria-label',n+'. Advent');e.innerHTML='🕯️'.repeat(n)+`<span class="off">${'🕯️'.repeat(4-n)}</span>`}
+function piRain(){for(let i=0;i<36;i++){const e=document.createElement('span');e.className='pi';e.textContent='π';e.style.left=Math.random()*100+'vw';e.style.animationDuration=(2.5+Math.random()*2.5)+'s';e.style.animationDelay=Math.random()*1.5+'s';e.style.fontSize=(18+Math.random()*22)+'px';document.body.appendChild(e);setTimeout(()=>e.remove(),7000)}}
+function eggAfterDash2(){const d=new Date(),t=iso(today0());
+  if(ZEUGNIS.some(x=>x.d===t)&&!document.getElementById('eggFrame')){const f=document.createElement('div');f.id='eggFrame';f.setAttribute('aria-hidden','true');document.body.appendChild(f)}
+  if(isFasching(d))eggStreamers();else{const e=document.getElementById('eggStreamers');e&&e.remove()}
+  eggAdvent();
+  if(t.slice(5)==='03-14'&&eggOnce('pi')){setTimeout(piRain,300);toast('Happy Pi-Day! π ≈ 3,14159…')}}
+function eggFri(){const d=new Date();if(d.getDay()!==5||ferienAt(iso(d))||lastGong(d))return;const row=S.plan[5]||[];let li=-1;row.forEach((l,i)=>{if(l)li=i});if(li<0)return;
+  const [h,m]=PERIODS[li][1].split(':').map(Number),end=new Date(d.getFullYear(),d.getMonth(),d.getDate(),h,m);if(d<end||d.getHours()>=18)return;
+  if(eggOnce('fri')){fanfare();confetti(90);toast('Wochenende! 🎉 Letzte Stunde geschafft.')}}
+setInterval(eggFri,30000);setTimeout(eggFri,3000);
+function eggStamp(txt){const e=document.createElement('div');e.className='eggstamp';e.textContent=txt;document.body.appendChild(e);setTimeout(()=>e.remove(),2800)}
+function eggHwWeek(){const mon=parseISO(weekKey(iso(today0()))),need=new Set(),wk=iso(mon);
+  for(let k=0;k<5;k++){const dt=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+k),ds=iso(dt);if(ferienAt(ds))continue;(S.plan[k+1]||[]).forEach((l,i)=>{if(l&&!(S.lessons[lkey(ds,i)]||{}).ausfall)need.add(l[0]+'|'+l[1])})}
+  if(!need.size||S.eggHwWk===wk)return;const end=iso(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+6));
+  const ok=[...need].every(key=>{const [f,k]=key.split('|');return S.hw.some(h=>h.f===f&&h.k===k&&(h.a||h.due)>=wk&&(h.a||h.due)<=end)});
+  if(ok){S.eggHwWk=wk;save();setTimeout(()=>{eggStamp('Vorbildlich!');confetti(60)},350)}}
+function eggLate(){const h=new Date().getHours();if((h>=22||h<5)&&eggOnce('late'))setTimeout(()=>eggPop('🌙','Feierabend gibt\'s auch für Lehrkräfte.','Die Korrekturen laufen nicht weg. Morgen sind sie auch noch da – du solltest jetzt aber schlafen.'),500)}
+let FX2;function squeak(){try{FX2=FX2||new (window.AudioContext||window.webkitAudioContext)();const AC=FX2,t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain(),l=AC.createOscillator(),lg=AC.createGain();
+  o.type='sawtooth';o.frequency.setValueAtTime(2300,t);o.frequency.linearRampToValueAtTime(3100,t+.55);l.frequency.value=38;lg.gain.value=260;l.connect(lg);lg.connect(o.frequency);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.06,t+.04);g.gain.setValueAtTime(.06,t+.5);g.gain.linearRampToValueAtTime(0,t+.6);o.connect(g);g.connect(AC.destination);o.start(t);l.start(t);o.stop(t+.62);l.stop(t+.62)}catch(e){}}
+function eggShake(){document.body.classList.remove('shake');void document.body.offsetWidth;document.body.classList.add('shake');setTimeout(()=>document.body.classList.remove('shake'),500)}
+document.addEventListener('input',e=>{const el=e.target;if(el&&el.type==='search'&&el.value.trim().toLowerCase()==='kreide'){squeak();eggShake()}});
+let ohpT=null;function ohpMode(){if(document.body.classList.contains('ohp'))return;document.body.classList.add('ohp');const o=document.createElement('div');o.id='ohp';o.setAttribute('aria-hidden','true');o.innerHTML='<b>📽️ Folie 1 von 1</b>';document.body.appendChild(o);
+  clearTimeout(ohpT);ohpT=setTimeout(()=>{document.body.classList.remove('ohp');o.remove()},10000)}
+{let n=0,t0=0;const sn=document.getElementById('schoolName');if(sn)sn.addEventListener('click',()=>{const t=Date.now();n=t-t0<700?n+1:1;t0=t;if(n>=5){n=0;ohpMode()}})}
+{const K=['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];let i=0,tt2=null;
+  document.addEventListener('keydown',e=>{const tg=e.target;if(tg&&/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName))return;const k=e.key.length===1?e.key.toLowerCase():e.key;i=k===K[i]?i+1:(k===K[0]?1:0);
+    if(i===K.length){i=0;document.body.classList.add('tafel');toast('Tafeldienst! 🧽');clearTimeout(tt2);tt2=setTimeout(()=>document.body.classList.remove('tafel'),15000)}})}
+let verN=0,verT=0;function eggVer(){const t=Date.now();verN=t-verT<1500?verN+1:1;verT=t;if(verN>=7){verN=0;eggPop('🛠️','Systembetreuer-Modus aktiviert','Haben Sie es schon mit Aus- und Einschalten versucht?')}else if(verN>=4)toast(`Noch ${7-verN}× tippen …`)}
 function eggExport(){S.xpN=(S.xpN||0)+1;save();if(S.xpN===100){confetti(150);eggPop('🖨️','100 Exporte!','Glückwunsch! Du hast mehr exportiert, als der Kopierer je gedruckt hat. Und das ganz ohne Papierstau.')}}
 
-function render(){{const cm=MODULES.find(m=>m.id===view);if(cm&&!modOn(cm))view='heute'}renderNav();if(view!=='whiteboard'&&wbPresent){wbPresent=false;document.body.classList.remove('present')}view==='heute'?renderHeute():view==='ordner'?renderOrdner():view==='schueler'?renderSchueler():view==='stunden'?renderStunden():view==='belehrung'?renderBel():view==='whiteboard'?renderWB():view==='sitzplan'?renderSitz():view==='noten'?renderSmSoon():view==='hausaufgaben'?renderHA():view==='proben'?renderProben():view==='kalender'?renderKalender():view==='listen'?renderListen():view==='zeugnis'?renderSmSoon():renderPlaceholder()}
+function render(){{const fr=document.getElementById('eggFrame');if(fr&&view!=='heute')fr.remove()}{const cm=MODULES.find(m=>m.id===view);if(cm&&!modOn(cm))view='heute'}renderNav();if(view!=='whiteboard'&&wbPresent){wbPresent=false;document.body.classList.remove('present')}view==='heute'?renderHeute():view==='ordner'?renderOrdner():view==='schueler'?renderSchueler():view==='stunden'?renderStunden():view==='belehrung'?renderBel():view==='whiteboard'?renderWB():view==='sitzplan'?renderSitz():view==='noten'?renderSmSoon():view==='hausaufgaben'?renderHA():view==='proben'?renderProben():view==='kalender'?renderKalender():view==='listen'?renderListen():view==='zeugnis'?renderSmSoon():renderPlaceholder()}
 
 /* Sheet */
 let sheetMode=null,newType='hw',editId=null,sheetType=null;
@@ -3665,7 +3739,8 @@ function openSheet(mode,type){
       <div class="field"><label>Adressen im Schnellzugriff</label>${QL_DEF.filter(q=>!q.off).map(q=>`<div class="row2" style="align-items:center;margin-bottom:6px"><span class="small" style="flex:0 0 150px">${q.n}</span><input class="input" type="url" inputmode="url" data-ql="${q.id}" value="${esc(qlUrl(q.id))}" placeholder="${esc(q.u)}"></div>`).join('')}<p class="small muted" style="margin:4px 0 0">Leer lassen setzt die Standardadresse. Jede Lehrkraft meldet sich mit der eigenen ByCS-Kennung an, bei der Dienst-E-Mail mit der eigenen Dienstadresse – so landet jeder in seinem eigenen Postfach.</p></div>
       <div class="field"><label>Austeiltool</label><button class="xpbtn" data-act="austeilen"><span class="xpk">${window.AUST&&AUST.done()?'eingerichtet':'nicht eingerichtet'}</span><span>Lesezeichen für ByCS-Drive einrichten</span><svg><use href="#i-right"/></svg></button></div>
       <div class="field"><label>Module</label><button class="xpbtn" data-act="mods"><span class="xpk">${MODULES.filter(modOn).length}/${MODULES.length}</span><span>Module ein- und ausblenden</span><svg><use href="#i-right"/></svg></button></div>
-      <button class="link" data-act="reset" style="color:var(--red);padding-left:0">Alle Daten auf diesem Gerät löschen</button>`;
+      <button class="link" data-act="reset" style="color:var(--red);padding-left:0">Alle Daten auf diesem Gerät löschen</button>
+      <button class="eggver" data-act="egg-ver" aria-label="Versionsnummer">SchulApp JPW · Version 2026.12</button>`;
     document.getElementById('sheetSave').textContent='Fertig';
   }
   document.getElementById('scrim').classList.add('open');
@@ -3673,6 +3748,7 @@ function openSheet(mode,type){
 }
 function closeSheet(){document.getElementById('scrim').classList.remove('open');sheetMode=null}
 function saveSheet(){
+  if(['ha','pr','new','li','talk','hk'].includes(sheetMode))eggLate();
   if(sheetMode==='smcal'){const u=document.getElementById('smU').value.trim();if(u&&!/^(https|webcal):\/\//i.test(u)){document.getElementById('smErr').textContent='Der Link muss mit https:// oder webcal:// beginnen.';return}
     if(u&&/schulmanager-online\.de/i.test(u)&&!/\/ical\//i.test(u)){document.getElementById('smErr').textContent='Das ist die Adresse der Kalenderseite, nicht der Abo-Link. Bitte im Schulmanager unter „Kalender abonnieren“ die Adresse kopieren, die mit …/ical/calendar/ beginnt.';return}
     const c=smCal();c.url=u;c.at=null;c.err='';if(!u)c.ev=[];save();closeSheet();render();if(u)smCalLoad(true);return}
@@ -3684,7 +3760,7 @@ function saveSheet(){
     if(!t){err.textContent=newType==='hw'?'Bitte eine Aufgabe eintragen.':'Bitte ein Thema eintragen.';return}
     if(!d){err.textContent='Bitte ein Datum wählen.';return}
     const item={id:Date.now(),f:document.getElementById('nFach').value,k:document.getElementById('nKl').value,t,sent:document.getElementById('nSend').checked};
-    if(newType==='hw'){item.due=d;item.done=false;S.hw.push(item)}else{item.date=d;S.proben.push(item)}
+    if(newType==='hw'){item.due=d;item.a=iso(today0());item.done=false;S.hw.push(item);setTimeout(eggHwWeek,0)}else{item.date=d;S.proben.push(item)}
     save();closeSheet();render();toast(item.sent?'Gesichert und für die Schüler-App vorgemerkt':'Gesichert');
   }else if(sheetMode==='mods'){S.modOff=[...document.querySelectorAll('[data-mod]')].filter(c=>!c.checked&&c.dataset.mod!=='heute').map(c=>c.dataset.mod);save();closeSheet();render();toast('Module angepasst');
   }else if(sheetMode==='ha'){if(haSave()){closeSheet();render()}
@@ -3848,7 +3924,7 @@ document.addEventListener('click',e=>{
   if(act==='t-add'){const l=tDraft.at(-1),len=tMin(l[1])-tMin(l[0]);tDraft.push([l[1],tStr(Math.min(tMin(l[1])+len,23*60+55))]);timesSheet(document.getElementById('sheetBody'),document.getElementById('sheetTitle'));return}
   if(act==='t-del'){if(tDraft.length>Math.max(1,usedPeriods()))tDraft.pop();timesSheet(document.getElementById('sheetBody'),document.getElementById('sheetTitle'));return}
   if(act==='t-def'){tDraft=PERIODS_DEF.map(p=>p.slice());while(tDraft.length<usedPeriods()){const l=tDraft.at(-1);tDraft.push([l[1],tStr(tMin(l[1])+45)])}timesSheet(document.getElementById('sheetBody'),document.getElementById('sheetTitle'));return}
-  if(act==='egg-fw'){fireworks();fanfare();return}
+  if(act==='egg-fw'){fireworks();fanfare();return}if(act==='egg-ver'){eggVer();return}
   if(act==='ha-k'){setGK(a.dataset.k);haK=a.dataset.k;renderNav();renderHA();return}
   if(act==='ha-tab'){haTab=a.dataset.v;renderHA();return}
   if(act==='ha-done'){haDone=!haDone;renderHA();return}
