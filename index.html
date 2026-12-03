@@ -3984,12 +3984,20 @@ setInterval(()=>{if(view==='heute'&&!dashEdit&&!sheetMode&&!['TEXTAREA','SELECT'
 </script>
 <script>
 /* Web-App vom Home-Bildschirm: externe Links im selben Fenster öffnen –
-   iOS zeigt sie dann als Fenster über der App (mit „Fertig“). */
+   iOS zeigt sie dann als Fenster über der App (mit „Fertig“). Ausnahme: ByCS-Drive öffnet in Safari. */
 (function(){var sa=window.navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
 if(!sa)return;document.documentElement.classList.add('standalone');
+/* Ausnahme ByCS-Drive: immer im richtigen Safari (mit Lesezeichenleiste fürs Austeiltool).
+   iOS 17+: Schema x-safari-https:// öffnet Safari; bleibt die App sichtbar, normal öffnen. */
+function isDrive(u){try{return /(^|\.)drive\.bycs\.de$/i.test(new URL(u,location.href).hostname)}catch(_){return false}}
+function toSafari(u){var t=setTimeout(function(){if(document.visibilityState==='visible')location.href=u},1500);
+ document.addEventListener('visibilitychange',function v(){if(document.visibilityState==='hidden'){clearTimeout(t);document.removeEventListener('visibilitychange',v)}});
+ location.href='x-safari-'+u}
 document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href')||'';
+ if(/^https?:\/\//i.test(h)&&isDrive(a.href)){e.preventDefault();toSafari(a.href);return}
  if(/^https?:\/\//i.test(h)&&a.host!==location.host){a.removeAttribute('target')}},true);
-var wo=window.open;window.open=function(u,t,f){if(u&&/^https?:\/\//i.test(u)&&new URL(u,location.href).host!==location.host){location.href=u;return null}return wo.apply(window,arguments)};})();
+var wo=window.open;window.open=function(u,t,f){if(u&&/^https?:\/\//i.test(u)&&isDrive(u)){toSafari(new URL(u,location.href).href);return null}
+ if(u&&/^https?:\/\//i.test(u)&&new URL(u,location.href).host!==location.host){location.href=u;return null}return wo.apply(window,arguments)};})();
 </script>
 </body>
 </html>
