@@ -1633,7 +1633,7 @@ function renderStunden(){
 }
 function smKbBase(){const u=qlUrl('sm')||'';const m=u.match(/^(.*\/modules\/classbook\/enter\/my)(\/|$)/);if(m)return m[1];let o='https://login.schulmanager-online.de/';try{const x=new URL(u);if(/schulmanager-online\.de$/i.test(x.hostname))o=x.origin+'/'}catch(e){}return o+'#/modules/classbook/enter/my'}
 function smDayUrl(d){return smKbBase()+'/lesson/'+d}
-function openLesson(d,i){const a=document.createElement('a');a.href=smDayUrl(d);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
+function openLesson(d,i){if(document.documentElement.classList.contains('standalone')){location.href=smDayUrl(d);return}const a=document.createElement('a');a.href=smDayUrl(d);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
 function readLesson(){
   const g=id=>document.getElementById(id);
   const ph=[...document.querySelectorAll('.phase')].map(r=>({n:r.querySelector('[data-p=n]').value.trim(),m:Number(r.querySelector('[data-p=m]').value)||0,t:r.querySelector('[data-p=t]').value.trim()}));
@@ -4124,7 +4124,8 @@ if(!sa){window.openDrive=function(u){window.open(u,'_blank','noopener')};return}
 var IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 window.openDrive=function(u){if(IOS)toSafari(u);else window.open(u,'_blank','noopener')};
 function isDrive(u){try{return /(^|\.)drive\.bycs\.de$/i.test(new URL(u,location.href).hostname)}catch(_){return false}}
-function toSafari(u){var t=setTimeout(function(){if(document.visibilityState==='visible')location.href=u},1500);
+function toSafari(u){var gone=false,mark=function(){gone=true};window.addEventListener('blur',mark,{once:true});window.addEventListener('pagehide',mark,{once:true});
+ var t=setTimeout(function(){window.removeEventListener('blur',mark);if(!gone&&document.visibilityState==='visible'&&document.hasFocus())location.href=u},1500);
  document.addEventListener('visibilitychange',function v(){if(document.visibilityState==='hidden'){clearTimeout(t);document.removeEventListener('visibilitychange',v)}});
  location.href='x-safari-'+u}
 document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href')||'';
