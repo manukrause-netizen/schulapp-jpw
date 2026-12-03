@@ -773,6 +773,18 @@ body.noscroll{overflow:hidden}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
+/* Schnellzugriff: quadratische Kacheln */
+.qlcard .qlout{align-items:flex-start}
+.qlcard .qlrow{display:grid;grid-template-columns:repeat(auto-fill,104px);gap:10px;align-items:stretch}
+.qlcard .qlh{display:none}
+.qlcard .qlc{aspect-ratio:1/1;flex-direction:column;justify-content:center;align-items:center;gap:6px;padding:8px 5px;border-radius:18px;min-height:0;white-space:normal;text-align:center;font-size:12.5px;font-weight:600;line-height:1.15;transition:transform .12s,box-shadow .12s}
+.qlcard .qlc .qli{width:44px;height:44px;border-radius:12px;box-shadow:0 2px 6px rgba(0,0,0,.14)}
+.qlcard .qlc .qli svg{width:24px;height:24px}
+.qlcard .qlc span:last-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:normal;word-break:normal;hyphens:manual;max-width:100%}
+.qlcard .qlc:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,.08)}
+.qlcard .qlc:active{transform:scale(.96)}
+.qlcard .qlset{margin-top:2px}
+@media (max-width:600px){.qlcard .qlrow{grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}.qlcard .qlc{border-radius:16px;font-size:10.5px;gap:5px;padding:6px 3px}.qlcard .qlc .qli{width:34px;height:34px;border-radius:9px}.qlcard .qlc .qli svg{width:19px;height:19px}}
 /* Easter Eggs 2 */
 .eggver{display:block;margin:18px auto 0;font-size:12px;color:var(--label3);background:none;border:0;padding:6px;cursor:default;-webkit-user-select:none;user-select:none}
 #schoolName{-webkit-user-select:none;user-select:none}
@@ -1468,7 +1480,7 @@ function renderHeute(){
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span class="err" id="obsErr"></span><button class="primary" data-act="obs-save">Notiz sichern</button></div>
     </section>
 
-    <section class="card w12 qlcard" data-card="ql"><div class="qlout"><div class="qlrow"><span class="qlh"><svg><use href="#i-ext"/></svg>Schnellzugriff</span>${QL_DEF.filter(q=>!q.off).map(q=>`<a class="qlc" href="${esc(q.id==='sm'?smUrl():qlUrl(q.id))}" target="_blank" rel="noopener" title="${esc(q.s)}"><span class="qli" style="background:${q.c}"><svg><use href="#${q.i}"/></svg></span>${q.n}</a>`).join('')}</div><button class="iconbtn sm qlset" data-act="settings" aria-label="Adressen im Schnellzugriff ändern" title="Adressen ändern"><svg><use href="#i-gear"/></svg></button></div></section>
+    <section class="card w12 qlcard" data-card="ql"><div class="qlout"><div class="qlrow"><span class="qlh"><svg><use href="#i-ext"/></svg>Schnellzugriff</span>${QL_DEF.filter(q=>!q.off).map(q=>`<a class="qlc" href="${esc(q.id==='sm'?smUrl():qlUrl(q.id))}" target="_blank" rel="noopener" title="${esc(q.s)}"><span class="qli" style="background:${q.c}"><svg><use href="#${q.i}"/></svg></span><span>${esc(q.n).replace(/-/g,'-<wbr>')}</span></a>`).join('')}</div><button class="iconbtn sm qlset" data-act="settings" aria-label="Adressen im Schnellzugriff ändern" title="Adressen ändern"><svg><use href="#i-gear"/></svg></button></div></section>
 
     <section class="card w6" data-card="listen"><div class="ch"><h2><svg><use href="#i-list"/></svg>Listen</h2><button class="link" data-view="listen">Alle</button></div><ul class="rows">${listsHTML}</ul></section>
 
