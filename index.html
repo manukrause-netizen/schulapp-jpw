@@ -774,13 +774,15 @@ body.noscroll{overflow:hidden}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
 /* Schnellzugriff: quadratische Kacheln */
+.qlcard .qlc{width:100%;min-width:0;overflow:hidden}
+.qli.qlown{color:#fff;font-weight:700;font-size:20px;line-height:1}
 .qlcard .qlout{align-items:flex-start}
 .qlcard .qlrow{display:grid;grid-template-columns:repeat(auto-fill,104px);gap:10px;align-items:stretch}
 .qlcard .qlh{display:none}
 .qlcard .qlc{aspect-ratio:1/1;flex-direction:column;justify-content:center;align-items:center;gap:6px;padding:8px 5px;border-radius:18px;min-height:0;white-space:normal;text-align:center;font-size:12.5px;font-weight:600;line-height:1.15;transition:transform .12s,box-shadow .12s}
 .qlcard .qlc .qli{width:44px;height:44px;border-radius:12px;box-shadow:0 2px 6px rgba(0,0,0,.14)}
 .qlcard .qlc .qli svg{width:24px;height:24px}
-.qlcard .qlc span:last-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:normal;word-break:normal;hyphens:manual;max-width:100%}
+.qlcard .qlc span:last-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word;word-break:normal;hyphens:manual;max-width:100%}
 .qlcard .qlc:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,.08)}
 .qlcard .qlc:active{transform:scale(.96)}
 .qlcard .qlset{margin-top:2px}
@@ -1480,7 +1482,7 @@ function renderHeute(){
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span class="err" id="obsErr"></span><button class="primary" data-act="obs-save">Notiz sichern</button></div>
     </section>
 
-    <section class="card w12 qlcard" data-card="ql"><div class="qlout"><div class="qlrow"><span class="qlh"><svg><use href="#i-ext"/></svg>Schnellzugriff</span>${QL_DEF.filter(q=>!q.off).map(q=>`<a class="qlc" href="${esc(q.id==='sm'?smUrl():qlUrl(q.id))}" target="_blank" rel="noopener" title="${esc(q.s)}"><span class="qli" style="background:${q.c}"><svg><use href="#${q.i}"/></svg></span><span>${esc(q.n).replace(/-/g,'-<wbr>')}</span></a>`).join('')}</div><button class="iconbtn sm qlset" data-act="settings" aria-label="Adressen im Schnellzugriff ändern" title="Adressen ändern"><svg><use href="#i-gear"/></svg></button></div></section>
+    <section class="card w12 qlcard" data-card="ql"><div class="qlout"><div class="qlrow"><span class="qlh"><svg><use href="#i-ext"/></svg>Schnellzugriff</span>${QL_DEF.filter(q=>!q.off).map(q=>`<a class="qlc" href="${esc(q.id==='sm'?smUrl():qlUrl(q.id))}" target="_blank" rel="noopener" title="${esc(q.s)}"><span class="qli" style="background:${q.c}"><svg><use href="#${q.i}"/></svg></span><span>${esc(q.n).replace(/-/g,'-<wbr>')}</span></a>`).join('')}${(S.qlcustom||[]).map((q,i)=>`<a class="qlc" href="${esc(q.u)}" target="_blank" rel="noopener" title="${esc(q.u)}"><span class="qli qlown" style="background:${QL_OWN_C[i%QL_OWN_C.length]}">${esc((q.n.trim()[0]||'?').toUpperCase())}</span><span>${esc(q.n).replace(/-/g,'-<wbr>')}</span></a>`).join('')}</div></div></section>
 
     <section class="card w6" data-card="listen"><div class="ch"><h2><svg><use href="#i-list"/></svg>Listen</h2><button class="link" data-view="listen">Alle</button></div><ul class="rows">${listsHTML}</ul></section>
 
@@ -3387,6 +3389,8 @@ const QL_DEF=[
  {id:'lernaufgaben',off:1,n:'Digitale Lernaufgaben',s:'Aufgabensammlung des ISB',i:'i-book',c:'#c9a227',u:'https://lernaufgaben.mebis.bycs.de/'}];
 function smUrl(d){let u=qlUrl('sm')||'';if(!/classbook/.test(u))u=smKbBase()+'/overview';const x=new Date((d||iso(new Date()))+'T12:00');x.setDate(x.getDate()-((x.getDay()+6)%7));
   const mon=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');u=u.replace(/([?&])start=\d{4}-\d{2}-\d{2}&?/,'$1').replace(/[?&]$/,'');return u+(u.includes('?')?'&':'?')+'start='+mon}
+const QL_OWN_C=['#8e6c4a','#3f7f6e','#6a5acd','#c0563b','#2e86ab','#a14a76','#5f7f2f'];
+function qlOwnRow(q){q=q||{n:'',u:''};return `<div class="qlownrow" style="display:flex;flex-wrap:nowrap;align-items:center;margin-bottom:6px;gap:6px"><input class="input" data-qlc-n maxlength="24" placeholder="Name" value="${esc(q.n)}" style="flex:0 0 34%;min-width:0"><input class="input" type="url" inputmode="url" data-qlc-u placeholder="https://…" value="${esc(q.u)}" style="flex:1;min-width:0"><button class="iconbtn sm" data-act="qlc-del" aria-label="Link entfernen" title="Entfernen"><svg><use href="#i-x"/></svg></button></div>`}
 const qlUrl=id=>((S.qlinks||{})[id])||(QL_DEF.find(q=>q.id===id)||{}).u;
 const qlOpen=id=>{const u=qlUrl(id);if(u)window.open(u,'_blank','noopener')};
 function aisPrompt(L,sl){const F=sl?fach(sl.f).n:'';const k=sl?sl.k:'';const jg=(k.match(/\d+/)||['9'])[0];
@@ -3750,6 +3754,7 @@ function openSheet(mode,type){
       <div class="field"><label>Hinweistexte</label><button class="xpbtn" data-act="hints-reset"><span class="xpk">${Object.keys(S.hintSeen||{}).length} gesehen</span><span>Erklärungen in allen Modulen wieder einblenden</span><svg><use href="#i-right"/></svg></button></div>
       <div class="field"><label>Sicherheit</label><button class="xpbtn" data-act="sec"><span class="xpk">${SEC.on()?'Sperre an':'Sperre aus'}</span><span>App-Sperre und Sicherung</span><svg><use href="#i-right"/></svg></button></div>
       <div class="field"><label>Adressen im Schnellzugriff</label>${QL_DEF.filter(q=>!q.off).map(q=>`<div class="row2" style="align-items:center;margin-bottom:6px"><span class="small" style="flex:0 0 150px">${q.n}</span><input class="input" type="url" inputmode="url" data-ql="${q.id}" value="${esc(qlUrl(q.id))}" placeholder="${esc(q.u)}"></div>`).join('')}<p class="small muted" style="margin:4px 0 0">Leer lassen setzt die Standardadresse. Jede Lehrkraft meldet sich mit der eigenen ByCS-Kennung an, bei der Dienst-E-Mail mit der eigenen Dienstadresse – so landet jeder in seinem eigenen Postfach.</p></div>
+      <div class="field"><label>Eigene Links im Schnellzugriff</label><div id="qlOwnList">${(S.qlcustom||[]).map(qlOwnRow).join('')}</div><button class="link" data-act="qlc-add" style="padding-left:0">+ Eigenen Link hinzufügen</button><p class="small muted" style="margin:4px 0 0">Erscheinen als eigene Kacheln hinter den Standard-Links. Gespeichert wird mit „Fertig“.</p></div>
       <div class="field"><label>Austeiltool</label><button class="xpbtn" data-act="austeilen"><span class="xpk">${window.AUST&&AUST.done()?'eingerichtet':'nicht eingerichtet'}</span><span>Lesezeichen für ByCS-Drive einrichten</span><svg><use href="#i-right"/></svg></button></div>
       <div class="field"><label>Module</label><button class="xpbtn" data-act="mods"><span class="xpk">${MODULES.filter(modOn).length}/${MODULES.length}</span><span>Module ein- und ausblenden</span><svg><use href="#i-right"/></svg></button></div>
       <button class="link" data-act="reset" style="color:var(--red);padding-left:0">Alle Daten auf diesem Gerät löschen</button>
@@ -3849,7 +3854,7 @@ function saveSheet(){
     save();closeSheet();render();toast(editId?'Formular gesichert':'Formular hinzugefügt');
   }else{
     S.tint=document.getElementById('sTint').value;S.tint2=document.getElementById('sTint2').value;
-    S.school=document.getElementById('sSchool').value.trim()||'JPW Theres';{const q={};document.querySelectorAll('[data-ql]').forEach(i=>{const v=i.value.trim(),d=(QL_DEF.find(x=>x.id===i.dataset.ql)||{}).u;if(/^https?:\/\//.test(v)&&v!==d)q[i.dataset.ql]=v});S.qlinks=q}{const u=(document.getElementById('sApp')||{}).value;if(u!=null){const v=u.trim();S.appUrl=/^https?:\/\//.test(v)&&v!==APP_URL_DEF?v:null}}S.teacher=document.getElementById('sTeacher').value.trim();
+    S.school=document.getElementById('sSchool').value.trim()||'JPW Theres';{const q={};document.querySelectorAll('[data-ql]').forEach(i=>{const v=i.value.trim(),d=(QL_DEF.find(x=>x.id===i.dataset.ql)||{}).u;if(/^https?:\/\//.test(v)&&v!==d)q[i.dataset.ql]=v});S.qlinks=q}{const L=document.getElementById('qlOwnList');if(L){S.qlcustom=[...L.querySelectorAll('.qlownrow')].map(r=>{let n=r.querySelector('[data-qlc-n]').value.trim(),u=r.querySelector('[data-qlc-u]').value.trim();if(u&&!/^[a-z]+:\/\//i.test(u)&&/\./.test(u))u='https://'+u;if(!/^https?:\/\/\S+\.\S+/i.test(u))return null;if(!n){try{n=new URL(u).hostname.replace(/^www\./,'').split('.')[0]}catch(e){n='Link'}}return {n:n.slice(0,24),u}}).filter(Boolean)}}{const u=(document.getElementById('sApp')||{}).value;if(u!=null){const v=u.trim();S.appUrl=/^https?:\/\//.test(v)&&v!==APP_URL_DEF?v:null}}S.teacher=document.getElementById('sTeacher').value.trim();
     save();applyTheme();closeSheet();render();
   }
 }
@@ -3977,12 +3982,14 @@ document.addEventListener('click',e=>{
   else if(act==='settings'){openSheet('settings')}
   else if(act==='logo'){document.getElementById('logoFile').click()}
   else if(act==='logo-del'){S.logo=null;save();applyTheme();openSheet('settings')}
-  else if(act==='reset'){if(!a.dataset.sure){a.dataset.sure='1';a.textContent='Wirklich alles löschen? Nochmals tippen';return}const keep={tint:S.tint,tint2:S.tint2,logo:S.logo,school:S.school,teacher:S.teacher,qlinks:S.qlinks,od:S.od,srv:S.srv};S=Object.assign(defaults(),keep);S.grades=ntDefaults();S.boards=defaultBoards();S.seatPlans=defaultSeatPlans();save();closeSheet();render();toast('Alle Daten gelöscht')}
+  else if(act==='reset'){if(!a.dataset.sure){a.dataset.sure='1';a.textContent='Wirklich alles löschen? Nochmals tippen';return}const keep={tint:S.tint,tint2:S.tint2,logo:S.logo,school:S.school,teacher:S.teacher,qlinks:S.qlinks,qlcustom:S.qlcustom,od:S.od,srv:S.srv};S=Object.assign(defaults(),keep);S.grades=ntDefaults();S.boards=defaultBoards();S.seatPlans=defaultSeatPlans();save();closeSheet();render();toast('Alle Daten gelöscht')}
   else if(act==='obscat'){a.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===a))}
   else if(act==='obs-save'){const t=document.getElementById('obsText'),err=document.getElementById('obsErr');
     if(!t.value.trim()){err.textContent='Bitte zuerst eine Beobachtung eintragen.';t.focus();return}
     const cat=document.querySelector('#obsCat [aria-pressed="true"]').dataset.c;
     S.obs.push({s:document.getElementById('obsStudent').value,c:cat,t:t.value.trim(),date:iso(today0())});save();render();toast('Notiz gesichert')}
+  else if(act==='qlc-add'){const L=document.getElementById('qlOwnList');if(L){L.insertAdjacentHTML('beforeend',qlOwnRow());const r=L.lastElementChild;r&&r.querySelector('input').focus()}}
+  else if(act==='qlc-del'){const r=a.closest('.qlownrow');r&&r.remove()}
   else if(act==='open-lesson'){openLesson(a.dataset.d,Number(a.dataset.i))}
   else if(act==='sp-prev'||act==='sp-next'){spMon=new Date(spMon.getFullYear(),spMon.getMonth(),spMon.getDate()+(act==='sp-next'?7:-7));renderStunden()}
   else if(act==='sp-today'){spMon=mondayOf(new Date());spDay=Math.min(4,(new Date().getDay()+6)%7);renderStunden()}
