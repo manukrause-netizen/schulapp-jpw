@@ -526,7 +526,7 @@ textarea.input{line-height:1.45}
 .nav li.navrow{display:flex!important;justify-content:space-between;align-items:center;padding-right:4px}
 .nav li.navrow .navedit{width:auto;display:inline;margin-left:auto}
 .sw:disabled{opacity:.45;cursor:default}
-.navedit{font-size:13px;padding:2px 6px}
+.navedit{font-size:13px;padding:2px 6px}.navedit svg{width:22px;height:22px;display:block}.navedit:hover{background:var(--fill);border-radius:999px}
 .modrow{padding:10px 0;border-top:.5px solid var(--sep)}
 .group .modrow:first-child{border-top:0}
 /* Formulare */
@@ -830,7 +830,7 @@ body.shake .app{animation:eggShake .45s}
     <symbol id="i-map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></symbol>
     <symbol id="i-sidebar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M5.5 8h1.5M5.5 11h1.5"/></symbol>
     <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
-    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></symbol><symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
@@ -1210,8 +1210,9 @@ function seedLessons(){
     ex.mat='Merkeintrag Zinseszins (Word), Taschenrechner';ex.ha='Buch S. 84, Nr. 3–6'}
   return out;
 }
+const TINT_DEF={tint:'#66A590',tint2:'#B25A5F'};
 function defaults(){return{
-  tint:'#66A590',tint2:'#B25A5F',logo:null,school:'JPW Theres',teacher:'',klasse:'alle',
+  tint:TINT_DEF.tint,tint2:TINT_DEF.tint2,logo:null,school:'JPW Theres',teacher:'',klasse:'alle',
   hw:[],
   proben:[],
   lists:[],
@@ -1260,7 +1261,7 @@ const modOn=m=>m.id==='heute'||!(S.modOff||[]).includes(m.id);
 const modGroup=m=>'Module';
 function renderNav(){
   let last='',html='';
-  MODULES.filter(modOn).forEach((m,i)=>{const g=modGroup(m);if(g!==last){html+=`<li class="navh navrow" style="list-style:none"><span>${g}</span>${i===0?'<button class="link navedit" data-act="mods">Bearbeiten</button>':''}</li>`;last=g}
+  MODULES.filter(modOn).forEach((m,i)=>{const g=modGroup(m);if(g!==last){html+=`<li class="navh navrow" style="list-style:none"><span>${g}</span>${i===0?'<button class="link navedit" data-act="mods" aria-label="Module bearbeiten" title="Module bearbeiten"><svg><use href="#i-more"/></svg></button>':''}</li>`;last=g}
     html+=`<li><button data-view="${m.id}" ${m.id===view?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg>${m.name}${m.ready?'':'<span class="soon">folgt</span>'}</button></li>`});
   document.getElementById('nav').innerHTML=html;
   const gk=document.getElementById('gK');if(gk){gk.innerHTML=['alle',...allClasses()].map(c=>`<option value="${c}" ${S.klasse===c?'selected':''}>${c==='alle'?'Alle Klassen':'Klasse '+c}</option>`).join('')}
@@ -3534,6 +3535,7 @@ let FX2;function squeak(){try{FX2=FX2||new (window.AudioContext||window.webkitAu
   o.type='sawtooth';o.frequency.setValueAtTime(2300,t);o.frequency.linearRampToValueAtTime(3100,t+.55);l.frequency.value=38;lg.gain.value=260;l.connect(lg);lg.connect(o.frequency);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.06,t+.04);g.gain.setValueAtTime(.06,t+.5);g.gain.linearRampToValueAtTime(0,t+.6);o.connect(g);g.connect(AC.destination);o.start(t);l.start(t);o.stop(t+.62);l.stop(t+.62)}catch(e){}}
 function eggShake(){document.body.classList.remove('shake');void document.body.offsetWidth;document.body.classList.add('shake');setTimeout(()=>document.body.classList.remove('shake'),500)}
+document.addEventListener('input',e=>{const id=e.target&&e.target.id;if(id!=='sTint'&&id!=='sTint2')return;const b=document.getElementById('tintReset');if(b)b.hidden=document.getElementById('sTint').value.toLowerCase()===TINT_DEF.tint.toLowerCase()&&document.getElementById('sTint2').value.toLowerCase()===TINT_DEF.tint2.toLowerCase()});
 document.addEventListener('input',e=>{const el=e.target;if(el&&el.type==='search'&&el.value.trim().toLowerCase()==='kreide'){squeak();eggShake()}});
 let ohpT=null;function ohpMode(){if(document.body.classList.contains('ohp'))return;document.body.classList.add('ohp');const o=document.createElement('div');o.id='ohp';o.setAttribute('aria-hidden','true');o.innerHTML='<b>📽️ Folie 1 von 1</b>';document.body.appendChild(o);
   clearTimeout(ohpT);ohpT=setTimeout(()=>{document.body.classList.remove('ohp');o.remove()},10000)}
@@ -3746,6 +3748,7 @@ function openSheet(mode,type){
     body.innerHTML=`<div class="field"><label>Schullogo</label><div style="display:flex;gap:12px;align-items:center"><div style="width:150px;flex:none"><img alt="Schullogo" src="${S.logo||LOGO}" style="width:100%;height:auto;display:block"></div><button class="primary" data-act="logo">Anderes Logo</button>${S.logo?'<button class="link" data-act="logo-del">Schullogo wiederherstellen</button>':''}</div></div>
       <div class="row2"><div class="field"><label for="sTint">Schulfarbe Grün (Akzent)</label><input class="input" type="color" id="sTint" value="${S.tint}" style="height:46px;padding:4px"></div>
       <div class="field"><label for="sTint2">Schulfarbe Rot (dezent)</label><input class="input" type="color" id="sTint2" value="${S.tint2}" style="height:46px;padding:4px"></div></div>
+      <div class="field" style="margin-top:-6px"><button class="link" data-act="tint-reset" id="tintReset" style="padding-left:0;align-self:flex-start;text-align:left;margin-right:auto"${S.tint===TINT_DEF.tint&&S.tint2===TINT_DEF.tint2?' hidden':''}>Zurück zum Original</button></div>
       <div class="row2"><div class="field"><label for="sSchool">Schulname</label><input class="input" id="sSchool" value="${esc(S.school)}"></div>
       <div class="field"><label for="sTeacher">Anrede</label><input class="input" id="sTeacher" value="${esc(S.teacher)}"></div></div>
       <div class="field"><label for="sApp">Adresse der Schüler-App (für den QR-Code) <span class="muted">– fest eingetragen, nur bei Umzug ändern</span></label><input class="input" id="sApp" type="url" value="${esc(appUrl())}" placeholder="https://…"></div>
@@ -3980,6 +3983,7 @@ document.addEventListener('click',e=>{
   else if(act==='type'){const keep={f:document.getElementById('nFach').value,k:document.getElementById('nKl').value};openSheet('new',a.dataset.t);document.getElementById('nFach').value=keep.f;document.getElementById('nKl').value=keep.k}
   else if(act==='settings'){openSheet('settings')}
   else if(act==='logo'){document.getElementById('logoFile').click()}
+  else if(act==='tint-reset'){const a1=document.getElementById('sTint'),a2=document.getElementById('sTint2');if(a1)a1.value=TINT_DEF.tint;if(a2)a2.value=TINT_DEF.tint2;S.tint=TINT_DEF.tint;S.tint2=TINT_DEF.tint2;save();applyTheme();a.hidden=true;toast('Schulfarben zurückgesetzt')}
   else if(act==='logo-del'){S.logo=null;save();applyTheme();openSheet('settings')}
   else if(act==='reset'){if(!a.dataset.sure){a.dataset.sure='1';a.textContent='Wirklich alles löschen? Nochmals tippen';return}const keep={tint:S.tint,tint2:S.tint2,logo:S.logo,school:S.school,teacher:S.teacher,qlinks:S.qlinks,qlcustom:S.qlcustom,od:S.od,srv:S.srv};S=Object.assign(defaults(),keep);S.grades=ntDefaults();S.boards=defaultBoards();S.seatPlans=defaultSeatPlans();save();closeSheet();render();toast('Alle Daten gelöscht')}
   else if(act==='obscat'){a.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===a))}
