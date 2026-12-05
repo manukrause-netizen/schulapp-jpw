@@ -1223,7 +1223,25 @@ function seedLessons(){
     var t=document.getElementById('tabbar');if(!t)return;
     t.style.display='none';void t.offsetHeight;t.style.display='';
   }
-  function soon(){fixVp();setTimeout(fixVp,120);setTimeout(fixVp,450)}
+  /* iOS hält nach dem Zurückkehren die Web-App-Fläche manchmal zu kurz (Platz der Browserleiste bleibt reserviert) */
+  var SA=window.navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+  function shortBy(){var por=window.innerHeight>=window.innerWidth,sh=por?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);return sh-window.innerHeight}
+  function busy(){var a=document.activeElement;return a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)}
+  function heal(){
+    if(!SA||busy()||shortBy()<=80)return;
+    var m=document.querySelector('meta[name="viewport"]'),c=m&&m.getAttribute('content');
+    if(m){m.setAttribute('content',c+', height=device-height');setTimeout(function(){m.setAttribute('content',c)},60)}
+    window.scrollTo(0,1);setTimeout(function(){window.scrollTo(0,0);fixVp()},80);
+    setTimeout(function(){
+      if(busy()||shortBy()<=80)return;
+      var last=0;try{last=Number(sessionStorage.getItem('schulapp-vpfix')||0)}catch(e){}
+      if(Date.now()-last<15000)return;
+      try{sessionStorage.setItem('schulapp-vpfix',String(Date.now()))}catch(e){}
+      location.reload();
+    },700);
+  }
+  function soon(){fixVp();setTimeout(fixVp,120);setTimeout(fixVp,450);setTimeout(heal,250)}
+  if(document.readyState!=='loading')setTimeout(heal,400);else document.addEventListener('DOMContentLoaded',function(){setTimeout(heal,400)});
   window.addEventListener('pageshow',soon);
   window.addEventListener('focus',soon);
   window.addEventListener('orientationchange',soon);
