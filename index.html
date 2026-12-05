@@ -1247,6 +1247,28 @@ function seedLessons(){
   window.addEventListener('orientationchange',soon);
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')soon()});
 })();
+const BEL_KAT=[
+  {id:'fire',n:'Feueralarm und Verhalten bei Bränden und sonstigen Gefahren (erster Feueralarm in den ersten 3 Wochen)',t:'Schuljahresbeginn'},
+  {id:'tollwut',n:'Gefährlichkeit der Tollwut',t:'Während des Schuljahres'},
+  {id:'baden',n:'Unfallgefahren beim Baden',t:'Während des Schuljahres'},
+  {id:'brand',n:'Verhinderung und Bekämpfung von Bränden',t:'Während des Schuljahres'},
+  {id:'wald',n:'Allgemeine Brandgefahren und Brandgefährdung der Wälder',t:'Während des Schuljahres'},
+  {id:'unfall',n:'Schulunfälle, Unfallverhütung, Sicherheitserziehung und Schülerunfallversicherung',t:'Während des Schuljahres'},
+  {id:'nawi',n:'Sicherheit im naturwissenschaftlichen Unterricht (Verhalten bei Experimenten)',t:'Während des Schuljahres'},
+  {id:'tier',n:'Tierschutz',t:'Während des Schuljahres'},
+  {id:'drachen',n:'Gefahren beim Drachensteigen',t:'Während des Schuljahres'},
+  {id:'verkehr',n:'Verhalten im Straßenverkehr und Benutzung der öffentlichen Verkehrsmittel',t:'Während des Schuljahres'},
+  {id:'bus',n:'Verhalten bei der Schülerbeförderung und an Schulbushaltestellen',t:'Während des Schuljahres'},
+  {id:'eis',n:'Gefahren beim Betreten zugefrorener Gewässer',t:'Während des Schuljahres'},
+  {id:'fremde',n:'Gefahren beim Einlassen mit fremden Personen',t:'Während des Schuljahres'},
+  {id:'spreng',n:'Unfälle durch Sprengstoff, Umgang mit Räum- und Fundmunition, Zündmitteln und Pyrotechnik',t:'Während des Schuljahres'},
+  {id:'jugend',n:'Jugendschutzgesetz (Gaststätten, keine öffentlichen Tanzveranstaltungen unter 16 Jahren)',t:'Während des Schuljahres'},
+  {id:'sucht',n:'Suchtgefahr und Umgang mit Alkohol, Drogen u. Ä.',t:'Während des Schuljahres'},
+  {id:'natur',n:'Naturschutz (geschützte Pflanzen und Bäume, Jungtiere, Nester, Hecken und Raine, Frühblüher)',t:'Während des Schuljahres'},
+  {id:'hyg',n:'Hygienische Verhaltensweisen und Verhütung von Erkältungskrankheiten',t:'Während des Schuljahres'}
+];
+function secNote(what,verb){const on=typeof SEC!=='undefined'&&SEC.on();
+  return `<div class="notice"><svg><use href="#i-lock"/></svg><div>${on?`${what} ${verb} mit deiner App-Sperre verschlüsselt gespeichert – in der App auf diesem Gerät. Einen Schulserver gibt es dafür noch nicht.`:`${what} ${verb} vertraulich und liegen bisher nur in der App auf diesem Gerät, nicht auf einem Server – und zwar <b>unverschlüsselt</b>. <button class="linkin" data-act="sec">App-Sperre einschalten</button>, dann sind sie verschlüsselt.`}</div></div>`}
 const OBS_CATS=['Arbeitsverhalten','Sozialverhalten','Gesprächsnotizen'];
 const TINT_DEF={tint:'#66A590',tint2:'#B25A5F'};
 function defaults(){return{
@@ -1261,20 +1283,7 @@ function defaults(){return{
   events:[],
   seatPlans:null,seatSel:1,
   boards:null,boardSel:1,
-  belKat:[
-    {id:'haus',n:'Hausordnung und Verhalten im Schulhaus',t:'Schuljahresbeginn'},
-    {id:'alarm',n:'Verhalten bei Alarm, Fluchtwege und Sammelplatz',t:'Schuljahresbeginn'},
-    {id:'ifsg',n:'Belehrung nach Infektionsschutzgesetz',t:'Schuljahresbeginn'},
-    {id:'weg',n:'Schulweg und Schulbus',t:'Schuljahresbeginn'},
-    {id:'sport',n:'Sicherheit im Sportunterricht (Schmuck, Kleidung)',t:'Schuljahresbeginn'},
-    {id:'it',n:'iPad, PC-Raum und Internet (Nutzungsordnung)',t:'Schuljahresbeginn'},
-    {id:'ds',n:'Datenschutz, Fotos und Urheberrecht',t:'Schuljahresbeginn'},
-    {id:'nt',n:'Fachraum Natur und Technik (Experimente, Gefahrstoffe)',t:'Vor der Fachraumnutzung'},
-    {id:'werk',n:'Werkraum und Maschinen',t:'Vor der Fachraumnutzung'},
-    {id:'kueche',n:'Lehrküche (Hygiene, Geräte)',t:'Vor der Fachraumnutzung'},
-    {id:'ausflug',n:'Wandertag, Unterrichtsgang, Ausflug',t:'Vor jeder Veranstaltung'},
-    {id:'prak',n:'Betriebspraktikum (Verhalten, Unfall, Arbeitsschutz)',t:'Vor jeder Veranstaltung'}
-  ],
+  belKat:BEL_KAT.map(b=>Object.assign({},b)),belVer:2,
   bel:[],
   planVer:2,
   plan:{1:[],2:[],3:[],4:[],5:[]},probeVer:1,listVer:1,hkDemo:1,demoFree:1,
@@ -1285,6 +1294,10 @@ function defaults(){return{
 }}
 let S;
 let RAW={};try{RAW=JSON.parse(STORE.get(KEY)||'{}')||{};S=Object.assign(defaults(),RAW)}catch(e){S=defaults()}
+if((S.belVer||1)<2){const MAP={alarm:'fire',weg:'bus',nt:'nawi'};(S.bel||[]).forEach(r=>{if(MAP[r.b])r.b=MAP[r.b]});
+  const old=(S.belKat||[]).filter(b=>!MAP[b.id]&&!BEL_KAT.some(x=>x.id===b.id)&&(S.bel||[]).some(r=>r.b===b.id)).map(b=>({id:b.id,n:b.n,t:'Frühere Einträge'}));
+  Object.values(S.lessons||{}).forEach(L=>{if(L&&L.bel)L.bel=L.bel.map(b=>MAP[b]||b)});
+  S.belKat=BEL_KAT.map(b=>Object.assign({},b)).concat(old);S.belVer=2;try{STORE.set(KEY,JSON.stringify(S))}catch(e){}}
 if(RAW.plan&&RAW.planVer!==2){S.plan=defaults().plan;const seed=seedLessons();Object.keys(seed).forEach(k=>{if(!S.lessons[k]||!S.lessons[k].thema)S.lessons[k]=seed[k]});S.planVer=2;try{STORE.set(KEY,JSON.stringify(S))}catch(e){}}
 Object.values(S.lessons||{}).forEach(L=>{if(L&&L.status&&!STATUS[L.status])L.status='geplant'});
 function save(noSync){try{STORE.set(KEY,JSON.stringify(S))}catch(e){toast('Speichern auf diesem Gerät nicht möglich')}if(!noSync&&typeof srvSchedule==='function'&&S.srv&&S.srv.on&&S.srv.key)srvSchedule()}
@@ -1531,7 +1544,7 @@ function renderHeute(){
     <section class="card w6" data-card="termine"><div class="ch"><h2><svg><use href="#i-cal"/></svg>Termine heute</h2><button class="link" data-act="ev-new">+ Termin</button></div><ul class="rows">${(()=>{const ev=eventsOn(iso(today0()));return ev.length?ev.map(e=>`<li><span class="fd" style="background:${(EVCAT[e.cat]||EVCAT.sonst).c};border-radius:50%"></span><button class="evrow grow" data-act="ev-open" data-id="${e.id}" data-d="${iso(today0())}"><div class="t">${esc(e.t)}</div><div class="s">${esc(evTime(e))}${e.ort?' · '+esc(e.ort):''}</div></button></li>`).join(''):'<li class="muted">Heute keine Termine.</li>'})()}</ul></section>
     <section class="card w6" data-card="bel"><div class="ch"><h2><svg><use href="#i-shield"/></svg>Offene Belehrungen</h2><button class="link" data-view="belehrung">Alle</button></div><ul class="rows">${(()=>{const out=[];allClasses().filter(k=>S.klasse==='alle'||k===S.klasse).forEach(k=>{const recs=S.bel.filter(r=>r.k===k);S.belKat.filter(b=>b.t==='Schuljahresbeginn'&&!recs.some(r=>r.b===b.id)).forEach(b=>out.push(`<li><span class="tag red">${esc(k)}</span><div class="grow"><div class="t">${esc(b.n)}</div></div></li>`));recs.filter(r=>r.fehlt).forEach(r=>out.push(`<li><span class="tag warn">${esc(k)}</span><div class="grow"><div class="t">Nachbelehrung: ${esc(belName(r.b))}</div><div class="s">${esc(r.fehlt)}</div></div></li>`))});return out.join('')||'<li class="muted">Alles erledigt.</li>'})()}</ul></section>
   </div>
-  <p class="demo">Deine Daten bleiben auf diesem Gerät. Sichern kannst du sie unter Einstellungen → Sicherheit.</p>`;
+  <p class="demo">Deine Daten werden bisher nur in der App auf diesem Gerät gespeichert (noch kein Schulserver). Sichern kannst du sie unter Einstellungen → Sicherheit.</p>`;
   applyDash();eggAfterDash();
 }
 
@@ -1597,7 +1610,7 @@ function renderSchueler(){
     <button class="link" data-act="xp" data-m="schueler">Exportieren</button><button class="primary" data-act="p-new"><svg><use href="#i-plus"/></svg>Schüler</button></div>
   <div class="large"><div><h1>Schülerbeobachtung</h1><p>${filt(S.pupils).length} Schüler · Kontaktdaten, Beobachtungen und Gesprächsnotizen</p></div>
     <div class="seg" role="group" aria-label="Klasse filtern">${classes.map(c=>`<button data-act="klasse" data-k="${c}" aria-pressed="${S.klasse===c}">${c==='alle'?'Alle':c}</button>`).join('')}</div></div>
-  <div class="notice"><svg><use href="#i-lock"/></svg><div>Beobachtungen und Gesprächsnotizen sind vertraulich. Schalte die App-Sperre ein, dann werden sie verschlüsselt auf diesem Gerät gespeichert.</div></div>
+  ${secNote('Beobachtungen und Gesprächsnotizen','sind')}
   <div class="split ${pDetail?'detail':''}">
     <div class="plist"><label class="search"><svg><use href="#i-search"/></svg><input id="pQ" type="search" placeholder="Name suchen" value="${esc(pQ)}" aria-label="Schüler suchen"></label>${listHTML}</div>
     <div class="pdetail">${p?renderAkte(p):'<div class="card placeholder"><svg><use href="#i-users"/></svg><h2>Kein Schüler ausgewählt</h2></div>'}</div>
@@ -1720,7 +1733,7 @@ function renderBel(){
       <td>${r&&r.fehlt?`<span class="tag warn">${esc(r.fehlt)}</span> <button class="link small" data-act="bel-nach" data-id="${r.id}">nachbelehrt</button>`:'<span class="muted small">–</span>'}</td>
       <td><div style="display:flex;justify-content:flex-end;align-items:center;gap:2px"><button class="link" data-act="bel-new" data-b="${b.id}">${r?'Erneut':'Eintragen'}</button>${r?`<button class="del" data-act="bel-edit" data-id="${r.id}" aria-label="Eintrag bearbeiten"><svg><use href="#i-pen"/></svg></button>`:'<span style="width:32px"></span>'}</div></td></tr>`}).join('')}
   </tbody></table></div>`).join('')}
-  <p class="demo">Belehrungen kannst du auch direkt unter Stunden bei der jeweiligen Stunde eintragen. Bitte prüfe die verbindlichen Belehrungen eurer Schule und passe die Liste bei Bedarf an.</p>`;
+  <p class="demo">Liste nach dem Belehrungsplan der Schule (gesetzlich vorgeschriebene und aktuelle Belehrungsthemen). Fehlende Schüler eintragen und die Nachbelehrung mit „nachbelehrt“ vermerken. Belehrungen kannst du auch direkt unter Stunden bei der jeweiligen Stunde eintragen.</p>`;
 }
 /* Export */
 let DL=null;
@@ -2213,7 +2226,7 @@ function renderNoten(){const k=ntClass();
     document.getElementById('main').innerHTML=`<div class="toolbar"><span class="mlogo"><img alt="Schullogo" src="${S.logo||LOGO}"></span><button class="link" data-act="xp" data-m="quali">Exportieren</button></div>
     <div class="large" style="margin-bottom:12px"><div><h1>Quali ${esc(k)}</h1><p>Qualifizierender Abschluss der Mittelschule 2027 · Rechner nach § 25 MSO</p></div>
       <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px"><div class="seg" role="group" aria-label="Klasse">${allClasses().map(c=>`<button data-act="klasse" data-k="${c}" aria-pressed="${k===c}">${c}</button>`).join('')}</div>${modeSeg}</div></div>
-    <div class="notice"><svg><use href="#i-lock"/></svg><div>Noten sind personenbezogene Daten. Schalte die App-Sperre ein, dann werden sie verschlüsselt auf diesem Gerät gespeichert.</div></div>
+    ${secNote('Noten','sind')}
     ${renderQuali(k)}`;return}
   renderNotenListe();
   if(modeSeg){const seg=document.querySelector('.large .seg');if(seg)seg.insertAdjacentHTML('afterend',modeSeg);const lg=document.querySelector('.large');if(lg){const wrap=document.createElement('div');wrap.style.cssText='display:flex;align-items:center;flex-wrap:wrap;gap:8px';const a=lg.children[1],b=lg.children[2];wrap.append(a,b);lg.append(wrap)}}
@@ -2233,7 +2246,7 @@ function renderNotenListe(){
     <button class="link" data-act="nt-cfg">Tendenzen und Rundung</button><button class="link" data-act="nt-export">Notenliste exportieren</button><button class="primary" data-act="nt-new"><svg><use href="#i-plus"/></svg>Leistungsnachweis</button></div>
   <div class="large" style="margin-bottom:12px"><div><h1>Notenlisten</h1><p>Klasse ${esc(k)} · ${esc(fach(f).n)} · ${lns.length} Leistungsnachweise</p></div>
     <div class="seg" role="group" aria-label="Klasse">${allClasses().map(c=>`<button data-act="klasse" data-k="${c}" aria-pressed="${k===c}">${c}</button>`).join('')}</div></div>
-  <div class="notice"><svg><use href="#i-lock"/></svg><div>Noten sind personenbezogene Daten. Schalte die App-Sperre ein, dann werden sie verschlüsselt auf diesem Gerät gespeichert.</div></div>
+  ${secNote('Noten','sind')}
   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
     <div class="chips" style="margin:0">${fs.map(x=>`<button class="chip" data-act="nt-f" data-f="${x}" aria-pressed="${x===f}">${esc(fshort(x))}</button>`).join('')}</div>
     <div class="seg" role="group" aria-label="Zeitraum" style="margin-left:auto">${[['1','1. Halbjahr'],['2','2. Halbjahr'],['all','Schuljahr']].map(([v,l])=>`<button data-act="nt-hj" data-v="${v}" aria-pressed="${ntHJ===v}">${l}</button>`).join('')}</div>
