@@ -33,12 +33,12 @@
   --sep:rgba(84,84,88,.55); --fill:rgba(118,118,128,.24); --sidebar:#111113; color-scheme:dark; --accentText:var(--tint);
   --red:#FF453A; --orange:#FF9F0A; --green:#30D158; --yellow:#FFD60A;}
 *{box-sizing:border-box}
-html,body{height:100%;margin:0}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{font-family:var(--font);background:var(--bg);color:var(--label);font-size:17px;line-height:1.35;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid color-mix(in srgb,var(--accentText) 55%,transparent);outline-offset:2px;border-radius:8px}
-.app{display:grid;grid-template-columns:280px 1fr;height:100%}
+.app{display:grid;grid-template-columns:280px 1fr;height:100%;height:100dvh}
 /* Seitenleiste */
 .side{background:var(--sidebar);border-right:.5px solid var(--sep);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 18px) 12px 16px;overflow-y:auto}
 .brand{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:2px 6px 14px}
@@ -559,6 +559,10 @@ textarea.input{resize:vertical;min-height:70px}
 .demo.hintc{display:none}.demo.hintc.hintopen{display:block;margin-top:6px}
 .hintbtn{display:block;margin:20px auto 0;border:0;background:none;color:var(--label3);font-size:13px;padding:6px 10px;border-radius:8px}.hintbtn:hover{background:var(--fill);color:var(--label2)}
 .tabbar{display:none}
+.morelist{list-style:none;margin:0;padding:0}.morelist li+li{border-top:.5px solid var(--sep)}.morelist li.sep{border-top:8px solid var(--fill)}
+.morelist button{width:100%;display:flex;align-items:center;gap:12px;border:0;background:none;padding:12px 4px;font-size:17px;color:var(--label);text-align:left}
+.morelist button svg{width:22px;height:22px;color:var(--accentText);flex:none}.morelist button span:first-of-type{flex:1}.morelist .chev{width:16px;height:16px;color:var(--label3)}
+.morelist button[aria-current="page"] span:first-of-type{color:var(--accentText);font-weight:600}
 
 .tag.grey{background:var(--fill);color:var(--label2)}
 .hkname{display:flex;align-items:center;gap:10px;border:0;background:none;padding:6px 0;font:inherit;color:inherit;cursor:pointer;text-align:left;min-height:40px;width:100%}
@@ -1210,6 +1214,22 @@ function seedLessons(){
     ex.mat='Merkeintrag Zinseszins (Word), Taschenrechner';ex.ha='Buch S. 84, Nr. 3–6'}
   return out;
 }
+/* iOS-Web-App: Nach Rückkehr aus einem Link (Web-App-Browser) liegt die Modulleiste sonst verschoben */
+(function(){
+  function fixVp(){
+    var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;
+    if(window.scrollX||window.scrollY)window.scrollTo(0,0);
+    document.documentElement.scrollTop=0;document.body.scrollTop=0;
+    var t=document.getElementById('tabbar');if(!t)return;
+    t.style.display='none';void t.offsetHeight;t.style.display='';
+  }
+  function soon(){fixVp();setTimeout(fixVp,120);setTimeout(fixVp,450)}
+  window.addEventListener('pageshow',soon);
+  window.addEventListener('focus',soon);
+  window.addEventListener('orientationchange',soon);
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')soon()});
+})();
+const OBS_CATS=['Arbeitsverhalten','Sozialverhalten','Gesprächsnotizen'];
 const TINT_DEF={tint:'#66A590',tint2:'#B25A5F'};
 function defaults(){return{
   tint:TINT_DEF.tint,tint2:TINT_DEF.tint2,logo:null,school:'JPW Theres',teacher:'',klasse:'alle',
@@ -1265,9 +1285,9 @@ function renderNav(){
     html+=`<li><button data-view="${m.id}" ${m.id===view?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg>${m.name}${m.ready?'':'<span class="soon">folgt</span>'}</button></li>`});
   document.getElementById('nav').innerHTML=html;
   const gk=document.getElementById('gK');if(gk){gk.innerHTML=['alle',...allClasses()].map(c=>`<option value="${c}" ${S.klasse===c?'selected':''}>${c==='alle'?'Alle Klassen':'Klasse '+c}</option>`).join('')}
-  const pref=['heute','stunden','noten','schueler','whiteboard','sitzplan','belehrung','ordner'];
-  const tabs=[...pref,...MODULES.map(m=>m.id)].filter((id,i,a)=>a.indexOf(id)===i).map(id=>MODULES.find(m=>m.id===id)).filter(m=>m&&modOn(m)&&(m.ready||m.id==='heute')).slice(0,4);
-  document.getElementById('tabbar').innerHTML=`<button data-act="settings" aria-label="Einstellungen"><svg><use href="#i-gear"/></svg>Einstellungen</button>`+tabs.map(m=>`<button data-view="${m.id}" ${m.id===view?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg>${m.id==='stunden'?'Stunden':m.id==='schueler'?'Schüler':m.id==='whiteboard'?'Tafel':m.name}</button>`).join('');
+  const TAB_IDS=['heute','stunden','schueler'],tabs=TAB_IDS.map(id=>MODULES.find(m=>m.id===id)).filter(m=>m&&modOn(m));
+  const moreCur=!tabs.some(m=>m.id===view);
+  document.getElementById('tabbar').innerHTML=tabs.map(m=>`<button data-view="${m.id}" ${m.id===view?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg>${m.id==='stunden'?'Stunden':m.id==='schueler'?'Schüler':m.name}</button>`).join('')+`<button data-act="more" ${moreCur?'aria-current="page"':''}><svg><use href="#i-more"/></svg>Weitere</button>`;
 }
 
 function lessonState(){
@@ -1476,7 +1496,7 @@ function renderHeute(){
     <section class="card w6" data-card="obs"><div class="ch"><h2><svg><use href="#i-eye"/></svg>Schnellnotiz Beobachtung</h2><button class="link" data-view="schueler">${obsToday} heute · Schülerbeobachtung</button></div>
       <div class="obsrow">
         <select class="input" id="obsStudent" style="flex:1;min-width:140px" aria-label="Schüler">${S.pupils.map(p=>`<option>${esc(p.vn+' '+p.nn)}</option>`).join('')}</select>
-        <div class="seg" role="group" aria-label="Kategorie" id="obsCat">${['Mitarbeit','Arbeitsverhalten','Sozialverhalten'].map((c,i)=>`<button data-act="obscat" data-c="${c}" aria-pressed="${i===0}">${c}</button>`).join('')}</div>
+        <div class="seg" role="group" aria-label="Kategorie" id="obsCat">${OBS_CATS.map((c,i)=>`<button data-act="obscat" data-c="${c}" aria-pressed="${i===0}">${c}</button>`).join('')}</div>
       </div>
       <textarea class="input" id="obsText" aria-label="Beobachtung" placeholder="Was ist dir aufgefallen?"></textarea>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span class="err" id="obsErr"></span><button class="primary" data-act="obs-save">Notiz sichern</button></div>
@@ -1582,7 +1602,7 @@ function renderAkte(p){
     body=talkListHTML(p);
   }else if(pTab==='beob'){
     body=`<section class="card"><div class="ch"><h2><svg><use href="#i-eye"/></svg>Neue Beobachtung</h2></div>
-      <div class="seg" role="group" aria-label="Kategorie" id="bCat" style="margin-bottom:10px">${['Mitarbeit','Arbeitsverhalten','Sozialverhalten','Sonstiges'].map((c,i)=>`<button data-act="obscat" data-c="${c}" aria-pressed="${i===0}">${c}</button>`).join('')}</div>
+      <div class="seg" role="group" aria-label="Kategorie" id="bCat" style="margin-bottom:10px">${OBS_CATS.map((c,i)=>`<button data-act="obscat" data-c="${c}" aria-pressed="${i===0}">${c}</button>`).join('')}</div>
       <textarea class="input" id="bT" aria-label="Beobachtung" placeholder="Was ist dir aufgefallen?"></textarea>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span class="err" id="bErr"></span><button class="primary" data-act="b-add">Beobachtung sichern</button></div></section>
       <section class="card" style="margin-top:16px"><div class="ch"><h2>Alle Beobachtungen</h2><span class="muted small">${obs.length}</span></div>
@@ -3554,7 +3574,14 @@ function openSheet(mode,type){
   document.querySelector('.sheet').classList.remove('wide','xl');
   sheetMode=mode;sheetType=type;if(mode==='new')newType=type||newType;
   const body=document.getElementById('sheetBody'),title=document.getElementById('sheetTitle');
-  if(mode==='new'){
+  if(mode==='more'){
+    title.textContent='Weitere';
+    const rest=MODULES.filter(m=>modOn(m)&&!['heute','stunden','schueler'].includes(m.id));
+    body.innerHTML=`<ul class="morelist">${rest.map(m=>`<li><button data-view="${m.id}" ${m.id===view?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg><span>${m.name}</span>${m.ready?'':'<span class="soon">folgt</span>'}<svg class="chev"><use href="#i-right"/></svg></button></li>`).join('')}
+      <li class="sep"><button data-act="settings"><svg><use href="#i-gear"/></svg><span>Einstellungen</span><svg class="chev"><use href="#i-right"/></svg></button></li>
+      <li><button data-act="mods"><svg><use href="#i-more"/></svg><span>Module ein- und ausblenden</span><svg class="chev"><use href="#i-right"/></svg></button></li></ul>`;
+    document.getElementById('sheetSave').textContent='Fertig';
+  }else if(mode==='new'){
     title.textContent=newType==='hw'?'Neue Hausaufgabe':'Neue Probe';
     const klassen=[...new Set(Object.values(S.plan).flat().filter(Boolean).map(l=>l[1]))].sort();
     body.innerHTML=`<div class="seg" role="group" aria-label="Art" style="display:flex;margin-bottom:16px"><button style="flex:1" data-act="type" data-t="hw" aria-pressed="${newType==='hw'}">Hausaufgabe</button><button style="flex:1" data-act="type" data-t="probe" aria-pressed="${newType==='probe'}">Probe</button></div>
@@ -3792,7 +3819,7 @@ function saveSheet(){
   }else if(sheetMode==='li'){if(liSave()){closeSheet();render()}
   }else if(sheetMode==='times'){if(timesSave()){closeSheet();render()}
   }else if(sheetMode==='qr'){closeSheet();
-  }else if(sheetMode==='xp'){closeSheet();
+  }else if(sheetMode==='xp'||sheetMode==='more'){closeSheet();
   }else if(sheetMode==='talk'){talkReadFields();inkSaveCanvas();const t=talkDraft;while(t.ink.length&&!t.ink[t.ink.length-1])t.ink.pop();
     if(!t.a&&!t.n.trim()&&!t.e.trim()&&!t.ink.length&&!t.photos.length){document.getElementById('tErr').textContent='Bitte mindestens einen Anlass oder eine Notiz eintragen.';return}
     if(!t.a)t.a='Gespräch';const p=S.pupils.find(x=>x.id===pSel);if(talkIdx>=0)p.talks[talkIdx]=t;else p.talks.push(t);save();closeSheet();renderSchueler();toast('Gespräch gesichert');
@@ -3872,13 +3899,14 @@ function sideToggle(){S.sideHidden=!S.sideHidden;save();sideApply()}
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='\\'){e.preventDefault();sideToggle()}});
 document.addEventListener('click',e=>{
   const v=e.target.closest('[data-view]');
-  if(v){view=v.dataset.view;try{history.replaceState(null,'','#'+view)}catch(_){location.hash=view}render();document.getElementById('main').scrollTop=0;return}
+  if(v){if(sheetMode==='more')closeSheet();view=v.dataset.view;try{history.replaceState(null,'','#'+view)}catch(_){location.hash=view}render();document.getElementById('main').scrollTop=0;return}
   const a=e.target.closest('[data-act]');if(!a)return;
   const act=a.dataset.act,id=Number(a.dataset.id);
   if(act==='side-toggle'){sideToggle();return}
   if(act==='gh-open'){closeSheet();setTimeout(()=>openSheet('gh',null),50);return}
   if(act==='gh-badge'){openSheet('gh',null);return}
   if(act==='hints-reset'){S.hintSeen={};save();closeSheet();render();toast('Hinweise werden wieder angezeigt');return}
+  if(act==='more'){openSheet('more',null);return}
   if(act==='mods'){openSheet('mods',null);return}
   if(act==='hk-open'){editId=id;openSheet('hk',null);return}
   if(act==='zg-k'){setGK(a.dataset.k);zgK=a.dataset.k;renderNav();renderZeugnis();return}
