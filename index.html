@@ -910,7 +910,7 @@ body.shake .app{animation:eggShake .45s}
 const SEC=(()=>{
   const KEY='schulapp-jpw-v2',EK='schulapp-jpw-v2-enc',MK='schulapp-jpw-sec',ITER=310000;
   const te=new TextEncoder(),td=new TextDecoder();
-  let key=null,salt=null,mem=null,started=false,timer=null,pending=Promise.resolve(),last=Date.now(),hiddenAt=0,fails=0,waitUntil=0;
+  let frozen=false,weak=false,key=null,salt=null,mem=null,started=false,timer=null,pending=Promise.resolve(),last=Date.now(),hiddenAt=0,fails=0,waitUntil=0;
   const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>localStorage.setItem(k,v),del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
   const meta=()=>{try{return JSON.parse(ls.get(MK)||'{}')||{}}catch(e){return{}}};
   const setMeta=o=>{try{ls.set(MK,JSON.stringify(Object.assign(meta(),o)))}catch(e){}};
@@ -929,10 +929,10 @@ const SEC=(()=>{
   const on=()=>!!blob();
   const current=()=>{try{if(typeof S!=='undefined'&&S)return JSON.stringify(S)}catch(e){}return key?mem:ls.get(KEY)};
   const teacher=()=>{try{return(typeof S!=='undefined'&&S&&S.teacher)||'Lehrkraft'}catch(e){return'Lehrkraft'}};
-  async function writeEnc(){if(!key)return;const o=await enc(key,salt,mem||'{}');ls.set(EK,JSON.stringify(o))}
+  async function writeEnc(){if(!key||frozen)return;const o=await enc(key,salt,mem||'{}');if(frozen)return;ls.set(EK,JSON.stringify(o));try{ACC.localChanged()}catch(e){}}
   function queue(){clearTimeout(timer);timer=setTimeout(()=>{pending=pending.then(writeEnc).catch(e=>note('Speichern fehlgeschlagen: '+(e&&e.message||e)))},250)}
   async function flush(){clearTimeout(timer);if(key)pending=pending.then(writeEnc);await pending.catch(()=>{})}
-  const store={get(k){if(k===KEY&&key)return mem;return ls.get(k)},set(k,v){if(k===KEY&&key){mem=v;queue();return}ls.set(k,v)}};
+  const store={get(k){if(k===KEY&&key)return mem;return ls.get(k)},set(k,v){if(frozen&&k===KEY)return;if(k===KEY&&key){mem=v;queue();return}ls.set(k,v)}};
 
   /* ---------- Oberfläche ---------- */
   const css=`#secLock,#secModal{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom))}
@@ -959,19 +959,19 @@ const SEC=(()=>{
 
   /* ---------- Start ---------- */
   function startApp(){if(started)return;started=true;const t=document.getElementById('appMain');const sc=document.createElement('script');sc.textContent=t.textContent;document.body.appendChild(sc);
-    if(key){watch();nag()}}
+    if(key){watch();nag()}setTimeout(()=>{try{ACC.started(!!key)}catch(e){}},400)}
   function lockScreen(){addCss();const d=document.createElement('div');d.id='secLock';
     d.innerHTML=`<form class="secbox" id="secUnlock" autocomplete="off"><img class="seclogo" alt="Schullogo" src="${logo()}"><h2 style="text-align:center">SchulApp gesperrt</h2><p style="text-align:center">Passwort eingeben, um die Daten auf diesem Gerät zu entschlüsseln.</p>
       ${fidOn()?'<button class="secbtn" type="button" id="secFid">Mit Face ID entsperren</button>':''}${pinField('secPin','Passwort')}<div class="secerr" id="secErr" aria-live="polite"></div><button class="secbtn${fidOn()?' alt':''}" type="submit">Entsperren</button><button class="secbtn alt" type="button" id="secForgot">Passwort vergessen?</button></form>`;
     document.body.appendChild(d);if(!fidOn())setTimeout(()=>{const i=document.getElementById('secPin');i&&i.focus()},80);
     const fb=d.querySelector('#secFid');if(fb)fb.onclick=async()=>{const err=document.getElementById('secErr');err.textContent='Face ID …';
       let pw;try{pw=await fidPassword()}catch(x){err.textContent=fidMsg(x);return}
-      err.textContent='Entschlüssele …';const o=blob();try{const sl=unb64(o.salt),k=await derive(pw,sl,o.iter);mem=await dec(k,o);key=k;salt=sl;fails=0;d.remove();last=Date.now();startApp()}
+      err.textContent='Entschlüssele …';const o=blob();try{const sl=unb64(o.salt),k=await derive(pw,sl,o.iter);mem=await dec(k,o);key=k;salt=sl;weak=pw.length<MINLEN;fails=0;d.remove();last=Date.now();startApp()}
       catch(x){setMeta({fid:null});err.textContent='Face ID passt nicht mehr zum Passwort. Bitte Passwort eingeben und Face ID danach neu einschalten.';fb.remove()}};
     d.querySelector('#secUnlock').addEventListener('submit',async e=>{e.preventDefault();const err=document.getElementById('secErr'),inp=document.getElementById('secPin');
       if(Date.now()<waitUntil){err.textContent=`Bitte ${Math.ceil((waitUntil-Date.now())/1000)} Sekunden warten.`;return}
       err.textContent='Entschlüssele …';const o=blob();
-      try{const sl=unb64(o.salt),k=await derive(inp.value,sl,o.iter);mem=await dec(k,o);key=k;salt=sl;fails=0;const short=inp.value.length<MINLEN;d.remove();last=Date.now();startApp();if(short)setTimeout(shortPw,500)}
+      try{const sl=unb64(o.salt),k=await derive(inp.value,sl,o.iter);mem=await dec(k,o);key=k;salt=sl;fails=0;const short=inp.value.length<MINLEN;weak=short;d.remove();last=Date.now();startApp();if(short)setTimeout(shortPw,500)}
       catch(x){fails++;if(fails>=5){waitUntil=Date.now()+30000*Math.pow(2,fails-5)}err.textContent=fails>=5?'Falsches Passwort. Kurze Wartezeit vor dem nächsten Versuch.':'Falsches Passwort.';inp.value='';const b=d.querySelector('.secbox');b.classList.remove('secshake');void b.offsetWidth;b.classList.add('secshake');inp.focus()}});
     d.querySelector('#secForgot').addEventListener('click',forgot)}
   /* ---------- Face ID (Passkey mit PRF): das Passwort liegt mit einem Schlüssel aus dem Passkey verschlüsselt auf dem Gerät ---------- */
@@ -1031,7 +1031,7 @@ const SEC=(()=>{
     modal(`<h2>Sicherheit und Sicherung</h2>
       <div class="secrow"><span>App-Sperre</span><b>${on()?'an · '+mins()+' Min.':'aus'}</b></div>
       <div class="secrow"><span>Letzte Sicherung</span><b>${esc(lbt)}</b></div>
-      <p style="margin-top:12px">${on()?'Die Daten sind auf diesem Gerät mit deinem Passwort verschlüsselt.':'Ohne App-Sperre liegen die Daten unverschlüsselt im Browser-Speicher dieses Geräts. Vor echten Schülerdaten einschalten.'}</p>
+      <p style="margin-top:12px">${on()?'Die Daten sind auf diesem Gerät mit deinem Passwort verschlüsselt.'+(ACC.on()?' Auf dem Schulserver liegen sie nur in dieser verschlüsselten Form.':''):'Ohne App-Sperre liegen die Daten unverschlüsselt im Browser-Speicher dieses Geräts. Vor echten Schülerdaten einschalten.'}</p>
       ${on()?`<label for="secMin">Automatisch sperren nach</label><select id="secMin">${[2,5,10,15,30].map(n=>`<option value="${n}" ${n===mins()?'selected':''}>${n} Minuten ohne Nutzung</option>`).join('')}</select>
         <button class="secbtn" id="secLockNow">Jetzt sperren</button>`:`<button class="secbtn" id="secSetup">App-Sperre einrichten</button>`}
       <button class="secbtn alt" id="secBackup">Sicherung erstellen</button>
@@ -1058,8 +1058,9 @@ const SEC=(()=>{
     document.getElementById('secCancel').onclick=panel;
     document.getElementById('secGo').onclick=async()=>{const err=document.getElementById('secErr'),a=document.getElementById('secA').value,b=document.getElementById('secB').value;if(!pinOk(a,b,err))return;
       err.textContent='Prüfe …';try{await checkPin(document.getElementById('secOld').value)}catch(x){err.textContent='Das bisherige Passwort ist falsch.';return}
-      const sl=crypto.getRandomValues(new Uint8Array(16));key=await derive(a,sl);salt=sl;mem=current();await flush();const hadFid=fidOn();setMeta({fid:null});panel();note(hadFid?'Passwort geändert – Face ID bitte neu einschalten':'Passwort geändert')}}
-  function disable(){modal(`<h2>App-Sperre ausschalten</h2><p>Danach liegen alle Daten wieder unverschlüsselt auf diesem Gerät.</p>${pinField('secOld','Passwort')}
+      const sl=crypto.getRandomValues(new Uint8Array(16));key=await derive(a,sl);salt=sl;weak=false;mem=current();await flush();const hadFid=fidOn();setMeta({fid:null});panel();note(hadFid?'Passwort geändert – Face ID bitte neu einschalten':'Passwort geändert')}}
+  function disable(){if(ACC.on()){modal(`<h2>App-Sperre ausschalten</h2><p>Solange du angemeldet bist, bleibt die App-Sperre an: Ihr Passwort ist der Schlüssel für deine Daten auf dem Schulserver. Melde dich zuerst ab (Einstellungen → Anmeldung).</p><button class="secbtn alt" id="secCancel">Zurück</button>`);document.getElementById('secCancel').onclick=panel;return}
+    modal(`<h2>App-Sperre ausschalten</h2><p>Danach liegen alle Daten wieder unverschlüsselt auf diesem Gerät.</p>${pinField('secOld','Passwort')}
       <div class="secerr" id="secErr"></div><button class="secbtn red" id="secGo">Ausschalten</button><button class="secbtn alt" id="secCancel">Abbrechen</button>`);
     document.getElementById('secCancel').onclick=panel;
     document.getElementById('secGo').onclick=async()=>{const err=document.getElementById('secErr');try{await checkPin(document.getElementById('secOld').value)}catch(x){err.textContent='Falsches Passwort.';return}
@@ -1106,10 +1107,169 @@ const SEC=(()=>{
   const every=()=>7;
   function status(){}
   function boot(){if(on()&&hasCrypto())lockScreen();else startApp()}
-  return{store,boot,panel,on,lockNow,askLock,status};
+  function plainEmpty(){const r=ls.get(KEY);if(!r)return true;try{const o=JSON.parse(r)||{};return!['pupils','hw','proben','lists','events','bel','todos','obs','forms'].some(k=>Array.isArray(o[k])&&o[k].length)&&!Object.keys(o.lessons||{}).length}catch(e){return true}}
+  async function adopt(o){const s=JSON.stringify(o);
+    if(key&&salt&&o&&o.salt===b64(salt)){try{const text=await dec(key,o);clearTimeout(timer);await pending.catch(()=>{});mem=text;ls.set(EK,s);return true}catch(e){}}
+    frozen=true;clearTimeout(timer);ls.set(EK,s);return false}
+  function wipe(){frozen=true;clearTimeout(timer);ls.del(EK);ls.del(KEY);setMeta({lastBackup:null,fid:null});location.reload()}
+  return{store,boot,panel,on,lockNow,askLock,status,modal,closeModal,note,wipe,adopt,plainEmpty,
+    unlocked:()=>!!key&&!frozen,weak:()=>weak,raw:()=>ls.get(EK),putRaw:v=>ls.set(EK,v),dropPlain:()=>ls.del(KEY)};
 })();
+/* ---------- Anmeldung und Ende-zu-Ende-verschlüsselter Abgleich mit dem Schulserver ----------
+   Der Server bekommt nur den Tresor, der schon auf dem Gerät mit dem Passwort der App-Sperre verschlüsselt wurde.
+   Solange die App auf GitHub liegt, spielt ein Testserver im Browser die Rolle des Schulservers. */
+const ACC=(()=>{
+  const AK='schulapp-konto',TK='schulapp-testserver';
+  const st=()=>{try{return JSON.parse(localStorage.getItem(AK)||'{}')||{}}catch(e){return{}}};
+  const set=o=>{const n=Object.assign(st(),o);try{localStorage.setItem(AK,JSON.stringify(n))}catch(e){}return n};
+  const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function defUrl(){try{if(!/^https?:/.test(location.protocol))return'';if(/github\.io$|claude|anthropic|usercontent/i.test(location.hostname))return'';return new URL('sync.php',location.href).href}catch(e){return''}}
+  let url=defUrl(),busy=false,again=false,t=null,suppress=false,iv=null,started=false,sentTo='';
+  const test=()=>!url,on=()=>!!st().sess,mail=()=>st().mail||'';
+  function cfg(o){if(o&&o.url&&/^https:\/\//.test(o.url))url=o.url}
+  function err(code,msg,extra){const e=new Error(msg);e.code=code;Object.assign(e,extra||{});return e}
+  const rnd=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,'0')).join('');
+
+  /* ----- Testserver (nur Testmodus): liegt im Browser-Speicher dieses Geräts ----- */
+  const TS={get(){try{return JSON.parse(localStorage.getItem(TK)||'{}')||{}}catch(e){return{}}},put(o){localStorage.setItem(TK,JSON.stringify(o))}};
+  async function fake(act,body,sess){const d=TS.get();d.u=d.u||{};d.s=d.s||{};d.c=d.c||{};const now=Date.now();
+    await new Promise(r=>setTimeout(r,250));
+    if(act==='login'){const m=String(body.mail||'').trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(m))throw err(400,'Bitte eine gültige E-Mail-Adresse eingeben.');
+      const code=String(100000+Math.floor(Math.random()*900000)),tok=rnd(24);d.c[m]={code,tok,exp:now+9e5,tries:0};TS.put(d);
+      return{ok:true,test:{code,link:location.href.split('#')[0]+'#login='+encodeURIComponent(m)+'.'+tok}}}
+    if(act==='verify'){const m=String(body.mail||'').trim().toLowerCase(),c=d.c[m];if(!c||c.exp<now)throw err(400,'Der Code ist abgelaufen. Bitte einen neuen anfordern.');
+      const ok=body.token?body.token===c.tok:String(body.code||'').trim()===c.code;
+      if(!ok){c.tries++;if(c.tries>=5)delete d.c[m];TS.put(d);throw err(403,c.tries>=5?'Zu viele Fehlversuche. Bitte einen neuen Code anfordern.':'Der Code stimmt nicht.')}
+      delete d.c[m];const s=rnd(24);d.s[s]={mail:m};const u=d.u[m]||{};TS.put(d);return{sess:s,mail:m,rev:u.rev||0,updated:u.at||null,hasVault:!!u.vault}}
+    const se=d.s[sess];if(!se)throw err(401,'Die Anmeldung ist abgelaufen. Bitte neu anmelden.');const u=d.u[se.mail]=d.u[se.mail]||{rev:0};
+    if(act==='meta')return{rev:u.rev||0,updated:u.at||null};
+    if(act==='vault')return{rev:u.rev||0,updated:u.at||null,vault:u.vault||null};
+    if(act==='save'){if((body.baseRev||0)!==(u.rev||0))throw err(409,'Auf dem Server liegt ein neuerer Stand.',{rev:u.rev,updated:u.at});
+      const old={vault:u.vault,rev:u.rev,at:u.at};u.vault=body.vault;u.rev=(u.rev||0)+1;u.at=new Date().toISOString();
+      try{TS.put(d)}catch(e){Object.assign(u,old);throw err(507,'Der Testspeicher im Browser ist voll (z. B. durch Fotos). Auf dem Schulserver gibt es diese Grenze nicht.')}
+      return{rev:u.rev,updated:u.at}}
+    if(act==='logout'){delete d.s[sess];TS.put(d);return{ok:true}}
+    throw err(400,'Unbekannte Aktion')}
+  async function api(act,body){const s=st().sess;if(test())return fake(act,body||{},s);
+    let r;try{r=await fetch(url+(url.includes('?')?'&':'?')+'acc='+act,{method:body?'POST':'GET',cache:'no-store',headers:Object.assign({'Content-Type':'application/json'},s?{'X-Sitzung':s}:{}),body:body?JSON.stringify(body):undefined})}
+    catch(e){throw err(0,'Schulserver nicht erreichbar – keine Internetverbindung?')}
+    let j={};try{j=await r.json()}catch(e){}
+    if(!r.ok)throw err(r.status,j.fehler||('Serverfehler '+r.status),j);return j}
+
+  /* ----- Abgleich ----- */
+  const when=iso=>iso?new Date(iso).toLocaleString('de-DE',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}):'–';
+  function localChanged(){if(suppress||!on())return;set({dirty:true});clearTimeout(t);t=setTimeout(push,4000)}
+  async function push(){const a=st();if(!a.sess||!SEC.unlocked())return false;
+    if(SEC.weak()){set({err:'Passwort der App-Sperre zu kurz – für den Schulserver mindestens 12 Zeichen. Bitte unter Sicherheit ändern.'});return false}
+    if(busy){again=true;return false}busy=true;let ok=false;
+    try{const raw=SEC.raw();if(!raw)return false;const r=await api('save',{baseRev:a.rev||0,vault:JSON.parse(raw)});set({rev:r.rev,at:r.updated,dirty:false,err:''});ok=true}
+    catch(e){if(e.code===409){set({err:''});conflict({rev:e.rev,updated:e.updated})}else if(e.code===401){set({sess:null,err:e.message});SEC.note(e.message)}else set({err:e.message})}
+    finally{busy=false;if(again){again=false;setTimeout(push,500)}}return ok}
+  async function pull(){const a=st();if(!a.sess||!SEC.unlocked()||busy)return;
+    try{const m=await api('meta');
+      if((m.rev||0)<=(a.rev||0)){if(a.dirty)push();set({err:''});return}
+      if(a.dirty){conflict({rev:m.rev,updated:m.updated});return}
+      await adopt()}
+    catch(e){if(e.code===401){set({sess:null,err:e.message})}else set({err:e.message})}}
+  async function adopt(){const v=await api('vault');if(!v.vault)return;suppress=true;
+    try{const same=await SEC.adopt(v.vault);set({rev:v.rev,at:v.updated,dirty:false,err:'',pend:null});
+      if(same)window.dispatchEvent(new Event('schulapp-remote'));
+      else{SEC.note('Das Passwort wurde auf einem anderen Gerät geändert – bitte mit dem neuen Passwort entsperren.');setTimeout(()=>location.reload(),1800)}}
+    finally{setTimeout(()=>{suppress=false},2000)}}
+  function conflict(c){set({pend:c});
+    const unl=SEC.unlocked(),loc=SEC.on();
+    SEC.modal(`<h2>Zwei verschiedene Stände</h2><p>Auf dem Schulserver liegt ein Stand vom <b>${esc(when(c.updated))}</b>. Auf diesem Gerät gibt es ${loc?'Änderungen, die noch nicht hochgeladen sind':'eigene Daten'}. Welcher Stand soll gelten?</p>
+      <div class="secerr" id="accErr"></div>
+      <button class="secbtn" id="accSrv">Stand vom Server laden</button>
+      <button class="secbtn alt" id="accLoc">${loc?'Stand dieses Geräts behalten':'App-Sperre einrichten und Stand dieses Geräts hochladen'}</button>
+      <button class="secbtn alt" id="accLater">Später entscheiden</button>
+      <p style="margin-top:10px" class="small">Der andere Stand wird dabei überschrieben.</p>`);
+    document.getElementById('accLater').onclick=SEC.closeModal;
+    document.getElementById('accSrv').onclick=async()=>{const e=document.getElementById('accErr');e.textContent='Lade …';
+      try{if(unl){await adopt();SEC.closeModal();SEC.note('Stand vom Server geladen')}
+        else{const v=await api('vault');SEC.putRaw(JSON.stringify(v.vault));SEC.dropPlain();set({rev:v.rev,at:v.updated,dirty:false,pend:null});location.reload()}}
+      catch(x){e.textContent=x.message}};
+    document.getElementById('accLoc').onclick=async()=>{set({rev:c.rev||0,pend:null,dirty:true});
+      if(!loc){SEC.closeModal();SEC.panel();return}
+      const e=document.getElementById('accErr');e.textContent='Lade hoch …';if(await push()){SEC.closeModal();SEC.note('Stand dieses Geräts hochgeladen')}else e.textContent=st().err||'Hat nicht geklappt.'}}
+
+  /* ----- Anmeldung ----- */
+  async function afterVerify(r){set({mail:r.mail,sess:r.sess,rev:0,at:null,dirty:false,err:'',pend:null});
+    const local=SEC.raw();
+    if(r.hasVault){const v=await api('vault');const sv=JSON.stringify(v.vault);
+      if(local&&local===sv){set({rev:v.rev,at:v.updated});return'same'}
+      if(!local&&SEC.plainEmpty()){SEC.putRaw(sv);SEC.dropPlain();set({rev:v.rev,at:v.updated});return'restored'}
+      set({pend:{rev:v.rev,updated:v.updated}});return'conflict'}
+    if(!SEC.on())return'needlock';set({dirty:true});return'upload'}
+  async function finish(res){
+    if(res==='restored'){SEC.modal(`<h2>Angemeldet</h2><p>Deine verschlüsselten Daten wurden vom Schulserver geladen. Entsperre die App jetzt mit dem Passwort deiner App-Sperre.</p><button class="secbtn" id="accGo">Weiter</button>`);document.getElementById('accGo').onclick=()=>location.reload();return}
+    if(res==='conflict'){const p=st().pend;conflict(p);return}
+    if(res==='needlock'){SEC.modal(`<h2>Angemeldet</h2><p>Jetzt fehlt noch die <b>App-Sperre</b>: Mit ihrem Passwort werden deine Daten schon auf dem Gerät verschlüsselt. Der Schulserver bekommt nur den verschlüsselten Inhalt.</p><button class="secbtn" id="accGo">App-Sperre einrichten</button><button class="secbtn alt" id="accLater">Später</button>`);
+      document.getElementById('accGo').onclick=SEC.panel;document.getElementById('accLater').onclick=SEC.closeModal;return}
+    if(res==='upload'){panel();const ok=await push();panel();if(ok)SEC.note('Angemeldet – Daten verschlüsselt abgeglichen')}else{panel();SEC.note('Angemeldet')}
+    loop()}
+  async function boot(){const h=location.hash.match(/^#login=(.+)\.([a-f0-9]{16,})$/);if(!h)return;
+    try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+    try{const r=await api('verify',{mail:decodeURIComponent(h[1]),token:h[2]});const res=await afterVerify(r);
+      if(res==='restored')return;set({bootRes:res})}
+    catch(e){set({bootErr:e.message})}}
+  function loop(){if(iv)return;iv=setInterval(()=>{if(document.visibilityState==='visible')pull()},120000);
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(pull,800)})}
+  async function startedHook(unlocked){if(started)return;started=true;const a=st();
+    if(a.bootErr){set({bootErr:null});SEC.note('Anmeldung fehlgeschlagen: '+a.bootErr);return}
+    if(!a.sess)return;
+    if(a.bootRes){set({bootRes:null});finish(a.bootRes);return}
+    if(a.pend){conflict(a.pend);return}
+    if(!unlocked){if(!SEC.on()){try{const m=await api('meta');if((m.rev||0)>0)conflict({rev:m.rev,updated:m.updated})}catch(e){}}return}
+    loop();if(a.dirty||!a.rev)push();else pull()}
+
+  /* ----- Oberfläche ----- */
+  function panel(){const a=st();
+    const banner=test()?`<p style="background:var(--fill,#eee);border-radius:12px;padding:10px 12px;font-size:14px"><b>Testmodus:</b> Die App liegt noch auf GitHub. Der „Schulserver“ wird im Browser dieses Geräts nachgespielt, statt einer E-Mail erscheint der Code direkt hier. Nur mit Beispieldaten testen.</p>`:'';
+    if(!a.sess){
+      SEC.modal(`<h2>Anmelden</h2>${banner}<p>Mit der Anmeldung liegen deine Daten zusätzlich auf dem Schulserver – <b>Ende-zu-Ende-verschlüsselt</b> mit dem Passwort deiner App-Sperre. So hast du sie auf all deinen Geräten. Der Server, die Gemeinde und die Systembetreuung sehen nur unlesbaren Inhalt.</p>
+        <label for="accMail">Dienstliche E-Mail-Adresse (ByCS)</label><input id="accMail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" style="letter-spacing:0;font-size:17px" value="${esc(sentTo||a.lastMail||'')}">
+        <div id="accCodeBox" ${sentTo?'':'hidden'}><label for="accCode">Code aus der E-Mail</label><input id="accCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 Ziffern" style="text-align:center;font-size:24px"></div>
+        <div class="secerr" id="accErr" aria-live="polite"></div><div id="accTest"></div>
+        <button class="secbtn" id="accGo">${sentTo?'Anmelden':'Code anfordern'}</button>${sentTo?'<button class="secbtn alt" id="accAgain">Neuen Code anfordern</button>':''}
+        <button class="secbtn alt" id="accClose">Abbrechen</button>
+        <p class="small" style="margin-top:10px;font-size:13px"><b>Wichtig:</b> Das Passwort der App-Sperre ist der einzige Schlüssel. Wer es vergisst, verliert die Daten – auch auf dem Server kann sie niemand wiederherstellen.</p>`);
+      const $=id=>document.getElementById(id);$('accClose').onclick=()=>{sentTo='';SEC.closeModal()};
+      const request=async()=>{const m=$('accMail').value.trim().toLowerCase(),e=$('accErr');if(!m){e.textContent='Bitte die E-Mail-Adresse eingeben.';return}
+        e.textContent='Fordere Code an …';try{const r=await api('login',{mail:m});sentTo=m;set({lastMail:m});panel();
+          const e2=$('accErr');e2.textContent=test()?'':`Code wurde an ${m} geschickt. Er gilt 15 Minuten.`;
+          if(r.test){$('accTest').innerHTML=`<p style="border:1.5px dashed var(--sep,#ccc);border-radius:12px;padding:10px 12px;font-size:14px">Testmodus – hier stünde jetzt die E-Mail an ${esc(m)}:<br>Dein Anmeldecode: <b style="font-size:20px;letter-spacing:.1em">${r.test.code}</b><br><a href="${esc(r.test.link)}" id="accLink">Oder per Link anmelden</a></p>`;
+            $('accLink').onclick=ev=>{ev.preventDefault();location.href=r.test.link;location.reload()}}
+          const c=$('accCode');c&&c.focus()}catch(x){e.textContent=x.message}};
+      $('accGo').onclick=async()=>{if(!sentTo)return request();const e=$('accErr'),code=$('accCode').value.replace(/\D/g,'');if(code.length!==6){e.textContent='Bitte den 6-stelligen Code eingeben.';return}
+        e.textContent='Prüfe …';try{const r=await api('verify',{mail:sentTo,code});sentTo='';const res=await afterVerify(r);finish(res)}catch(x){e.textContent=x.message}};
+      const ag=$('accAgain');if(ag)ag.onclick=request;
+      return}
+    const s=a.err?`<span style="color:var(--red,#d33)">${esc(a.err)}</span>`:a.dirty?'Änderungen werden gleich hochgeladen':a.rev?'abgeglichen':'noch nichts hochgeladen';
+    SEC.modal(`<h2>Anmeldung</h2>${banner}
+      <div class="secrow"><span>Angemeldet als</span><b>${esc(a.mail)}</b></div>
+      <div class="secrow"><span>Stand auf dem Server</span><b>${a.at?esc(when(a.at)):'–'}</b></div>
+      <div class="secrow"><span>Abgleich</span><b style="font-weight:500;text-align:right">${s}</b></div>
+      <p style="margin-top:12px">Deine Daten werden auf diesem Gerät mit dem Passwort der App-Sperre verschlüsselt und nur so auf den Schulserver übertragen (Ende-zu-Ende). ${SEC.on()?'':'<b>Die App-Sperre ist noch aus – ohne sie wird nichts hochgeladen.</b>'}</p>
+      <div class="secerr" id="accErr"></div>
+      ${SEC.on()?'<button class="secbtn" id="accSync">Jetzt abgleichen</button>':'<button class="secbtn" id="accLock">App-Sperre einrichten</button>'}
+      <button class="secbtn alt" id="accOut">Abmelden</button>
+      <button class="secbtn red" id="accWipe">Abmelden und Daten von diesem Gerät entfernen</button>
+      ${test()?'<button class="secbtn red" id="accTs">Testserver leeren</button>':''}
+      <button class="secbtn alt" id="accClose">Schließen</button>`);
+    const $=id=>document.getElementById(id),bind=(id,fn)=>{const b=$(id);if(b)b.onclick=fn};
+    bind('accClose',SEC.closeModal);bind('accLock',SEC.panel);
+    bind('accSync',async()=>{const e=$('accErr');e.textContent='Gleiche ab …';const b=st();if(b.dirty||!b.rev)await push();else await pull();if(!document.getElementById('accErr'))return;panel();if(!st().err)SEC.note('Abgeglichen')});
+    bind('accOut',async()=>{try{await api('logout',{})}catch(e){}set({sess:null,rev:0,at:null,dirty:false,err:'',pend:null});SEC.closeModal();SEC.note('Abgemeldet – die Daten bleiben auf diesem Gerät')});
+    const w=$('accWipe');w.onclick=async()=>{if(!w.dataset.sure){w.dataset.sure='1';w.textContent=st().dirty?'Achtung: Nicht alles ist hochgeladen! Trotzdem entfernen?':'Wirklich entfernen? Nochmals tippen';return}
+      try{await api('logout',{})}catch(e){}set({sess:null,rev:0,at:null,dirty:false,err:'',pend:null});SEC.wipe()};
+    const tsb=$('accTs');if(tsb)tsb.onclick=()=>{if(!tsb.dataset.sure){tsb.dataset.sure='1';tsb.textContent='Testserver wirklich leeren? Nochmals tippen';return}try{localStorage.removeItem(TK)}catch(e){}set({sess:null,rev:0,at:null,dirty:false,err:'',pend:null});SEC.closeModal();SEC.note('Testserver geleert, abgemeldet')}}
+  return{boot,started:startedHook,localChanged,panel,on,mail,test,cfg,state:st,pull,push};
+})();
+
 const STORE=SEC.store;
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',SEC.boot);else SEC.boot();
+function secGo(){ACC.boot().catch(()=>{}).then(SEC.boot)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',secGo);else secGo();
 
 </script>
 <script type="text/plain" id="appMain">
@@ -1267,8 +1427,12 @@ const BEL_KAT=[
   {id:'natur',n:'Naturschutz (geschützte Pflanzen und Bäume, Jungtiere, Nester, Hecken und Raine, Frühblüher)',t:'Während des Schuljahres'},
   {id:'hyg',n:'Hygienische Verhaltensweisen und Verhütung von Erkältungskrankheiten',t:'Während des Schuljahres'}
 ];
-function secNote(what,verb){const on=typeof SEC!=='undefined'&&SEC.on();
-  return `<div class="notice"><svg><use href="#i-lock"/></svg><div>${on?`${what} ${verb} mit deiner App-Sperre verschlüsselt gespeichert – in der App auf diesem Gerät. Einen Schulserver gibt es dafür noch nicht.`:`${what} ${verb} vertraulich und liegen bisher nur in der App auf diesem Gerät, nicht auf einem Server – und zwar <b>unverschlüsselt</b>. <button class="linkin" data-act="sec">App-Sperre einschalten</button>, dann sind sie verschlüsselt.`}</div></div>`}
+function secNote(what,verb){const on=typeof SEC!=='undefined'&&SEC.on(),acc=typeof ACC!=='undefined'&&ACC.on();
+  const txt=acc&&on?`${what} ${verb} mit dem Passwort deiner App-Sperre verschlüsselt – auf diesem Gerät und Ende-zu-Ende-verschlüsselt auf dem Schulserver${ACC.test()?' (Testmodus: Server nur nachgespielt)':''}. Lesen kannst nur du.`
+    :acc?`${what} ${verb} vertraulich. Du bist angemeldet, aber ohne App-Sperre wird nichts auf den Schulserver übertragen und die Daten liegen <b>unverschlüsselt</b> auf diesem Gerät. <button class="linkin" data-act="sec">App-Sperre einschalten</button>`
+    :on?`${what} ${verb} mit deiner App-Sperre verschlüsselt auf diesem Gerät gespeichert. <button class="linkin" data-act="acc">Anmelden</button>, dann liegen sie zusätzlich Ende-zu-Ende-verschlüsselt auf dem Schulserver.`
+    :`${what} ${verb} vertraulich und liegen bisher nur auf diesem Gerät – <b>unverschlüsselt</b>. <button class="linkin" data-act="sec">App-Sperre einschalten</button> und anmelden, dann sind sie verschlüsselt und zusätzlich auf dem Schulserver gesichert.`;
+  return `<div class="notice"><svg><use href="#i-lock"/></svg><div>${txt}</div></div>`}
 const OBS_CATS=['Arbeitsverhalten','Sozialverhalten','Gesprächsnotizen'];
 const TINT_DEF={tint:'#66A590',tint2:'#B25A5F'};
 function defaults(){return{
@@ -1294,6 +1458,8 @@ function defaults(){return{
 }}
 let S;
 let RAW={};try{RAW=JSON.parse(STORE.get(KEY)||'{}')||{};S=Object.assign(defaults(),RAW)}catch(e){S=defaults()}
+try{ACC.cfg({url:S.srv&&S.srv.url})}catch(e){}
+window.addEventListener('schulapp-remote',()=>{try{S=Object.assign(defaults(),JSON.parse(STORE.get(KEY)||'{}')||{});applyTheme();render();toast('Neuer Stand vom Schulserver geladen')}catch(e){}});
 if((S.belVer||1)<2){const MAP={alarm:'fire',weg:'bus',nt:'nawi'};(S.bel||[]).forEach(r=>{if(MAP[r.b])r.b=MAP[r.b]});
   const old=(S.belKat||[]).filter(b=>!MAP[b.id]&&!BEL_KAT.some(x=>x.id===b.id)&&(S.bel||[]).some(r=>r.b===b.id)).map(b=>({id:b.id,n:b.n,t:'Frühere Einträge'}));
   Object.values(S.lessons||{}).forEach(L=>{if(L&&L.bel)L.bel=L.bel.map(b=>MAP[b]||b)});
@@ -1544,7 +1710,7 @@ function renderHeute(){
     <section class="card w6" data-card="termine"><div class="ch"><h2><svg><use href="#i-cal"/></svg>Termine heute</h2><button class="link" data-act="ev-new">+ Termin</button></div><ul class="rows">${(()=>{const ev=eventsOn(iso(today0()));return ev.length?ev.map(e=>`<li><span class="fd" style="background:${(EVCAT[e.cat]||EVCAT.sonst).c};border-radius:50%"></span><button class="evrow grow" data-act="ev-open" data-id="${e.id}" data-d="${iso(today0())}"><div class="t">${esc(e.t)}</div><div class="s">${esc(evTime(e))}${e.ort?' · '+esc(e.ort):''}</div></button></li>`).join(''):'<li class="muted">Heute keine Termine.</li>'})()}</ul></section>
     <section class="card w6" data-card="bel"><div class="ch"><h2><svg><use href="#i-shield"/></svg>Offene Belehrungen</h2><button class="link" data-view="belehrung">Alle</button></div><ul class="rows">${(()=>{const out=[];allClasses().filter(k=>S.klasse==='alle'||k===S.klasse).forEach(k=>{const recs=S.bel.filter(r=>r.k===k);S.belKat.filter(b=>b.t==='Schuljahresbeginn'&&!recs.some(r=>r.b===b.id)).forEach(b=>out.push(`<li><span class="tag red">${esc(k)}</span><div class="grow"><div class="t">${esc(b.n)}</div></div></li>`));recs.filter(r=>r.fehlt).forEach(r=>out.push(`<li><span class="tag warn">${esc(k)}</span><div class="grow"><div class="t">Nachbelehrung: ${esc(belName(r.b))}</div><div class="s">${esc(r.fehlt)}</div></div></li>`))});return out.join('')||'<li class="muted">Alles erledigt.</li>'})()}</ul></section>
   </div>
-  <p class="demo">Deine Daten werden bisher nur in der App auf diesem Gerät gespeichert (noch kein Schulserver). Sichern kannst du sie unter Einstellungen → Sicherheit.</p>`;
+  <p class="demo">${ACC.on()?'Angemeldet: Deine Daten werden mit dem Passwort der App-Sperre verschlüsselt und so mit dem Schulserver abgeglichen'+(ACC.test()?' (Testmodus)':'')+'.':'Deine Daten liegen auf diesem Gerät. Mit der Anmeldung (Einstellungen → Anmeldung) liegen sie zusätzlich Ende-zu-Ende-verschlüsselt auf dem Schulserver.'}</p>`;
   applyDash();eggAfterDash();
 }
 
@@ -3812,6 +3978,7 @@ function openSheet(mode,type){
       <div class="field"><label for="sApp">Adresse der Schüler-App (für den QR-Code) <span class="muted">– fest eingetragen, nur bei Umzug ändern</span></label><input class="input" id="sApp" type="url" value="${esc(appUrl())}" placeholder="https://…"></div>
       <div class="field"><label>Schüler-App</label><button class="xpbtn" data-act="gh-open"><span class="xpk">${S.srv&&S.srv.on&&S.srv.key?(S.srv.err?'Fehler':'verbunden'):'aus'}</span><span>Hausaufgaben und Proben automatisch an die Schüler-App</span><svg><use href="#i-right"/></svg></button></div>
       <div class="field"><label>Hinweistexte</label><button class="xpbtn" data-act="hints-reset"><span class="xpk">${Object.keys(S.hintSeen||{}).length} gesehen</span><span>Erklärungen in allen Modulen wieder einblenden</span><svg><use href="#i-right"/></svg></button></div>
+      <div class="field"><label>Anmeldung</label><button class="xpbtn" data-act="acc"><span class="xpk">${ACC.on()?(ACC.test()?'Test':'an'):'aus'}</span><span>${ACC.on()?'Angemeldet als '+esc(ACC.mail()):'Mit der ByCS-Dienstmail anmelden – Daten Ende-zu-Ende-verschlüsselt auf dem Schulserver'}</span><svg><use href="#i-right"/></svg></button></div>
       <div class="field"><label>Sicherheit</label><button class="xpbtn" data-act="sec"><span class="xpk">${SEC.on()?'Sperre an':'Sperre aus'}</span><span>App-Sperre und Sicherung</span><svg><use href="#i-right"/></svg></button></div>
       <div class="field"><label>Adressen im Schnellzugriff</label>${QL_DEF.filter(q=>!q.off).map(q=>`<div class="row2" style="align-items:center;margin-bottom:6px"><span class="small" style="flex:0 0 150px">${q.n}</span><input class="input" type="url" inputmode="url" data-ql="${q.id}" value="${esc(qlUrl(q.id))}" placeholder="${esc(q.u)}"></div>`).join('')}<p class="small muted" style="margin:4px 0 0">Leer lassen setzt die Standardadresse. Jede Lehrkraft meldet sich mit der eigenen ByCS-Kennung an, bei der Dienst-E-Mail mit der eigenen Dienstadresse – so landet jeder in seinem eigenen Postfach.</p></div>
       <div class="field"><label>Eigene Links im Schnellzugriff</label><div id="qlOwnList">${(S.qlcustom||[]).map(qlOwnRow).join('')}</div><button class="link" data-act="qlc-add" style="padding-left:0">+ Eigenen Link hinzufügen</button><p class="small muted" style="margin:4px 0 0">Erscheinen als eigene Kacheln hinter den Standard-Links. Gespeichert wird mit „Fertig“.</p></div>
@@ -3979,6 +4146,7 @@ document.addEventListener('click',e=>{
   if(act==='li-tick'){const l=S.lists.find(x=>x.id===Number(a.dataset.li)),pid=Number(a.dataset.p);if(l){lsSet(l,pid,!lsGet(l,pid));save();renderListen();const st=liStat(l);if(st.of&&st.have===st.of)toast('Vollständig – alle haben abgegeben')}return}
   if(act==='li-all'){const l=S.lists.find(x=>x.id===id);if(l){liStat(l).kids.forEach(p=>lsSet(l,p.id,true));save();renderListen();toast('Alle abgehakt')}return}
   if(act==='sec'){closeSheet();SEC.panel();return}
+  if(act==='acc'){closeSheet();ACC.panel();return}
   if(act==='austeilen'){closeSheet();AUST.open(null);return}
   if(act==='ql-open'){qlOpen(a.dataset.id);return}
   if(act==='smcal-set'){openSheet('smcal',null);return}
