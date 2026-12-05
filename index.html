@@ -262,7 +262,7 @@ li.done .t{color:var(--label3);text-decoration:line-through}
 .daytabs{display:none}
 @media (max-width:900px){.tt{grid-template-columns:64px 1fr}.tt .dcol{display:none}.tt .dcol.on{display:flex}.tt .hd.dcol.on{display:block}.daytabs{display:flex;margin-bottom:12px;width:100%}.daytabs button{flex:1}.phase{grid-template-columns:1fr 70px 32px}.phase textarea{grid-column:1 / -1}}
 /* Belehrungen */
-.btab{width:100%;border-collapse:collapse}
+.btab{width:100%;border-collapse:collapse;table-layout:fixed;min-width:600px}.btab col.c2{width:130px}.btab col.c3{width:230px}.btab col.c4{width:150px}
 .btab th{font-size:12px;font-weight:600;color:var(--label2);text-align:left;padding:8px 10px;border-bottom:.5px solid var(--sep)}
 .btab td{padding:10px;border-bottom:.5px solid var(--sep);vertical-align:middle;font-size:15px}
 .btab tr:last-child td{border-bottom:0}
@@ -1460,7 +1460,7 @@ let S;
 let RAW={};try{RAW=JSON.parse(STORE.get(KEY)||'{}')||{};S=Object.assign(defaults(),RAW)}catch(e){S=defaults()}
 try{ACC.cfg({url:S.srv&&S.srv.url})}catch(e){}
 window.addEventListener('schulapp-remote',()=>{try{S=Object.assign(defaults(),JSON.parse(STORE.get(KEY)||'{}')||{});applyTheme();render();toast('Neuer Stand vom Schulserver geladen')}catch(e){}});
-if((S.belVer||1)<2){const MAP={alarm:'fire',weg:'bus',nt:'nawi'};(S.bel||[]).forEach(r=>{if(MAP[r.b])r.b=MAP[r.b]});
+if((RAW.belVer||1)<2&&Object.keys(RAW).length){const MAP={alarm:'fire',weg:'bus',nt:'nawi'};(S.bel||[]).forEach(r=>{if(MAP[r.b])r.b=MAP[r.b]});
   const old=(S.belKat||[]).filter(b=>!MAP[b.id]&&!BEL_KAT.some(x=>x.id===b.id)&&(S.bel||[]).some(r=>r.b===b.id)).map(b=>({id:b.id,n:b.n,t:'Frühere Einträge'}));
   Object.values(S.lessons||{}).forEach(L=>{if(L&&L.bel)L.bel=L.bel.map(b=>MAP[b]||b)});
   S.belKat=BEL_KAT.map(b=>Object.assign({},b)).concat(old);S.belVer=2;try{STORE.set(KEY,JSON.stringify(S))}catch(e){}}
@@ -1892,7 +1892,7 @@ function renderBel(){
     <section class="card w4"><div class="muted small">Offen zu Schuljahresbeginn</div><div class="ring2" style="color:${S.belKat.filter(b=>b.t==='Schuljahresbeginn'&&!last(b.id)).length?'var(--red)':'var(--accentText)'}">${S.belKat.filter(b=>b.t==='Schuljahresbeginn'&&!last(b.id)).length}</div><div class="small muted">Belehrungen ohne Eintrag</div></section>
     <section class="card w4"><div class="muted small">Nachbelehrungen offen</div><div class="ring2" style="color:${nach.length?'var(--orange)':'var(--accentText)'}">${nach.length}</div><div class="small muted">${nach.length?esc(nach.map(r=>r.fehlt).join(', ')):'Alle Schüler belehrt'}</div></section>
   </div>
-  ${groups.map(g=>`<div class="sect">${g}</div><div class="group tbl-wrap"><table class="btab"><thead><tr><th>Belehrung</th><th>Zuletzt</th><th>Fehlende Schüler</th><th></th></tr></thead><tbody>
+  ${groups.map(g=>`<div class="sect">${g}</div><div class="group tbl-wrap"><table class="btab"><colgroup><col><col class="c2"><col class="c3"><col class="c4"></colgroup><thead><tr><th>Belehrung</th><th>Zuletzt</th><th>Fehlende Schüler</th><th></th></tr></thead><tbody>
     ${S.belKat.filter(b=>b.t===g).map(b=>{const r=last(b.id),cnt=recs.filter(x=>x.b===b.id).length;
       return `<tr><td><div style="font-weight:500">${esc(b.n)}</div>${r&&r.no?`<div class="small muted">${esc(r.no)}</div>`:''}</td>
       <td class="num">${r?`<span class="tag green">${parseISO(r.d).toLocaleDateString('de-DE')}</span>${cnt>1?` <span class="small muted">${cnt}×</span>`:''}`:'<span class="tag red">offen</span>'}</td>
