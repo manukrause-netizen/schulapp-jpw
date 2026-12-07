@@ -3603,6 +3603,7 @@ const QL_DEF=[
  {id:'messenger',n:'ByCS-Messenger',s:'Chats mit Klasse und Kollegium',i:'i-chat',c:'#3b82c4',u:'https://messenger.bycs.de/#/home'},
  {id:'ais',n:'AIS.chat',s:'KI-Chatbot für Schulen',i:'i-star',c:'#7a6fb0',u:'https://app.ais-chat.schule/'},
  {id:'lernplattform',n:'Lernplattform',s:'ByCS – meine Kurse',i:'i-book',c:'#c9a227',u:'https://lernplattform.bycs.de/my/courses.php'},
+ {id:'pdf',n:'In PDF umwandeln',s:'Word, Excel, Bilder, Text → PDF, speichern in ByCS-Drive',i:'i-doc',c:'#d0453a',u:new URL('pdf.html',location.href).href},
  {id:'lernaufgaben',off:1,n:'Digitale Lernaufgaben',s:'Aufgabensammlung des ISB',i:'i-book',c:'#c9a227',u:'https://lernaufgaben.mebis.bycs.de/'}];
 function smUrl(d){let u=qlUrl('sm')||'';if(!/classbook/.test(u))u=smKbBase()+'/overview';const x=new Date((d||iso(new Date()))+'T12:00');x.setDate(x.getDate()-((x.getDay()+6)%7));
   const mon=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');u=u.replace(/([?&])start=\d{4}-\d{2}-\d{2}&?/,'$1').replace(/[?&]$/,'');return u+(u.includes('?')?'&':'?')+'start='+mon}
@@ -4364,7 +4365,7 @@ return {open:open,done:done,reset:function(){try{localStorage.removeItem(KEY)}ca
 </script>
 <script>
 /* Web-App vom Home-Bildschirm: externe Links im selben Fenster öffnen –
-   iOS zeigt sie dann als Fenster über der App (mit „Fertig“). Ausnahme: ByCS-Drive öffnet in Safari. */
+   iOS zeigt sie dann als Fenster über der App (mit „Fertig“). Ausnahme: ByCS-Drive und „In PDF umwandeln“ öffnen in Safari. */
 (function(){var sa=window.navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
 if(!sa){window.openDrive=function(u){window.open(u,'_blank','noopener')};return}document.documentElement.classList.add('standalone');
 /* Ausnahme ByCS-Drive: immer im normalen Browserfenster mit Lesezeichen-/Favoritenleiste (Austeiltool).
@@ -4372,7 +4373,8 @@ if(!sa){window.openDrive=function(u){window.open(u,'_blank','noopener')};return}
    Windows (Edge-App) und Mac (Safari „Zum Dock hinzufügen“): neuer Tab im normalen Browserfenster. */
 var IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 window.openDrive=function(u){if(IOS)toSafari(u);else window.open(u,'_blank','noopener')};
-function isDrive(u){try{return /(^|\.)drive\.bycs\.de$/i.test(new URL(u,location.href).hostname)}catch(_){return false}}
+/* Auch „In PDF umwandeln“ (pdf.html) läuft im normalen Browser: es übergibt die PDF-Dateien an den ByCS-Drive-Tab (Austeil-Lesezeichen). */
+function isDrive(u){try{var x=new URL(u,location.href);return /(^|\.)drive\.bycs\.de$/i.test(x.hostname)||(x.host===location.host&&/\/pdf\.html$/i.test(x.pathname))}catch(_){return false}}
 function toSafari(u){var gone=false,mark=function(){gone=true};window.addEventListener('blur',mark,{once:true});window.addEventListener('pagehide',mark,{once:true});
  var t=setTimeout(function(){window.removeEventListener('blur',mark);if(!gone&&document.visibilityState==='visible'&&document.hasFocus())location.href=u},1500);
  document.addEventListener('visibilitychange',function v(){if(document.visibilityState==='hidden'){clearTimeout(t);document.removeEventListener('visibilitychange',v)}});
