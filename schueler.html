@@ -181,6 +181,8 @@ const parseISO=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,
 const diffDays=s=>Math.round((parseISO(s)-today0())/DAY);
 const isFrei=d=>{const s=iso(d);return d.getDay()%6===0||FERIEN.some(f=>f.a<=s&&s<=f.b)};
 function schoolDay(n){let d=today0(),k=0;while(k<n){d=new Date(d.getTime()+DAY);if(!isFrei(d))k++}return iso(d)}
+/* verbleibende Schultage bis zum Datum s (heute mitgezählt, Wochenenden und Ferien nicht) */
+function schultageBis(s){const e=parseISO(s);let d=today0(),n=0;while(d<e){if(!isFrei(d))n++;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)}return n}
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fc=f=>FACHC[f]||'#8E8E93';
 const fk=f=>FACHK[f]||f;
@@ -285,7 +287,7 @@ function renderHeute(){{const fn=ferienNow();if(fn&&fn.a!==fn.b)return renderFer
   <div class="sect"><span>Bis ${diffDays(s1)===1?'morgen':dshort(s1)}</span></div>
   <ul class="list">${now.length?now.map(hwRow).join(''):'<li class="empty">Gerade nichts auf.</li>'}</ul>
   ${later.length?`<div class="sect"><span>Danach</span><span class="cnt">${later.length} offen</span></div><ul class="list">${later.slice(0,3).map(h=>hwRow(h).replace('<div class="t">',`<div class="s" style="margin:0 0 2px">${dueLabel(h.due)}</div><div class="t">`)).join('')}</ul>${later.length>3?`<p class="foot" style="margin-top:8px"><button class="btn plain" data-tab="ha">Alle Hausaufgaben</button></p>`:''}`:''}
-  ${fer?`<div class="sect"><span>Ferien</span></div><section class="card ferien"><div class="row"><div><div style="font-weight:600;font-size:17px">${esc(fer.l)}</div><div class="s">${fer.a===fer.b?dshort(fer.a):dshort(fer.a)+' bis '+dshort(fer.b)}</div></div>${fer.a<=t?'<div style="font-weight:700">Jetzt! ☀️</div>':`<div class="cd"><b>${diffDays(fer.a)}</b><small>Tage</small></div>`}</div></section>`:''}`}
+  ${fer?`<div class="sect"><span>Ferien</span></div><section class="card ferien"><div class="row"><div><div style="font-weight:600;font-size:17px">${esc(fer.l)}</div><div class="s">${fer.a===fer.b?dshort(fer.a):dshort(fer.a)+' bis '+dshort(fer.b)}</div></div>${fer.a<=t?'<div style="font-weight:700">Jetzt! ☀️</div>':(n=>`<div class="cd"><b>${n}</b><small>${n===1?'Schultag':'Schultage'}</small></div>`)(schultageBis(fer.a))}</div></section>`:''}`}
 
 function renderHa(){const hw=allHw();const show=S.showDone?hw.filter(h=>h.done):hw.filter(h=>!h.done&&!h.past);
   const groups={};show.forEach(h=>(groups[h.due]=groups[h.due]||[]).push(h));

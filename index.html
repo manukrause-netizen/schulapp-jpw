@@ -1515,6 +1515,8 @@ const EVENTS=[
 let calMonth=(()=>{const d=today0();d.setDate(1);return d})();
 let calSel=iso(today0()),calOpen=false;
 const ferienAt=s=>FERIEN.find(f=>f.a<=s&&s<=f.b);
+/* verbleibende Schultage bis zum Datum s (heute mitgezählt, Wochenenden und Ferien nicht) */
+function schultageBis(s){const e=parseISO(s);let d=today0(),n=0;while(d<e){if(d.getDay()%6&&!ferienAt(iso(d)))n++;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)}return n}
 const EVCAT={konf:{n:'Konferenz',c:'#5856D6'},eltern:{n:'Elterntermin',c:'#FF9500'},veranst:{n:'Schulveranstaltung',c:'#30B0C7'},fortb:{n:'Fortbildung',c:'#AF52DE'},ag:{n:'AG / Wahlfach',c:'#34C759'},sonst:{n:'Sonstiges',c:'#8E8E93'}};
 const REP={none:'Keine',daily:'Täglich (Mo–Fr)',weekly:'Wöchentlich',biweekly:'Alle 2 Wochen',monthly:'Monatlich',yearly:'Jährlich'};
 function evOccurs(e,s){if(s<e.d)return false;const r=e.rep||{f:'none'};if(r.f==='none')return s===e.d;if(r.u&&s>r.u)return false;if((e.ex||[]).includes(s))return false;
@@ -1661,8 +1663,8 @@ function renderHeute(){
   const listsHTML=filt(S.lists.filter(l=>!l.done&&l.id)).slice(0,5).map(l=>{const st=liStat(l),p=st.of?Math.round(st.have/st.of*100):0;
     return `<li style="display:block"><button class="lidash" data-act="li-open" data-id="${l.id}"><div style="display:flex;justify-content:space-between;gap:8px"><span class="t" style="font-weight:500">${esc(l.t)}</span><span class="muted small" style="font-variant-numeric:tabular-nums;white-space:nowrap">${st.have} von ${st.of}</span></div><div class="bar"><i style="width:${p}%;${p===100?'background:var(--accentFill)':''}"></i></div></button></li>`}).join('')||'<li class="muted">Keine offenen Listen.</li>';
 
-  const cdHTML=EVENTS.filter(e=>diffDays(e.d)>=0).slice(0,4).map(e=>{const n=diffDays(e.d);
-    return `<div class="cdi"><div class="n">${n}<small>${n===1?'Tag':'Tage'}</small></div><div class="l">${e.l}</div><div class="d">${fmtDate(e.d)} · ${e.x}</div></div>`}).join('');
+  const cdHTML=EVENTS.filter(e=>diffDays(e.d)>=0).slice(0,4).map(e=>{const fe=FERIEN.some(f=>f.a===e.d),n=fe?schultageBis(e.d):diffDays(e.d);
+    return `<div class="cdi"><div class="n">${n}<small>${fe?(n===1?'Schultag':'Schultage'):(n===1?'Tag':'Tage')}</small></div><div class="l">${e.l}</div><div class="d">${fmtDate(e.d)} · ${e.x}</div></div>`}).join('');
 
   const obsToday=S.obs.filter(o=>o.date===iso(today0())).length;
 
@@ -2808,7 +2810,7 @@ function haAppView(){
     <div class="phbody">
       ${hw.length?part('Heute',hw.filter(h=>h.due===t))+part(haDueLabel(n1)==='morgen'?'Bis morgen':'Bis '+fmtDate(n1),hw.filter(h=>h.due===n1&&n1!==t))+Object.entries(byDay).map(([d,a])=>part('Bis '+fmtDate(d),a)).join(''):'<div class="pht">Hausaufgaben</div><p class="small muted">Gerade nichts auf. 🎉</p>'}
       <div class="pht">Proben</div>${pr.length?`<ul class="phl">${pr.map(p=>{const dd=diffDays(p.date);return `<li><span class="fd" style="background:${fach(p.f).c}"></span><div class="grow"><div class="t">${esc(p.t)}</div><div class="s">${fach(p.f).n} · ${fmtDate(p.date)}${p.no?' · '+esc(p.no):''}</div></div><div class="days">${dd===0?'heute':dd===1?'morgen':'in '+dd+' T.'}</div></li>`}).join('')}</ul>`:'<p class="small muted">Keine Proben angekündigt.</p>'}
-      ${fer?`<div class="phfer">${fer.a<=t?esc(fer.l)+' – schöne Zeit!':`Noch ${diffDays(fer.a)} Tage bis ${esc(fer.l)}`}</div>`:''}
+      ${fer?`<div class="phfer">${fer.a<=t?esc(fer.l)+' – schöne Zeit!':`Noch ${schultageBis(fer.a)} ${schultageBis(fer.a)===1?'Schultag':'Schultage'} bis ${esc(fer.l)}`}</div>`:''}
     </div></div>`;
   return `<div class="grid"><div class="w5 haphwrap">${phone}</div>
     <div class="w7"><section class="card"><h2 style="margin-top:0">So kommt es bei der Klasse ${esc(k)} an</h2>
