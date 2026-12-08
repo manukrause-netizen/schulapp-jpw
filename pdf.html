@@ -84,7 +84,7 @@ select{font:inherit;color:var(--sub);background:none;border:0;text-align:right;t
     <div class="row"><span class="tag">Text</span><span class="name">TXT, MD, HTML, RTF (nur Text)</span></div>
     <div class="row"><span class="tag">PDF</span><span class="name">PDF – wird übernommen und zusammengefügt</span></div>
   </div>
-  <p class="foot">Alte Word-Dateien (.doc), PowerPoint, Pages und Keynote lassen sich im Browser nicht verlässlich umwandeln: dort im Programm „Exportieren → PDF“ wählen. Word-Dateien mit sehr aufwendigem Layout können leicht anders aussehen als im Original. Die Umwandlung passiert nur auf diesem Gerät. Beim Speichern in ByCS-Drive gehen die fertigen PDF-Dateien direkt in dein ByCS-Drive, sonst nirgendwohin.</p>
+  <p class="foot">Alte Word-Dateien (.doc), PowerPoint, Pages und Keynote lassen sich im Browser nicht verlässlich umwandeln: dort im Programm „Exportieren → PDF“ wählen. Word-Dateien mit sehr aufwendigem Layout können leicht anders aussehen als im Original. Die Umwandlung passiert nur auf diesem Gerät. Die fertigen PDF-Dateien werden nur auf dem Gerät gesichert, sonst nirgendwohin.</p>
 </main>
 <div id="stage"></div>
 
@@ -272,36 +272,10 @@ function save(name, bytes) {
   return true;
 }
 
-/* ---------- In ByCS-Drive speichern ----------
-   Diese Seite darf ByCS-Drive nicht selbst beschreiben (die Anmeldung liegt nur im Tab von drive.bycs.de).
-   Darum: ByCS-Drive in einem neuen Tab öffnen, dort tippt die Lehrkraft auf das Lesezeichen „Austeilen“.
-   Das Lesezeichen meldet sich hier („austeilen-hallo“), bekommt die PDF-Dateien und speichert sie im eigenen Drive. */
-const DRIVE = 'https://drive.bycs.de';
-let pending = null;
-function info(html, cls = '') { const el = $('bycsInfo'); if (!el) return; el.hidden = false; el.className = 'info ' + cls; el.innerHTML = html; }
-function toDrive() {
-  if (!results.length) return;
-  pending = results.map(r => ({ name: r.name, blob: new Blob([r.bytes], { type: 'application/pdf' }) }));
-  const w = window.open(DRIVE + '/', 'bycsdrive');
-  if (!w) { info('Der Browser hat das neue Fenster blockiert. Bitte Pop-ups für diese Seite erlauben und noch einmal tippen.', 'err'); return; }
-  info('ByCS-Drive öffnet sich in einem neuen Tab.<br><b>1.</b> Falls nötig anmelden.<br><b>2.</b> Dort in der Lesezeichen-/Favoritenleiste auf <b>Austeilen</b> tippen.<br><b>3.</b> Ordner wählen und „Hier speichern“ tippen.<br><span style="color:var(--sub);font-size:13px">Diesen Tab bis dahin offen lassen.</span>');
-}
-addEventListener('message', e => {
-  if (e.origin !== DRIVE || !e.data || typeof e.data !== 'object') return;
-  if (e.data.type === 'austeilen-hallo' && pending) {
-    e.source.postMessage({ type: 'austeilen-dateien', files: pending }, DRIVE);
-    info('Dateien an ByCS-Drive übergeben – jetzt dort den Ordner wählen und „Hier speichern“ tippen.');
-  }
-  if (e.data.type === 'austeilen-gespeichert') {
-    info(`✓ In ByCS-Drive gespeichert: ${esc((e.data.dateien || []).join(', '))}<br><span style="color:var(--sub);font-size:13px">${esc(e.data.ordner || '')}</span>`, 'ok');
-    pending = null;
-  }
-});
-
 let results = [];
 $('go').onclick = async () => {
   const todo = files.filter(x => x.kind), merge = $('merge').checked && todo.length > 1;
-  busy = true; $('go').disabled = true; $('bar').hidden = false; $('done').innerHTML = ''; results = []; pending = null;
+  busy = true; $('go').disabled = true; $('bar').hidden = false; $('done').innerHTML = ''; results = [];
   const bar = $('bar').firstElementChild;
   let pdf = merge ? await PDFDocument.create() : null, n = 0;
   for (const x of todo) {
@@ -320,13 +294,9 @@ $('go').onclick = async () => {
   if (merge && pdf.getPageCount()) results.push({ name: (safe($('outName').value || $('outName').placeholder) || 'Zusammengefasst') + '.pdf', bytes: await pdf.save() });
   $('go').disabled = false; busy = false;
   $('done').innerHTML = results.length
-    ? `<h2>Fertig</h2><div class="list">${results.map((r, i) => `<div class="row"><span class="tag">PDF</span><span class="name">${esc(r.name)}</span><span class="st">${Math.ceil(r.bytes.length / 1024)} KB</span><button data-i="${i}">Auf Gerät sichern</button></div>`).join('')}</div>
-       <button class="go" id="toDrive">☁️ ${results.length > 1 ? 'Alle in ByCS-Drive speichern' : 'In ByCS-Drive speichern'}</button>
-       <div class="info" id="bycsInfo" hidden></div>
-       <p class="foot">Zum Speichern in ByCS-Drive wird das Lesezeichen „Austeilen“ gebraucht (einrichten in der SchulApp unter Einstellungen → Austeiltool).</p>`
+    ? `<h2>Fertig</h2><div class="list">${results.map((r, i) => `<div class="row"><span class="tag">PDF</span><span class="name">${esc(r.name)}</span><span class="st">${Math.ceil(r.bytes.length / 1024)} KB</span><button data-i="${i}">Auf Gerät sichern</button></div>`).join('')}</div>`
     : '<p class="foot" style="color:var(--red)">Keine Datei ließ sich umwandeln.</p>';
   $('done').querySelectorAll('.row button').forEach(b => b.onclick = () => { if (save(results[b.dataset.i].name, results[b.dataset.i].bytes)) b.textContent = 'Gesichert ✓'; });
-  if ($('toDrive')) { $('toDrive').onclick = toDrive; $('toDrive').focus(); }
 };
 render();
 }

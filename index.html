@@ -3605,7 +3605,7 @@ const QL_DEF=[
  {id:'messenger',n:'ByCS-Messenger',s:'Chats mit Klasse und Kollegium',i:'i-chat',c:'#3b82c4',u:'https://messenger.bycs.de/#/home'},
  {id:'ais',n:'AIS.chat',s:'KI-Chatbot für Schulen',i:'i-star',c:'#7a6fb0',u:'https://app.ais-chat.schule/'},
  {id:'lernplattform',n:'Lernplattform',s:'ByCS – meine Kurse',i:'i-book',c:'#c9a227',u:'https://lernplattform.bycs.de/my/courses.php'},
- {id:'pdf',n:'In PDF umwandeln',s:'Word, Excel, Bilder, Text → PDF, speichern in ByCS-Drive',i:'i-doc',c:'#d0453a',u:new URL('pdf.html',location.href).href},
+ {id:'pdf',n:'In PDF umwandeln',s:'Word, Excel, Bilder, Text → PDF',i:'i-doc',c:'#d0453a',u:new URL('pdf.html',location.href).href},
  {id:'lernaufgaben',off:1,n:'Digitale Lernaufgaben',s:'Aufgabensammlung des ISB',i:'i-book',c:'#c9a227',u:'https://lernaufgaben.mebis.bycs.de/'}];
 function smUrl(d){let u=qlUrl('sm')||'';if(!/classbook/.test(u))u=smKbBase()+'/overview';const x=new Date((d||iso(new Date()))+'T12:00');x.setDate(x.getDate()-((x.getDay()+6)%7));
   const mon=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');u=u.replace(/([?&])start=\d{4}-\d{2}-\d{2}&?/,'$1').replace(/[?&]$/,'');return u+(u.includes('?')?'&':'?')+'start='+mon}
