@@ -83,6 +83,7 @@ Die Standardwerte stehen in `SchulAppJPW/AppConfig.swift`.
 
 - **Internet nötig für:** PDF-Export, QR-Codes und Silbentrennung (Bausteine werden aus dem Netz nachgeladen), Schulmanager & Co., Synchronisation.
 - **Anmeldelink per Dienstmail:** Ein Link aus der Mail öffnet den Browser, nicht die App. In der App deshalb den **Code** aus der Mail eingeben.
+- **Benachrichtigungen:** Webseiten in der App können keine Push-Mitteilungen schicken (Apple-Vorgabe). Für Mitteilungen die Schulmanager- und Messenger-App bzw. Apple Mail nutzen. Solange die SchulApp offen ist, zeigt ein Tab einen roten Zähler, wenn die Seite ungelesene Nachrichten im Titel meldet (z. B. „(3) Posteingang“). Auf dem Mac steht die Summe zusätzlich am Dock-Symbol.
 - **Schüler-App:** bleibt unverändert Web Clip. Die Hülle ließe sich später für `schueler.html` wiederverwenden.
 - **Datenschutz:** Die App sendet nichts zusätzlich. Daten liegen wie bisher lokal auf dem Gerät bzw. gehen nur über `sync.php`.
 

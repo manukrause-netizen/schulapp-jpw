@@ -1,5 +1,8 @@
 import Combine
 import WebKit
+#if os(macOS)
+import AppKit
+#endif
 
 /// Hält die Haupt-WebView (damit ihr Zustand nie verloren geht) und die geöffneten Tabs.
 /// Tab „SchulApp“ ist immer da (selected == nil); jede geöffnete Seite bleibt als eigener Tab geladen.
@@ -33,6 +36,7 @@ final class AppModel: ObservableObject {
             guard let self, let model else { return }
             self.close(model)
         }
+        model.onUnreadChange = { [weak self] in self?.updateBadge() }
         tabs.append(model)
         selected = model
     }
@@ -52,5 +56,17 @@ final class AppModel: ObservableObject {
         model.webView.stopLoading()
         tabs.remove(at: index)
         if selected === model { selected = nil }
+        updateBadge()
+    }
+
+    /// Summe der ungelesenen Nachrichten aller Tabs.
+    var totalUnread: Int { tabs.reduce(0) { $0 + ($1.unread ?? 0) } }
+
+    /// Mac: Zahl am Dock-Symbol (nur solange die App läuft).
+    private func updateBadge() {
+        #if os(macOS)
+        let total = totalUnread
+        NSApp.dockTile.badgeLabel = total > 0 ? String(total) : nil
+        #endif
     }
 }

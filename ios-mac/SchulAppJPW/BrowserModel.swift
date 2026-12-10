@@ -14,6 +14,10 @@ final class BrowserModel: NSObject, ObservableObject, Identifiable, WKNavigation
     @Published private(set) var isLoading = false
     @Published private(set) var progress = 0.0
     @Published private(set) var url: URL?
+    /// Ungelesene Nachrichten laut Seitentitel, z. B. „(3) Posteingang“ – nil, wenn keine Zahl.
+    @Published private(set) var unread: Int?
+    /// Meldet geänderte Zähler an die App (Dock-Abzeichen auf dem Mac).
+    var onUnreadChange: (() -> Void)?
 
     /// Wird aufgerufen, wenn die Seite ihr Fenster schließt (window.close()) – schließt den Tab.
     var onClose: (() -> Void)?
@@ -33,7 +37,7 @@ final class BrowserModel: NSObject, ObservableObject, Identifiable, WKNavigation
         #endif
         observations = [
             webView.observe(\.title, options: [.initial, .new]) { [weak self] view, _ in
-                MainActor.assumeIsolated { self?.title = view.title ?? "" }
+                MainActor.assumeIsolated { self?.updateTitle(view.title ?? "") }
             },
             webView.observe(\.canGoBack, options: [.initial, .new]) { [weak self] view, _ in
                 MainActor.assumeIsolated { self?.canGoBack = view.canGoBack }
@@ -51,6 +55,29 @@ final class BrowserModel: NSObject, ObservableObject, Identifiable, WKNavigation
                 MainActor.assumeIsolated { self?.progress = view.estimatedProgress }
             }
         ]
+    }
+
+    private func updateTitle(_ newTitle: String) {
+        title = newTitle
+        let count = Self.unreadCount(in: newTitle)
+        if count != unread {
+            unread = count
+            onUnreadChange?()
+        }
+    }
+
+    /// Liest die Zahl ungelesener Nachrichten aus dem Seitentitel.
+    /// Erkennt „(3) Posteingang“, „Posteingang (3)“ und „Element [3]“.
+    static func unreadCount(in title: String) -> Int? {
+        let patterns = [#"^\s*\((\d{1,4})\)"#, #"\((\d{1,4})\)\s*$"#, #"\[(\d{1,4})\]"#]
+        for pattern in patterns {
+            guard let regex = try? NSRegularExpression(pattern: pattern),
+                  let match = regex.firstMatch(in: title, range: NSRange(title.startIndex..., in: title)),
+                  let range = Range(match.range(at: 1), in: title),
+                  let value = Int(title[range]) else { continue }
+            return value > 0 ? value : nil
+        }
+        return nil
     }
 
     convenience init(url: URL) {

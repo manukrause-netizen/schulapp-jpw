@@ -83,7 +83,8 @@ struct TabStrip: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     TabChip(title: "SchulApp", systemImage: "house.fill",
-                            isSelected: app.selected == nil, onSelect: { app.showApp() }, onClose: nil)
+                            isSelected: app.selected == nil, badge: nil,
+                            onSelect: { app.showApp() }, onClose: nil)
                     ForEach(app.tabs) { tab in
                         PageTabChip(model: tab, isSelected: app.selected === tab)
                             .id(ObjectIdentifier(tab))
@@ -107,7 +108,8 @@ private struct PageTabChip: View {
     let isSelected: Bool
 
     var body: some View {
-        TabChip(title: model.displayTitle, systemImage: "globe", isSelected: isSelected,
+        TabChip(title: model.displayTitle, systemImage: model.isDrive ? "externaldrive" : "globe",
+                isSelected: isSelected, badge: model.unread,
                 onSelect: { app.select(model) }, onClose: { app.close(model) })
     }
 }
@@ -116,6 +118,8 @@ private struct TabChip: View {
     let title: String
     let systemImage: String
     let isSelected: Bool
+    /// Ungelesene Nachrichten (roter Zähler).
+    let badge: Int?
     let onSelect: () -> Void
     let onClose: (() -> Void)?
 
@@ -126,6 +130,15 @@ private struct TabChip: View {
             Text(title)
                 .lineLimit(1)
                 .frame(maxWidth: 170, alignment: .leading)
+            if let badge {
+                Text(badge > 99 ? "99+" : String(badge))
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color.red, in: Capsule())
+                    .accessibilityLabel("\(badge) ungelesen")
+            }
             if let onClose {
                 Button(action: onClose) {
                     Image(systemName: "xmark")
