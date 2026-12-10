@@ -1480,12 +1480,9 @@ const modOn=m=>m.id==='heute'||!(S.modOff||[]).includes(m.id);
 const modGroup=m=>'Module';
 // Native App, Design „Module“: jeder Direktlink ist ein eigenes Modul in der Seitenleiste.
 // Die App öffnet den Dienst rechts neben der Seitenleiste (window.SCHULAPP_NAV kommt von der App).
-function navOn(){const n=window.SCHULAPP_NAV;return!!(n&&n.modules)}
-// Schulmanager-Klassenbuch gehört zum Modul „Stunden“ (kein eigener Direktlink).
-function navSegStunden(){return navOn()?`<div class="seg" role="group" aria-label="Ansicht"><button aria-pressed="true">Stundenplan</button><button data-ql="sm" aria-pressed="false">Klassenbuch</button></div>`:''}
 function navQLActive(){const n=window.SCHULAPP_NAV;return n&&n.modules&&n.active?n.active:null}
 function navQLs(){const n=window.SCHULAPP_NAV;if(!n||!n.modules)return[];try{
-  const out=QL_DEF.filter(q=>!q.off&&q.id!=='sm').map(q=>({id:q.id,n:q.n,c:q.c,i:q.i}));
+  const out=QL_DEF.filter(q=>!q.off).map(q=>({id:q.id,n:q.n,c:q.c,i:q.i}));
   (S.qlcustom||[]).forEach((q,i)=>{if(q&&q.u)out.push({id:'own'+i,n:q.n||q.u,c:QL_OWN_C[i%QL_OWN_C.length],i:''})});return out}catch(_){return[]}}
 function navQLItem(q,cls){const n=window.SCHULAPP_NAV||{},b=(n.badge||{})[q.id];
   return `<li><button data-ql="${q.id}" ${navQLActive()===q.id?'aria-current="page"':''}><span class="qlnic" style="background:${q.c}">${q.i?`<svg><use href="#${q.i}"/></svg>`:esc((q.n||'?').trim().charAt(0).toUpperCase())}</span><span class="qlnn">${esc(q.n)}</span>${b?`<span class="qlnb">${b==='•'?'':b}</span>`:''}${cls||''}</button></li>`}
@@ -1496,7 +1493,7 @@ if(window.SCHULAPP_NATIVE){addEventListener('resize',navReportSide);addEventList
 function renderNav(){
   let last='',html='';
   MODULES.filter(modOn).forEach((m,i)=>{const g=modGroup(m);if(g!==last){html+=`<li class="navh navrow" style="list-style:none"><span>${g}</span>${i===0?'<button class="link navedit" data-act="mods" aria-label="Module bearbeiten" title="Module bearbeiten"><svg><use href="#i-more"/></svg></button>':''}</li>`;last=g}
-    html+=`<li><button data-view="${m.id}" ${(m.id===view&&!navQLActive())||(m.id==='stunden'&&navQLActive()==='sm')?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg>${m.name}${m.ready?'':'<span class="soon">folgt</span>'}</button></li>`});
+    html+=`<li><button data-view="${m.id}" ${m.id===view&&!navQLActive()?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg>${m.name}${m.ready?'':'<span class="soon">folgt</span>'}</button></li>`});
   const NQ=navQLs();if(NQ.length){html+=`<li class="navh navrow" style="list-style:none"><span>Direktlinks</span><button class="link navedit" data-qlmenu aria-label="Darstellung der App" title="Darstellung der App"><svg><use href="#i-more"/></svg></button></li>`+NQ.map(q=>navQLItem(q)).join('')}
   document.getElementById('nav').innerHTML=html;
   const gk=document.getElementById('gK');if(gk){gk.innerHTML=['alle',...allClasses()].map(c=>`<option value="${c}" ${S.klasse===c?'selected':''}>${c==='alle'?'Alle Klassen':'Klasse '+c}</option>`).join('')}
@@ -1866,7 +1863,7 @@ function renderStunden(){
   const kwn=(()=>{const d=new Date(Date.UTC(spMon.getFullYear(),spMon.getMonth(),spMon.getDate()+3));const y=new Date(Date.UTC(d.getUTCFullYear(),0,1));return Math.ceil(((d-y)/DAY+1)/7)})();
   const classes=['alle',...new Set(Object.values(S.plan).flat().filter(Boolean).map(l=>l[1]))].sort((a,b)=>a==='alle'?-1:b==='alle'?1:a.localeCompare(b));
   document.getElementById('main').innerHTML=`
-  <div class="toolbar"><span class="mlogo"><img alt="Schullogo" src="${S.logo||LOGO}"></span>${navSegStunden()}<span style="flex:1"></span>
+  <div class="toolbar"><span class="mlogo"><img alt="Schullogo" src="${S.logo||LOGO}"></span>
     <button class="link" data-keep data-act="times" aria-label="Unterrichtszeiten ändern"><svg><use href="#i-clock"/></svg><span class="tl">Unterrichtszeiten</span></button><button class="${spEdit?'primary':'link'}" data-act="sp-edit">${spEdit?'Fertig':'Stundenplan bearbeiten'}</button></div>
   <div class="large"><div><h1>Stunden</h1><p>${spEdit?'Tippe auf ein Feld, um Fach, Klasse und Raum für jede Woche festzulegen.':`${planned} von ${total} Stunden gehalten`}</p></div>
     <div class="seg" role="group" aria-label="Klasse filtern">${classes.map(c=>`<button data-act="klasse" data-k="${c}" aria-pressed="${S.klasse===c}">${c==='alle'?'Alle':c}</button>`).join('')}</div></div>

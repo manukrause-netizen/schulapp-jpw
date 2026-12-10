@@ -8,8 +8,6 @@ struct BrowserView: View {
     let close: () -> Void
     /// Design „Module“ ohne sichtbare Seitenleiste: Knopf zurück zur Lehrer-App.
     var onHome: (() -> Void)? = nil
-    /// Design „Module“, Schulmanager: Auswahl „Stundenplan / Klassenbuch“ wie im Modul „Stunden“.
-    var onStundenplan: (() -> Void)? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -29,24 +27,12 @@ struct BrowserView: View {
                 .keyboardShortcut("[", modifiers: .command)
             iconButton("Vor", "chevron.forward", disabled: !model.canGoForward) { model.webView.goForward() }
                 .keyboardShortcut("]", modifiers: .command)
-            if let onStundenplan {
-                Picker("Ansicht", selection: Binding(get: { 1 }, set: { if $0 == 0 { onStundenplan() } })) {
-                    Text("Stundenplan").tag(0)
-                    Text("Klassenbuch").tag(1)
-                }
-                // Auswahl als Dropdown wie in der Lehrer-App.
-                .pickerStyle(.menu)
-                .labelsHidden()
-                .fixedSize()
+            Text(model.displayTitle)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
                 .frame(maxWidth: .infinity)
-            } else {
-                Text(model.displayTitle)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .frame(maxWidth: .infinity)
-            }
             if model.isDrive {
                 Button { model.runAusteilen() } label: {
                     Label("Austeilen", systemImage: "square.and.arrow.up.on.square")
