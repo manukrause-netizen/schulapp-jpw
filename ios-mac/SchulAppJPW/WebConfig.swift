@@ -23,6 +23,10 @@ enum WebConfig {
         config.websiteDataStore = .default()
         config.applicationNameForUserAgent = applicationName
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
+        // Zähler für ungelesene Nachrichten (Outlook im Web).
+        config.userContentController.add(UnreadWatcher.shared, name: UnreadWatcher.handlerName)
+        config.userContentController.addUserScript(
+            WKUserScript(source: UnreadWatcher.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         #if os(iOS)
         config.allowsInlineMediaPlayback = true
         config.dataDetectorTypes = []

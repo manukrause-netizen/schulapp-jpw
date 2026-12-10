@@ -57,9 +57,22 @@ final class BrowserModel: NSObject, ObservableObject, Identifiable, WKNavigation
         ]
     }
 
+    /// Zahl, die die Seite selbst meldet (UnreadWatcher), falls der Titel keine enthält.
+    private var pageUnread: Int?
+
     private func updateTitle(_ newTitle: String) {
         title = newTitle
-        let count = Self.unreadCount(in: newTitle)
+        refreshUnread()
+    }
+
+    func setPageUnread(_ value: Int?) {
+        pageUnread = value
+        refreshUnread()
+    }
+
+    private func refreshUnread() {
+        var count = Self.unreadCount(in: title) ?? pageUnread
+        if let c = count, c <= 0 { count = nil }
         if count != unread {
             unread = count
             onUnreadChange?()
