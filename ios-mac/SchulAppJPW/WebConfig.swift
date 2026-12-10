@@ -64,7 +64,8 @@ enum WebConfig {
         ]
         let data = (try? JSONSerialization.data(withJSONObject: info)) ?? Data("{}".utf8)
         let json = String(data: data, encoding: .utf8) ?? "{}"
-        return "window.SCHULAPP_NATIVE=Object.freeze(\(json));"
+        // Lehrer-App in der nativen App immer hell (data-theme="light" schaltet den dunklen Modus ab).
+        return "window.SCHULAPP_NATIVE=Object.freeze(\(json));document.documentElement.setAttribute('data-theme','light');"
     }
 
     /// Einfache Fehlerseite für den In-App-Browser.

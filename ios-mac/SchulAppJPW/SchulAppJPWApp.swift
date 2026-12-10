@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 /// Einstiegspunkt der nativen SchulApp JPW (iPad, iPhone und Mac).
 /// Die Lehrer-App (index.html) ist in die App eingebaut und läuft in einer WKWebView.
@@ -49,6 +52,11 @@ struct MainView: View {
             }
         }
         .onChange(of: design) { _, _ in app.syncNav() }
+        // Immer hell: passt zu den hellen Seiten von Schulmanager, ByCS usw.
+        .preferredColorScheme(.light)
+        #if os(macOS)
+        .onAppear { NSApp.appearance = NSAppearance(named: .aqua) }
+        #endif
         // Anmeldungen der Schul-Dienste sichern, bevor die App in den Hintergrund geht.
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { SessionKeeper.persist() }

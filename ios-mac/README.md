@@ -15,6 +15,10 @@ Dieser Ordner enthält ein Xcode-Projekt, das die Lehrer-App (`index.html` im Ha
 
 Am Code der Web-App ändert sich fast nichts. Die App meldet sich bei der Web-App über `window.SCHULAPP_NATIVE` an (Plattform, Version, Adresse des Schulservers). In der App entfällt deshalb der Einrichtungsassistent fürs Austeil-Lesezeichen.
 
+## Immer hell
+
+Die native App läuft immer im hellen Modus, auch wenn Mac oder iPad dunkel eingestellt sind, damit sie zu den hellen Seiten von Schulmanager und ByCS passt. Die Web-App folgt weiter der Systemeinstellung.
+
 ## Drei Designs
 
 - **Module (Standard):** Alles steht als normales Modul in der Seitenleiste der Lehrer-App: oben Heute, **Klassenbuch** (eigener Stundenplan; eine Stunde antippen öffnet das Schulmanager-Klassenbuch), die Schulmanager-Bereiche **Nachrichten, Elternbriefe, Fehlzeiten, Beurlaubung**, dann Kalender (Spiegelung des Schulmanager-Kalenders) und die übrigen Module; darunter ohne eigene Überschrift ByCS-Dashboard, ByCS-Drive, ByCS-Mail, ByCS-Messenger, AIS.chat, ByCS-Lernplattform und PDF mit eigenen Symbolen und roten Zählern. Ein Dienst öffnet rechts neben der Seitenleiste und bleibt geladen, wenn man das Modul wechselt. Die Schulmanager-Bereiche teilen sich eine Anmeldung; die App lädt die Schulmanager-Startseite und tippt den passenden Menüpunkt an (heißt ein Menüpunkt im Schulmanager einmal anders, in `SM_MODS` in `index.html` anpassen). Auf dem iPhone steht alles unter „Weitere“. Darstellung wählen: Einstellungen → „Design wählen …“.

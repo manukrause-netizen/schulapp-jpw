@@ -291,6 +291,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "SchulApp JPW";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				INFOPLIST_KEY_UIUserInterfaceStyle = Light;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Die Kamera wird nur verwendet, wenn du ein Foto aufnimmst, z. B. für das Whiteboard oder das Schullogo.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Johann-Peter-Wagner-Mittelschule Theres";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
@@ -331,6 +332,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "SchulApp JPW";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				INFOPLIST_KEY_UIUserInterfaceStyle = Light;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Die Kamera wird nur verwendet, wenn du ein Foto aufnimmst, z. B. für das Whiteboard oder das Schullogo.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Johann-Peter-Wagner-Mittelschule Theres";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
