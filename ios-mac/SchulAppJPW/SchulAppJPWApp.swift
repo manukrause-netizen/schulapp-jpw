@@ -20,6 +20,8 @@ struct SchulAppJPWApp: App {
             CommandGroup(after: .toolbar) {
                 Button("Lehrer-App neu laden") { app.mainWeb.reload() }
                     .keyboardShortcut("r", modifiers: [.command, .shift])
+                Divider()
+                DesignPicker()
             }
         }
         #else
@@ -36,6 +38,26 @@ struct SchulAppJPWApp: App {
 struct MainView: View {
     @EnvironmentObject private var app: AppModel
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(AppDesign.key) private var design = AppDesign.modern.rawValue
+
+    var body: some View {
+        Group {
+            if design == AppDesign.classic.rawValue {
+                ClassicView()
+            } else {
+                ModernView()
+            }
+        }
+        // Anmeldungen der Schul-Dienste sichern, bevor die App in den Hintergrund geht.
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { SessionKeeper.persist() }
+        }
+    }
+}
+
+/// Klassisches Design: Leiste mit Direktlinks oben, geöffnete Seiten als Tabs im ganzen Fenster.
+struct ClassicView: View {
+    @EnvironmentObject private var app: AppModel
 
     var body: some View {
         VStack(spacing: 0) {
@@ -56,10 +78,6 @@ struct MainView: View {
             // Unten und seitlich bis an den Rand; die Lehrer-App beachtet die Ränder selbst.
             .ignoresSafeArea(.container, edges: [.horizontal, .bottom])
             #endif
-        }
-        // Anmeldungen der Schul-Dienste sichern, bevor die App in den Hintergrund geht.
-        .onChange(of: scenePhase) { _, phase in
-            if phase != .active { SessionKeeper.persist() }
         }
     }
 }

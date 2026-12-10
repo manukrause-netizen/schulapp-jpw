@@ -27,6 +27,7 @@
 		8D8C78FC3F0542BB9E10D963 /* CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FF7C7F33790B0FC009EC797 /* CredentialStore.swift */; };
 		F9457670E643D818FD0D8F0A /* LoginAutofill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92DDD6432563E597E1BA21F5 /* LoginAutofill.swift */; };
 		3B3E4A52EEE6CF87307CA3D9 /* QuickLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F625316F3F8B2F5B8CD34CB /* QuickLinks.swift */; };
+		FD6053A4DF5F4A246D639BAB /* ModernView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EB1B3EE478910CFFA217553 /* ModernView.swift */; };
 		6EEEE39B1AB4355FA617C29C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 926215B008EBBA578C8620F6 /* Assets.xcassets */; };
 		D741F6C5FDFEC1152D52575E /* index.html in Resources */ = {isa = PBXBuildFile; fileRef = 99EAAE5B084356F2F2A8E3C1 /* index.html */; };
 /* End PBXBuildFile section */
@@ -52,6 +53,7 @@
 		0FF7C7F33790B0FC009EC797 /* CredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CredentialStore.swift; sourceTree = "<group>"; };
 		92DDD6432563E597E1BA21F5 /* LoginAutofill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginAutofill.swift; sourceTree = "<group>"; };
 		8F625316F3F8B2F5B8CD34CB /* QuickLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickLinks.swift; sourceTree = "<group>"; };
+		6EB1B3EE478910CFFA217553 /* ModernView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModernView.swift; sourceTree = "<group>"; };
 		926215B008EBBA578C8620F6 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		99EAAE5B084356F2F2A8E3C1 /* index.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; name = index.html; path = ../index.html; sourceTree = SOURCE_ROOT; };
 		EB41F43E31E257C305C964EE /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
@@ -102,6 +104,7 @@
 				0FF7C7F33790B0FC009EC797 /* CredentialStore.swift */,
 				92DDD6432563E597E1BA21F5 /* LoginAutofill.swift */,
 				8F625316F3F8B2F5B8CD34CB /* QuickLinks.swift */,
+				6EB1B3EE478910CFFA217553 /* ModernView.swift */,
 				926215B008EBBA578C8620F6 /* Assets.xcassets */,
 			);
 			path = SchulAppJPW;
@@ -212,6 +215,7 @@
 				8D8C78FC3F0542BB9E10D963 /* CredentialStore.swift in Sources */,
 				F9457670E643D818FD0D8F0A /* LoginAutofill.swift in Sources */,
 				3B3E4A52EEE6CF87307CA3D9 /* QuickLinks.swift in Sources */,
+				FD6053A4DF5F4A246D639BAB /* ModernView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -18,6 +18,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var tabs: [BrowserModel] = []
     /// Angezeigte Seite. nil = die Lehrer-App.
     @Published private(set) var selected: BrowserModel?
+    /// Neues Design: Widget-Übersicht eingeblendet.
+    @Published var showWidgets = false
+    /// Neues Design: schwebendes Fenster auf ganze Größe vergrößert.
+    @Published var panelExpanded = false
 
     private var refreshTimer: Timer?
 
@@ -83,6 +87,7 @@ final class AppModel: ObservableObject {
         }
         model.onUnreadChange = { [weak self] in self?.updateBadge() }
         tabs.append(model)
+        showWidgets = false
         selected = model
     }
 

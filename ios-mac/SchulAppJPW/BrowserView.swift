@@ -86,6 +86,7 @@ struct TabStrip: View {
                     Button("Lehrer-App neu laden") { app.mainWeb.reload() }
                     Button("Alle Dienste schließen", role: .destructive) { app.closeAll() }
                     Button("Gespeicherte Anmeldedaten löschen", role: .destructive) { CredentialStore.deleteAll() }
+                    DesignPicker()
                 }
                 if !app.quickLinks.isEmpty {
                     Divider().frame(height: 30)
@@ -114,15 +115,16 @@ struct TabStrip: View {
 }
 
 /// Symbol eines Direktlinks: Farbe aus dem Schnellzugriff, Bildzeichen oder Anfangsbuchstabe.
-private struct LinkIcon: View {
+struct LinkIcon: View {
     let link: QuickLink
+    var glyph: CGFloat = 13
     var body: some View {
         ZStack {
             link.color
             if let symbol = link.symbol {
-                Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
+                Image(systemName: symbol).font(.system(size: glyph, weight: .semibold))
             } else {
-                Text(link.letter).font(.system(size: 14, weight: .bold))
+                Text(link.letter).font(.system(size: glyph + 1, weight: .bold))
             }
         }
         .foregroundStyle(.white)
@@ -130,13 +132,14 @@ private struct LinkIcon: View {
 }
 
 /// Symbol einer sonstigen offenen Seite.
-private struct PageIcon: View {
+struct PageIcon: View {
     @ObservedObject var model: BrowserModel
+    var glyph: CGFloat = 13
     var body: some View {
         let icon = model.icon
         ZStack {
             icon.color
-            Image(systemName: icon.symbol).font(.system(size: 13, weight: .semibold))
+            Image(systemName: icon.symbol).font(.system(size: glyph, weight: .semibold))
         }
         .foregroundStyle(.white)
     }

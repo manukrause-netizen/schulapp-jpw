@@ -6,6 +6,8 @@ struct QuickLink: Identifiable, Equatable {
     let name: String
     let url: URL
     let colorHex: String
+    /// Kurzbeschreibung aus dem Schnellzugriff (z. B. „Meine Dateien“) – für die Widgets.
+    var subtitle: String = ""
 
     var color: Color { Color(hexString: colorHex) }
 
@@ -51,10 +53,10 @@ struct QuickLink: Identifiable, Equatable {
       var out = [];
       QL_DEF.filter(function(q){ return !q.off; }).forEach(function(q){
         var u = q.id === 'sm' ? smUrl() : qlUrl(q.id);
-        if (u) out.push({id: q.id, n: q.n, c: q.c, u: String(u)});
+        if (u) out.push({id: q.id, n: q.n, s: q.s || '', c: q.c, u: String(u)});
       });
       (S.qlcustom || []).forEach(function(q, i){
-        if (q && q.u) out.push({id: 'own' + i, n: q.n || '', c: QL_OWN_C[i % QL_OWN_C.length], u: q.u});
+        if (q && q.u) out.push({id: 'own' + i, n: q.n || '', s: '', c: QL_OWN_C[i % QL_OWN_C.length], u: q.u});
       });
       return JSON.stringify(out);
     } catch (e) { return null; }})()
@@ -66,7 +68,8 @@ struct QuickLink: Identifiable, Equatable {
         return list.compactMap { item in
             guard let id = item["id"] as? String, let u = item["u"] as? String,
                   let url = URL(string: u.trimmingCharacters(in: .whitespaces)) else { return nil }
-            return QuickLink(id: id, name: item["n"] as? String ?? "", url: url, colorHex: item["c"] as? String ?? "#8e8e93")
+            return QuickLink(id: id, name: item["n"] as? String ?? "", url: url, colorHex: item["c"] as? String ?? "#8e8e93",
+                             subtitle: item["s"] as? String ?? "")
         }
     }
 }

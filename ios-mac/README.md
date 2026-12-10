@@ -15,6 +15,12 @@ Dieser Ordner enthält ein Xcode-Projekt, das die Lehrer-App (`index.html` im Ha
 
 Am Code der Web-App ändert sich fast nichts. Die App meldet sich bei der Web-App über `window.SCHULAPP_NATIVE` an (Plattform, Version, Adresse des Schulservers). In der App entfällt deshalb der Einrichtungsassistent fürs Austeil-Lesezeichen.
 
+## Zwei Designs
+
+- **Neu (Standard):** Die Direktlinks stehen unten in einem schwebenden Glas-Dock. Ein Dienst öffnet sich als schwebendes Fenster über der Lehrer-App (Knöpfe: Ausblenden, Zurück/Vor, Neu laden, Austeilen bei ByCS-Drive, Vergrößern, „…“ mit Safari/Schließen). Ausgeblendete Fenster bleiben geladen; Esc oder ein Tipp daneben blendet aus, ⌘W schließt den Dienst. Der Knopf **„Widgets“** zeigt alle Dienste als Widgets mit Zählern für ByCS-Mail und ByCS-Messenger.
+- **Klassisch:** das bisherige Design mit Leiste oben und Tabs im ganzen Fenster.
+- Umschalten: SchulApp-Symbol gedrückt halten bzw. Rechtsklick → „Design“, auf dem Mac auch im Menü „Darstellung“. Alle Funktionen gibt es in beiden Designs.
+
 ## Einmalig: App auf dem Mac bauen und starten
 
 Du brauchst **Xcode 16 oder neuer** (Xcode → Über Xcode).
@@ -94,6 +100,7 @@ Die Standardwerte stehen in `SchulAppJPW/AppConfig.swift`.
 |---|---|
 | `SchulAppJPWApp.swift` | App-Start, Hauptfenster (Mac: genau ein Fenster) |
 | `AppModel.swift` | hält die Haupt-WebView und die Tabs |
+| `ModernView.swift` | neues Design: Glas-Dock, schwebende Fenster, Widgets, Umschalter |
 | `MainWebController.swift` | Lehrer-App: Links, Downloads, Dialoge |
 | `BrowserModel.swift`, `BrowserView.swift` | Tabs für geöffnete Seiten (Leiste, Vor/Zurück, Safari) |
 | `LinkPolicy.swift` | Regeln: App / In-App-Browser / Safari / System |
