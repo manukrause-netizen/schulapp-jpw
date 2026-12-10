@@ -83,7 +83,7 @@ struct TabStrip: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     TabChip(title: "SchulApp", systemImage: "house.fill",
-                            isSelected: app.selected == nil, badge: nil,
+                            isSelected: app.selected == nil, badge: nil, dot: false,
                             onSelect: { app.showApp() }, onClose: nil)
                     ForEach(app.tabs) { tab in
                         PageTabChip(model: tab, isSelected: app.selected === tab)
@@ -109,7 +109,7 @@ private struct PageTabChip: View {
 
     var body: some View {
         TabChip(title: model.displayTitle, systemImage: model.isDrive ? "externaldrive" : "globe",
-                isSelected: isSelected, badge: model.unread,
+                isSelected: isSelected, badge: model.unread, dot: model.hasActivity,
                 onSelect: { app.select(model) }, onClose: { app.close(model) })
     }
 }
@@ -120,6 +120,8 @@ private struct TabChip: View {
     let isSelected: Bool
     /// Ungelesene Nachrichten (roter Zähler).
     let badge: Int?
+    /// Roter Punkt: neue Aktivität ohne Zahl.
+    let dot: Bool
     let onSelect: () -> Void
     let onClose: (() -> Void)?
 
@@ -138,6 +140,11 @@ private struct TabChip: View {
                     .padding(.vertical, 2)
                     .background(Color.red, in: Capsule())
                     .accessibilityLabel("\(badge) ungelesen")
+            } else if dot {
+                Circle()
+                    .fill(Color.red)
+                    .frame(width: 8, height: 8)
+                    .accessibilityLabel("Neue Nachrichten")
             }
             if let onClose {
                 Button(action: onClose) {

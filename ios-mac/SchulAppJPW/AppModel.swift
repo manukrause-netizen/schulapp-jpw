@@ -66,7 +66,11 @@ final class AppModel: ObservableObject {
     private func updateBadge() {
         #if os(macOS)
         let total = totalUnread
-        NSApp.dockTile.badgeLabel = total > 0 ? String(total) : nil
+        if total > 0 {
+            NSApp.dockTile.badgeLabel = String(total)
+        } else {
+            NSApp.dockTile.badgeLabel = tabs.contains(where: { $0.hasActivity }) ? "•" : nil
+        }
         #endif
     }
 }

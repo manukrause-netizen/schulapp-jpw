@@ -16,6 +16,8 @@ final class BrowserModel: NSObject, ObservableObject, Identifiable, WKNavigation
     @Published private(set) var url: URL?
     /// Ungelesene Nachrichten laut Seitentitel, z. B. „(3) Posteingang“ – nil, wenn keine Zahl.
     @Published private(set) var unread: Int?
+    /// Neue Aktivität ohne Zahl (Messenger zeigt dann nur „*“ im Titel) – roter Punkt am Tab.
+    @Published private(set) var hasActivity = false
     /// Meldet geänderte Zähler an die App (Dock-Abzeichen auf dem Mac).
     var onUnreadChange: (() -> Void)?
 
@@ -73,10 +75,17 @@ final class BrowserModel: NSObject, ObservableObject, Identifiable, WKNavigation
     private func refreshUnread() {
         var count = Self.unreadCount(in: title) ?? pageUnread
         if let c = count, c <= 0 { count = nil }
-        if count != unread {
+        let activity = count == nil && Self.hasActivityMarker(in: title)
+        if count != unread || activity != hasActivity {
             unread = count
+            hasActivity = activity
             onUnreadChange?()
         }
+    }
+
+    /// Erkennt ein einzelnes „*“ im Titel, z. B. „Element *“ oder „* | Element“.
+    static func hasActivityMarker(in title: String) -> Bool {
+        title.range(of: #"(^|[\s\[])\*($|[\s\]|])"#, options: .regularExpression) != nil
     }
 
     /// Liest die Zahl ungelesener Nachrichten aus dem Seitentitel.
