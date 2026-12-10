@@ -1,4 +1,5 @@
 import Combine
+import SwiftUI
 import WebKit
 #if os(macOS)
 import AppKit
@@ -26,6 +27,10 @@ final class AppModel: ObservableObject {
     @Published var sidebarInset: CGFloat = 0
     /// Design „Module“: angezeigter Schulmanager-Bereich (z. B. „sm-fehlzeiten“), nil = Klassenbuch.
     private var smKey: String?
+    /// Name des angezeigten Schulmanager-Bereichs (z. B. „Nachrichten“), nil = Klassenbuch.
+    private var smSection: String?
+    /// Schulfarbe der Lehrer-App (--accentFill), für die Leiste über geöffneten Diensten.
+    @Published private(set) var accent = Color(hex: 0x4B7A69)
     /// Design „Module“: Auswahl der Darstellung („…“ neben „Direktlinks“).
     @Published var showDesignMenu = false
 
@@ -38,7 +43,32 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Überschrift in der Leiste eines geöffneten Dienstes (Design „Module“).
+    func heading(for tab: BrowserModel) -> String {
+        if tab.linkID == "sm" { return "Schulmanager · " + (smSection ?? "Klassenbuch") }
+        if let id = tab.linkID, let link = quickLinks.first(where: { $0.id == id }) { return link.shortName }
+        return tab.icon.name
+    }
+
+    /// Liest die Schulfarbe aus der Lehrer-App (ändert sich, wenn die Lehrkraft sie in den Einstellungen anpasst).
+    func refreshAccent() {
+        let js = """
+        (function(){try{var e=document.createElement('span');e.style.color='var(--accentFill)';document.body.appendChild(e);
+        var c=getComputedStyle(e).color;e.remove();var n=(c.match(/[\\d.]+/g)||[]).map(Number);
+        if(n.length<3)return null;if(/^color\\(/.test(c))n=n.slice(0,3).map(function(x){return x*255});
+        return [n[0],n[1],n[2]];}catch(_){return null}})()
+        """
+        mainWeb.webView.evaluateJavaScript(js) { [weak self] result, _ in
+            MainActor.assumeIsolated {
+                guard let self, let rgb = result as? [NSNumber], rgb.count == 3 else { return }
+                let color = Color(red: rgb[0].doubleValue / 255, green: rgb[1].doubleValue / 255, blue: rgb[2].doubleValue / 255)
+                if color != self.accent { self.accent = color }
+            }
+        }
+    }
+
     func refreshQuickLinks() {
+        refreshAccent()
         mainWeb.webView.evaluateJavaScript(QuickLink.readScript) { [weak self] result, _ in
             MainActor.assumeIsolated {
                 guard let self, let links = QuickLink.parse(result), links != self.quickLinks else { return }
@@ -51,7 +81,7 @@ final class AppModel: ObservableObject {
 
     /// Direktlink aus der Leiste: offenen Dienst anzeigen oder neu öffnen.
     func open(_ link: QuickLink) {
-        if link.id == "sm" { smKey = nil }
+        if link.id == "sm" { smKey = nil; smSection = nil }
         if let tab = tab(for: link) {
             selected = tab
             return
@@ -71,7 +101,7 @@ final class AppModel: ObservableObject {
     /// Link aus der Lehrer-App. Ist derselbe Dienst schon offen, wird er dort geöffnet.
     func openInApp(_ url: URL) {
         let link = matchingLink(url)
-        if link?.id == "sm" { smKey = nil }
+        if link?.id == "sm" { smKey = nil; smSection = nil }
         if let link, let tab = tab(for: link) {
             tab.webView.load(URLRequest(url: url))
             selected = tab
@@ -135,6 +165,7 @@ final class AppModel: ObservableObject {
         start.path = "/"
         let startURL = start.url ?? link.url
         smKey = key
+        smSection = section
         if let tab = tab(for: link) {
             tab.openMenuItem(section, start: startURL)
             selected = tab

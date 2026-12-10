@@ -8,11 +8,15 @@ struct BrowserView: View {
     let close: () -> Void
     /// Design „Module“ ohne sichtbare Seitenleiste: Knopf zurück zur Lehrer-App.
     var onHome: (() -> Void)? = nil
+    /// Design „Module“: Leiste in der Schulfarbe der Lehrer-App (weiße Knöpfe).
+    var tint: Color? = nil
+    /// Design „Module“: Name des Moduls in der Leiste, z. B. „Schulmanager · Nachrichten“.
+    var heading: String? = nil
 
     var body: some View {
         VStack(spacing: 0) {
             bar
-            Divider()
+            if tint == nil { Divider() }
             WebViewContainer(webView: model.webView)
                 .overlay(alignment: .top) { progressBar }
         }
@@ -27,18 +31,27 @@ struct BrowserView: View {
                 .keyboardShortcut("[", modifiers: .command)
             iconButton("Vor", "chevron.forward", disabled: !model.canGoForward) { model.webView.goForward() }
                 .keyboardShortcut("]", modifiers: .command)
-            Text(model.displayTitle)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
+            titleView
                 .frame(maxWidth: .infinity)
             if model.isDrive {
-                Button { model.runAusteilen() } label: {
-                    Label("Austeilen", systemImage: "square.and.arrow.up.on.square")
+                if let tint {
+                    Button { model.runAusteilen() } label: {
+                        Label("Austeilen", systemImage: "square.and.arrow.up.on.square")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(tint)
+                            .padding(.horizontal, 12)
+                            .frame(height: 30)
+                            .background(.white, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Austeiltool öffnen: Schüler-Spaces anlegen, Dateien austeilen, prüfen")
+                } else {
+                    Button { model.runAusteilen() } label: {
+                        Label("Austeilen", systemImage: "square.and.arrow.up.on.square")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .help("Austeiltool öffnen: Schüler-Spaces anlegen, Dateien austeilen, prüfen")
                 }
-                .buttonStyle(.borderedProminent)
-                .help("Austeiltool öffnen: Schüler-Spaces anlegen, Dateien austeilen, prüfen")
             }
             iconButton(model.isLoading ? "Stopp" : "Neu laden",
                        model.isLoading ? "xmark" : "arrow.clockwise", disabled: false) {
@@ -51,7 +64,33 @@ struct BrowserView: View {
         }
         .buttonStyle(.borderless)
         .padding(.horizontal, 14)
-        .padding(.vertical, 6)
+        .padding(.vertical, tint == nil ? 6 : 9)
+        .foregroundStyle(tint == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.white))
+        .background {
+            if let tint { tint.ignoresSafeArea(edges: .top) }
+        }
+    }
+
+    @ViewBuilder private var titleView: some View {
+        if let heading {
+            HStack(spacing: 6) {
+                Text(heading).fontWeight(.semibold)
+                if !model.displayTitle.isEmpty, model.displayTitle != heading {
+                    Text("·").opacity(0.6)
+                    Text(model.displayTitle).opacity(0.8)
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(tint == nil ? Color.secondary : Color.white)
+            .lineLimit(1)
+            .truncationMode(.tail)
+        } else {
+            Text(model.displayTitle)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+        }
     }
 
     private func iconButton(_ title: String, _ image: String, disabled: Bool,
@@ -60,9 +99,13 @@ struct BrowserView: View {
             Label(title, systemImage: image)
                 .labelStyle(.iconOnly)
                 .frame(minWidth: 30, minHeight: 30)
+                .background {
+                    if tint != nil { Circle().fill(.white.opacity(0.16)) }
+                }
                 .contentShape(Rectangle())
         }
         .disabled(disabled)
+        .opacity(disabled && tint != nil ? 0.45 : 1)
         .help(title)
     }
 

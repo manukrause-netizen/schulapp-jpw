@@ -18,11 +18,9 @@ struct ModulesView: View {
             ForEach(app.tabs) { tab in
                 let visible = app.selected === tab
                 BrowserView(model: tab, close: { app.close(tab) },
-                            onHome: inset > 0 ? nil : { app.showApp() })
+                            onHome: inset > 0 ? nil : { app.showApp() },
+                            tint: app.accent, heading: app.heading(for: tab))
                     .background(Color.panelBackground.ignoresSafeArea())
-                    .overlay(alignment: .leading) {
-                        if inset > 0 { Divider() }
-                    }
                     .padding(.leading, inset)
                     .opacity(visible ? 1 : 0)
                     .allowsHitTesting(visible)
