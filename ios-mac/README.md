@@ -7,13 +7,13 @@ Dieser Ordner enthält ein Xcode-Projekt, das die Lehrer-App (`index.html` im Ha
 | | Web-App (Web Clip / Dock) | Native App |
 |---|---|---|
 | Schulmanager, Mail, Moodle, Messenger … | Mac: öffnet immer Safari | öffnet als **Tab in der App** (Tableiste oben: „SchulApp“ zuerst, jede Seite bleibt geladen, Tippen wechselt, ✕ schließt; derselbe Dienst nutzt seinen Tab wieder) |
-| ByCS-Drive und „In PDF umwandeln“ | Safari | **immer Safari**, damit das Austeiltool (Lesezeichen) funktioniert |
+| ByCS-Drive und „In PDF umwandeln“ | Safari | ebenfalls als **Tab**. Im ByCS-Drive-Tab gibt es oben den Knopf **„Austeilen“**: Er startet das Austeiltool direkt, ganz ohne Lesezeichen. |
 | Anmeldungen in den Diensten | bleiben in Safari | bleiben in der App gespeichert |
 | Daten der Lehrer-App (localStorage) | im Browser | dauerhaft in der App |
 | Exporte (PDF, CSV, Sicherung) | Download | iPad: Teilen-Blatt („In Dateien sichern“), Mac: „Sichern“-Dialog |
 | Ohne Internet | lädt nicht | App startet, Dienste und Synchronisation brauchen Internet |
 
-Am Code der Web-App ändert sich fast nichts. Die App meldet sich bei der Web-App über `window.SCHULAPP_NATIVE` an (Plattform, Version, Adresse des Schulservers).
+Am Code der Web-App ändert sich fast nichts. Die App meldet sich bei der Web-App über `window.SCHULAPP_NATIVE` an (Plattform, Version, Adresse des Schulservers). In der App entfällt deshalb der Einrichtungsassistent fürs Austeil-Lesezeichen.
 
 ## Einmalig: App auf dem Mac bauen und starten
 
@@ -97,4 +97,5 @@ Die Standardwerte stehen in `SchulAppJPW/AppConfig.swift`.
 | `LinkPolicy.swift` | Regeln: App / In-App-Browser / Safari / System |
 | `BundleSchemeHandler.swift` | liefert die eingebaute `index.html` unter `schulapp://app/` aus |
 | `WebConfig.swift`, `AppConfig.swift` | Einstellungen, Jamf-Schlüssel |
+| `AustTool.swift` | Knopf „Austeilen“ im ByCS-Drive-Tab (Code kommt aus der eingebauten `index.html`) |
 | `WebDialogs.swift`, `DownloadHandler.swift`, `Platform.swift` | alert/confirm/prompt, Exporte, Safari öffnen |

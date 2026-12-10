@@ -2,9 +2,9 @@ import Foundation
 
 /// Entscheidet, wo ein Link geöffnet wird.
 /// - Lehrer-App selbst: bleibt in der App.
-/// - ByCS-Drive und „In PDF umwandeln“ (pdf.html): immer in Safari, damit das Austeiltool
-///   (Lesezeichen in der Lesezeichenleiste) funktioniert.
-/// - Alle anderen Internetseiten (Schulmanager, Mail, Moodle …): In-App-Browser.
+/// - Alle Internetseiten (Schulmanager, Mail, Moodle, ByCS-Drive …): als Tab in der App.
+///   Das Austeiltool ist im ByCS-Drive-Tab eingebaut, Safari wird dafür nicht mehr gebraucht.
+/// - „x-safari-https://…“: Safari (nur, wenn die Web-App das ausdrücklich verlangt).
 /// - mailto:, tel: usw.: die zuständige App des Systems.
 enum LinkPolicy {
     enum Route {
@@ -30,7 +30,7 @@ enum LinkPolicy {
         case "about", "blob", "data", "javascript":
             return .inline
         case "http", "https":
-            return opensInSafari(url) ? .safari(url) : .inApp(url)
+            return .inApp(url)
         default:
             // Die Web-App nutzt auf dem iPad „x-safari-https://…“, um Safari zu öffnen.
             if scheme.hasPrefix("x-safari-"),
@@ -39,11 +39,5 @@ enum LinkPolicy {
             }
             return .system(url)
         }
-    }
-
-    static func opensInSafari(_ url: URL) -> Bool {
-        let host = (url.host ?? "").lowercased()
-        if host == "drive.bycs.de" || host.hasSuffix(".drive.bycs.de") { return true }
-        return url.path.lowercased().hasSuffix("/pdf.html")
     }
 }

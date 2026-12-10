@@ -31,6 +31,13 @@ struct BrowserView: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(maxWidth: .infinity)
+            if model.isDrive {
+                Button { model.runAusteilen() } label: {
+                    Label("Austeilen", systemImage: "square.and.arrow.up.on.square")
+                }
+                .buttonStyle(.borderedProminent)
+                .help("Austeiltool öffnen: Schüler-Spaces anlegen, Dateien austeilen, prüfen")
+            }
             iconButton(model.isLoading ? "Stopp" : "Neu laden",
                        model.isLoading ? "xmark" : "arrow.clockwise", disabled: false) {
                 if model.isLoading { model.webView.stopLoading() } else { model.webView.reload() }

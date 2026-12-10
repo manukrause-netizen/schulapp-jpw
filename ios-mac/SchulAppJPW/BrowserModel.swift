@@ -13,6 +13,7 @@ final class BrowserModel: NSObject, ObservableObject, Identifiable, WKNavigation
     @Published private(set) var canGoForward = false
     @Published private(set) var isLoading = false
     @Published private(set) var progress = 0.0
+    @Published private(set) var url: URL?
 
     /// Wird aufgerufen, wenn die Seite ihr Fenster schließt (window.close()) – schließt den Tab.
     var onClose: (() -> Void)?
@@ -43,6 +44,9 @@ final class BrowserModel: NSObject, ObservableObject, Identifiable, WKNavigation
             webView.observe(\.isLoading, options: [.initial, .new]) { [weak self] view, _ in
                 MainActor.assumeIsolated { self?.isLoading = view.isLoading }
             },
+            webView.observe(\.url, options: [.initial, .new]) { [weak self] view, _ in
+                MainActor.assumeIsolated { self?.url = view.url }
+            },
             webView.observe(\.estimatedProgress, options: [.initial, .new]) { [weak self] view, _ in
                 MainActor.assumeIsolated { self?.progress = view.estimatedProgress }
             }
@@ -58,6 +62,18 @@ final class BrowserModel: NSObject, ObservableObject, Identifiable, WKNavigation
     var displayTitle: String {
         if !title.isEmpty { return title }
         return webView.url?.host ?? "Wird geladen …"
+    }
+
+    /// Ist gerade ByCS-Drive offen? Dann zeigt die Leiste den Knopf „Austeilen“.
+    var isDrive: Bool { AustTool.isDrive(url) }
+
+    /// Startet das Austeiltool in ByCS-Drive (wie früher das Lesezeichen; nochmal tippen schließt es).
+    func runAusteilen() {
+        guard let script = AustTool.script else {
+            WebDialogs.alert("Das Austeiltool wurde in dieser App-Version nicht gefunden.", in: webView) {}
+            return
+        }
+        webView.evaluateJavaScript(script) { _, _ in }
     }
 
     func openCurrentPageInSafari() {
