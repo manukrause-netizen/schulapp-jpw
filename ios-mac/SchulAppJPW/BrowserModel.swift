@@ -137,9 +137,14 @@ final class BrowserModel: NSObject, ObservableObject, Identifiable, WKNavigation
     }
 
     /// Fenster, die diese Seite selbst öffnet (z. B. Anmeldung), werden ein eigener Tab.
+    /// Neues Fenster einer Seite (z. B. Anmeldung, Anhang): gehört zum selben Modul wie die Seite selbst,
+    /// solange es nicht eindeutig zu einem anderen Direktlink gehört.
     private func presentChild(_ model: BrowserModel) {
-        AppModel.shared.present(model)
+        AppModel.shared.present(model, parentLinkID: linkID)
     }
+
+    /// Meldet abgeschlossene Seitenwechsel an die App (Zuordnung zum Modul nachholen).
+    var onNavigate: (() -> Void)?
 
     // MARK: Navigation
 
@@ -191,6 +196,7 @@ final class BrowserModel: NSObject, ObservableObject, Identifiable, WKNavigation
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         SessionKeeper.persist()
+        onNavigate?()
         if let label = pendingMenuLabel { runMenuClick(label) }
     }
 

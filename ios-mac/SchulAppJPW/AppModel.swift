@@ -18,7 +18,10 @@ final class AppModel: ObservableObject {
     /// Geöffnete Seiten. Jede bleibt geladen, bis sie geschlossen wird.
     @Published private(set) var tabs: [BrowserModel] = []
     /// Angezeigte Seite. nil = die Lehrer-App.
-    @Published private(set) var selected: BrowserModel?
+    /// Jeder Wechsel wird der Lehrer-App gemeldet, damit das passende Modul markiert ist.
+    @Published private(set) var selected: BrowserModel? {
+        didSet { if oldValue !== selected { syncNav() } }
+    }
     /// Neues Design: Widget-Übersicht eingeblendet.
     @Published var showWidgets = false
     /// Neues Design: schwebendes Fenster auf ganze Größe vergrößert.
@@ -117,8 +120,15 @@ final class AppModel: ObservableObject {
     }
 
     /// Fügt eine Seite hinzu und zeigt sie an.
-    func present(_ model: BrowserModel, linkID: String? = nil) {
-        model.linkID = linkID ?? model.url.flatMap { matchingLink($0)?.id }
+    func present(_ model: BrowserModel, linkID: String? = nil, parentLinkID: String? = nil) {
+        model.linkID = linkID ?? model.url.flatMap { matchingLink($0)?.id } ?? parentLinkID
+        // Seiten ohne Zuordnung (z. B. Anmeldefenster): nach dem Laden erneut prüfen, damit das Modul markiert wird.
+        model.onNavigate = { [weak self, weak model] in
+            guard let self, let model, model.linkID == nil, let url = model.url,
+                  let id = self.matchingLink(url)?.id else { return }
+            model.linkID = id
+            self.syncNav()
+        }
         model.onClose = { [weak self, weak model] in
             guard let self, let model else { return }
             self.close(model)
