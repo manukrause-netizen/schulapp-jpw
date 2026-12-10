@@ -135,6 +135,14 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Design „Module“: vom Schulmanager-Klassenbuch zurück zum Stundenplan (Modul „Stunden“).
+    func showStunden() {
+        showApp()
+        mainWeb.webView.evaluateJavaScript(
+            "(function(){var b=document.querySelector('#nav [data-view=\"stunden\"]');if(b)b.click()})()",
+            completionHandler: nil)
+    }
+
     /// Teilt der Lehrer-App mit, welcher Direktlink gerade angezeigt wird und welche Zähler es gibt.
     func syncNav() {
         let modules = AppDesign.current == .modules

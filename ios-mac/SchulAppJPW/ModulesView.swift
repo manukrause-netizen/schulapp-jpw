@@ -18,7 +18,8 @@ struct ModulesView: View {
             ForEach(app.tabs) { tab in
                 let visible = app.selected === tab
                 BrowserView(model: tab, close: { app.close(tab) },
-                            onHome: inset > 0 ? nil : { app.showApp() })
+                            onHome: inset > 0 ? nil : { app.showApp() },
+                            onStundenplan: tab.linkID == "sm" ? { app.showStunden() } : nil)
                     .background(Color.panelBackground.ignoresSafeArea())
                     .overlay(alignment: .leading) {
                         if inset > 0 { Divider() }
