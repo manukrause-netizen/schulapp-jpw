@@ -529,6 +529,7 @@ textarea.input{line-height:1.45}
 .sw:disabled{opacity:.45;cursor:default}
 .navedit{font-size:13px;padding:2px 6px}.navedit svg{width:22px;height:22px;display:block}.navedit:hover{background:var(--fill);border-radius:999px}
 .modrow{padding:10px 0;border-top:.5px solid var(--sep)}
+.modctl{display:flex;align-items:center;gap:6px;flex:none}.modctl .iconbtn{width:34px;height:34px}.modctl .iconbtn svg{width:16px;height:16px}
 .group .modrow:first-child{border-top:0}
 /* Formulare */
 .field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
@@ -1452,7 +1453,7 @@ function defaults(){return{
   proben:[],
   lists:[],
   obs:[],
-  modOff:[],
+  modOff:[],modOrder:[],
   quali:null,
   grades:null,
   events:[],
@@ -1503,20 +1504,26 @@ function navQLItem(q,cls){
   return `<li><button data-ql="${q.id}" ${navQLActive()===q.id?'aria-current="page"':''}><svg><use href="#${q.i}"/></svg><span class="qlnn">${esc(q.n)}</span>${navBadge(q.id)}${cls||''}</button></li>`}
 function navSmItem(m,cls){const a=navQLActive();
   return `<li><button data-ql="sm" data-sec="${m.sec}" data-key="${m.id}" ${a===m.id?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg><span class="qlnn">${m.name}</span>${m.id==='sm-nachrichten'?navBadge('sm'):''}${cls||''}</button></li>`}
-// Reihenfolge in der App: Heute, Klassenbuch, Schulmanager-Bereiche, Kalender, übrige Module, Direktlinks.
-function navModList(){const mods=MODULES.filter(modOn);if(!navOn())return mods;
-  const head=mods.filter(m=>m.id==='heute'||m.id==='stunden'),kal=mods.filter(m=>m.id==='kalender'),rest=mods.filter(m=>!['heute','stunden','kalender'].includes(m.id));
-  return[...head,...SM_MODS.map(m=>({...m,sm:1})),...kal,...rest]}
+// Alle Einträge der Seitenleiste in der gewählten Reihenfolge (S.modOrder, „Module bearbeiten“).
+// Standard in der App: Heute, Klassenbuch, Schulmanager-Bereiche, Kalender, übrige Module, Direktlinks.
+function navItems(){const mods=MODULES.map(m=>({...m,key:m.id,kind:'mod'}));let list=mods;
+  if(navOn()){const by=id=>mods.find(m=>m.id===id);
+    list=[by('heute'),by('stunden'),...SM_MODS.map(m=>({...m,key:m.id,kind:'sm',ready:true})),by('kalender'),...mods.filter(m=>!['heute','stunden','kalender'].includes(m.id)),
+      ...navQLs().map(q=>({key:'ql:'+q.id,id:q.id,name:q.n,icon:q.i,kind:'ql',ready:true}))].filter(Boolean)}
+  const o=S.modOrder||[];return list.map((m,i)=>({m,i,r:o.indexOf(m.key)})).sort((a,b)=>(a.r<0?1e4+a.i:a.r)-(b.r<0?1e4+b.i:b.r)).map(x=>x.m)}
+let modResetFlag=false;
+const itemOn=m=>m.key==='heute'||!(S.modOff||[]).includes(m.key);
+function navEntry(m,cls){if(m.kind==='sm')return navSmItem(m,cls);if(m.kind==='ql')return navQLItem({id:m.id,n:m.name,i:m.icon},cls);return null}
 function navPost(m){try{window.webkit.messageHandlers.schulappNav.postMessage(m);return true}catch(_){return false}}
 function navReportSide(){if(!window.SCHULAPP_NAV)return;const sd=document.querySelector('.side');
   const w=sd&&getComputedStyle(sd).display!=='none'?Math.round(sd.getBoundingClientRect().right):0;navPost({side:w})}
 if(window.SCHULAPP_NATIVE){addEventListener('resize',navReportSide);addEventListener('load',navReportSide);setTimeout(navReportSide,300)}
 function renderNav(){
-  let last='',html='';const act=navQLActive();
-  navModList().forEach((m,i)=>{if(m.sm){html+=navSmItem(m);return}const g=modGroup(m);if(g!==last){html+=`<li class="navh navrow" style="list-style:none"><span>${g}</span>${i===0?'<button class="link navedit" data-act="mods" aria-label="Module bearbeiten" title="Module bearbeiten"><svg><use href="#i-more"/></svg></button>':''}</li>`;last=g}
+  let html='';const act=navQLActive();
+  html+=`<li class="navh navrow" style="list-style:none"><span>Module</span><button class="link navedit" data-act="mods" aria-label="Module bearbeiten" title="Module anordnen und ein- oder ausblenden"><svg><use href="#i-more"/></svg></button></li>`;
+  navItems().filter(itemOn).forEach(m=>{const x=navEntry(m);if(x){html+=x;return}
     const cur=act?(m.id==='stunden'&&act==='sm'):m.id===view;
     html+=`<li><button data-view="${m.id}" ${cur?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg>${m.name}${m.ready?'':'<span class="soon">folgt</span>'}</button></li>`});
-  html+=navQLs().map(q=>navQLItem(q)).join('');
   document.getElementById('nav').innerHTML=html;
   const gk=document.getElementById('gK');if(gk){gk.innerHTML=['alle',...allClasses()].map(c=>`<option value="${c}" ${S.klasse===c?'selected':''}>${c==='alle'?'Alle Klassen':'Klasse '+c}</option>`).join('')}
   const TAB_IDS=['heute','stunden','schueler'],tabs=TAB_IDS.map(id=>MODULES.find(m=>m.id===id)).filter(m=>m&&modOn(m));
@@ -3813,10 +3820,10 @@ function openSheet(mode,type){
   const body=document.getElementById('sheetBody'),title=document.getElementById('sheetTitle');
   if(mode==='more'){
     title.textContent='Weitere';
-    const rest=MODULES.filter(m=>modOn(m)&&!['heute','stunden','schueler'].includes(m.id));
-    body.innerHTML=`<ul class="morelist">${rest.map(m=>`<li><button data-view="${m.id}" ${m.id===view?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg><span>${m.name}</span>${m.ready?'':'<span class="soon">folgt</span>'}<svg class="chev"><use href="#i-right"/></svg></button></li>`).join('')}${navOn()?[...SM_MODS.map(m=>navSmItem(m,'<svg class="chev"><use href="#i-right"/></svg>')),...navQLs().map(q=>navQLItem(q,'<svg class="chev"><use href="#i-right"/></svg>'))].map((h,i)=>i===0?h.replace('<li>','<li class="sep">'):h).join(''):''}
+    const rest=navItems().filter(m=>itemOn(m)&&!['heute','stunden','schueler'].includes(m.key)),CHEV='<svg class="chev"><use href="#i-right"/></svg>';
+    body.innerHTML=`<ul class="morelist">${rest.map(m=>navEntry(m,CHEV)||`<li><button data-view="${m.id}" ${m.id===view?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg><span>${m.name}</span>${m.ready?'':'<span class="soon">folgt</span>'}<svg class="chev"><use href="#i-right"/></svg></button></li>`).join('')}
       <li class="sep"><button data-act="settings"><svg><use href="#i-gear"/></svg><span>Einstellungen</span><svg class="chev"><use href="#i-right"/></svg></button></li>
-      <li><button data-act="mods"><svg><use href="#i-more"/></svg><span>Module ein- und ausblenden</span><svg class="chev"><use href="#i-right"/></svg></button></li></ul>`;
+      <li><button data-act="mods"><svg><use href="#i-more"/></svg><span>Module anordnen</span><svg class="chev"><use href="#i-right"/></svg></button></li></ul>`;
     document.getElementById('sheetSave').textContent='Fertig';
   }else if(mode==='new'){
     title.textContent=newType==='hw'?'Neue Hausaufgabe':'Neue Probe';
@@ -3829,10 +3836,10 @@ function openSheet(mode,type){
       <label class="toggle" for="nSend"><span>An Schüler-App senden<br><span class="small muted">Erscheint im Hausaufgabenheft der Klasse</span></span><input type="checkbox" class="sw" id="nSend" checked></label>
       <div class="err" id="nErr"></div>`;
     document.getElementById('sheetSave').textContent='Hinzufügen';
-  }else if(mode==='mods'){title.textContent='Module ein- und ausblenden';
-    body.innerHTML=`<p class="muted" style="margin-top:0">Blende aus, was du nicht brauchst. Ausgeblendete Module behalten ihre Daten und lassen sich jederzeit wieder einblenden.</p>
-      ${['Module'].map(g=>`<div class="sect">${g}</div><div class="group">${MODULES.filter(m=>modGroup(m)===g).map(m=>`<label class="toggle modrow" for="mod_${m.id}"><span style="display:flex;align-items:center;gap:12px"><svg style="width:22px;height:22px;color:var(--accentText)"><use href="#${m.icon}"/></svg>${m.name}${m.ready?'':' <span class="small muted">· folgt</span>'}</span><input type="checkbox" class="sw" id="mod_${m.id}" data-mod="${m.id}" ${modOn(m)?'checked':''} ${m.id==='heute'?'disabled':''}></label>`).join('')}</div>`).join('')}
-      <p class="small muted">„Heute“ bleibt immer eingeblendet.</p>`;
+  }else if(mode==='mods'){title.textContent='Module anordnen';
+    body.innerHTML=`<p class="muted" style="margin-top:0">Mit den Pfeilen änderst du die Reihenfolge in der Seitenleiste, mit dem Schalter blendest du ein Modul aus. Ausgeblendete Module behalten ihre Daten.</p>
+      <div class="group" id="modList">${navItems().map(m=>`<div class="toggle modrow" data-mkey="${m.key}"><span style="display:flex;align-items:center;gap:12px;min-width:0"><svg style="width:22px;height:22px;color:var(--accentText);flex:none"><use href="#${m.icon}"/></svg><span>${esc(m.name)}${m.ready?'':' <span class="small muted">· folgt</span>'}</span></span><span class="modctl"><button class="iconbtn sm" data-act="mod-up" aria-label="${esc(m.name)} nach oben"><svg style="transform:rotate(-90deg)"><use href="#i-right"/></svg></button><button class="iconbtn sm" data-act="mod-down" aria-label="${esc(m.name)} nach unten"><svg style="transform:rotate(90deg)"><use href="#i-right"/></svg></button><input type="checkbox" class="sw" data-mod="${m.key}" aria-label="${esc(m.name)} einblenden" ${itemOn(m)?'checked':''} ${m.key==='heute'?'disabled':''}></span></div>`).join('')}</div>
+      <p class="small muted">„Heute“ bleibt immer eingeblendet. <button class="link" data-act="mod-reset" style="padding:0">Reihenfolge zurücksetzen</button></p>`;
     document.getElementById('sheetSave').textContent='Fertig';
   }else if(mode==='ha'){haSheet(body,title,type,editId);
   }else if(mode==='pr'){prSheet(body,title,editId,type);
@@ -4023,7 +4030,7 @@ function openSheet(mode,type){
       <div class="field"><label>Adressen im Schnellzugriff</label>${QL_DEF.filter(q=>!q.off).map(q=>`<div class="row2" style="align-items:center;margin-bottom:6px"><span class="small" style="flex:0 0 150px">${q.n}</span><input class="input" type="url" inputmode="url" data-ql="${q.id}" value="${esc(qlUrl(q.id))}" placeholder="${esc(q.u)}"></div>`).join('')}<p class="small muted" style="margin:4px 0 0">Leer lassen setzt die Standardadresse. Jede Lehrkraft meldet sich mit der eigenen ByCS-Kennung an, bei der Dienst-E-Mail mit der eigenen Dienstadresse – so landet jeder in seinem eigenen Postfach.</p></div>
       <div class="field"><label>Eigene Links im Schnellzugriff</label><div id="qlOwnList">${(S.qlcustom||[]).map(qlOwnRow).join('')}</div><button class="link" data-act="qlc-add" style="padding-left:0">+ Eigenen Link hinzufügen</button><p class="small muted" style="margin:4px 0 0">Erscheinen als eigene Kacheln hinter den Standard-Links. Gespeichert wird mit „Fertig“.</p></div>
       <div class="field"><label>Austeiltool</label><button class="xpbtn" data-act="austeilen"><span class="xpk">${window.SCHULAPP_NATIVE?'in der App eingebaut':window.AUST&&AUST.done()?'eingerichtet':'nicht eingerichtet'}</span><span>Lesezeichen für ByCS-Drive einrichten</span><svg><use href="#i-right"/></svg></button></div>
-      <div class="field"><label>Module</label><button class="xpbtn" data-act="mods"><span class="xpk">${MODULES.filter(modOn).length}/${MODULES.length}</span><span>Module ein- und ausblenden</span><svg><use href="#i-right"/></svg></button></div>
+      <div class="field"><label>Module</label><button class="xpbtn" data-act="mods"><span class="xpk">${MODULES.filter(modOn).length}/${MODULES.length}</span><span>Module anordnen</span><svg><use href="#i-right"/></svg></button></div>
       <button class="link" data-act="reset" style="color:var(--red);padding-left:0">Alle Daten auf diesem Gerät löschen</button>
       <button class="eggver" data-act="egg-ver" aria-label="Versionsnummer">SchulApp JPW · Version 2026.12</button>`;
     document.getElementById('sheetSave').textContent='Fertig';
@@ -4047,7 +4054,7 @@ function saveSheet(){
     const item={id:Date.now(),f:document.getElementById('nFach').value,k:document.getElementById('nKl').value,t,sent:document.getElementById('nSend').checked};
     if(newType==='hw'){item.due=d;item.a=iso(today0());item.done=false;S.hw.push(item);setTimeout(eggHwWeek,0)}else{item.date=d;S.proben.push(item)}
     save();closeSheet();render();toast(item.sent?'Gesichert und für die Schüler-App vorgemerkt':'Gesichert');
-  }else if(sheetMode==='mods'){S.modOff=[...document.querySelectorAll('[data-mod]')].filter(c=>!c.checked&&c.dataset.mod!=='heute').map(c=>c.dataset.mod);save();closeSheet();render();toast('Module angepasst');
+  }else if(sheetMode==='mods'){const ms=[...document.querySelectorAll('#modList [data-mod]')];S.modOrder=modResetFlag?[]:ms.map(c=>c.dataset.mod);modResetFlag=false;S.modOff=[...new Set([...(S.modOff||[]).filter(k=>!ms.some(c=>c.dataset.mod===k)),...ms.filter(c=>!c.checked&&c.dataset.mod!=='heute').map(c=>c.dataset.mod)])];save();closeSheet();render();toast('Module angepasst');
   }else if(sheetMode==='ha'){if(haSave()){closeSheet();render()}
   }else if(sheetMode==='pr'){if(prSave()){closeSheet();render();prAsk(prLastId)}
   }else if(sheetMode==='zgcfg'){if(zgCfgSave()){closeSheet();render()}
@@ -4144,6 +4151,8 @@ document.addEventListener('click',e=>{
   if(v){if(sheetMode==='more')closeSheet();view=v.dataset.view;try{history.replaceState(null,'','#'+view)}catch(_){location.hash=view}render();document.getElementById('main').scrollTop=0;return}
   const a=e.target.closest('[data-act]');if(!a)return;
   const act=a.dataset.act,id=Number(a.dataset.id);
+  if(act==='mod-up'||act==='mod-down'){e.preventDefault();const r=a.closest('.modrow'),sib=act==='mod-up'?r.previousElementSibling:r.nextElementSibling;if(sib){if(act==='mod-up')r.parentNode.insertBefore(r,sib);else r.parentNode.insertBefore(sib,r);a.focus()}modResetFlag=false;return}
+  if(act==='mod-reset'){e.preventDefault();modResetFlag=true;toast('Standard-Reihenfolge wird mit „Fertig“ übernommen');return}
   if(act==='side-toggle'){sideToggle();return}
   if(act==='gh-open'){closeSheet();setTimeout(()=>openSheet('gh',null),50);return}
   if(act==='gh-badge'){openSheet('gh',null);return}
