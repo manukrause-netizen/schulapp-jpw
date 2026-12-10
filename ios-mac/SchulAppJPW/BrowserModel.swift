@@ -13,7 +13,7 @@ final class BrowserModel: NSObject, ObservableObject, Identifiable, WKNavigation
     @Published private(set) var canGoForward = false
     @Published private(set) var isLoading = false
     @Published private(set) var progress = 0.0
-    /// iPad/iPhone: Fenster, das diese Seite selbst geöffnet hat (z. B. Anmelde-Fenster).
+    /// Fenster, das diese Seite selbst geöffnet hat (z. B. Anmelde-Fenster). Erscheint im selben Fenster darüber.
     @Published var child: BrowserModel?
 
     /// Wird aufgerufen, wenn die Seite ihr Fenster schließt (window.close()).
@@ -68,12 +68,8 @@ final class BrowserModel: NSObject, ObservableObject, Identifiable, WKNavigation
     }
 
     private func presentChild(_ model: BrowserModel) {
-        #if os(iOS)
         model.onClose = { [weak self] in self?.child = nil }
         child = model
-        #else
-        AppModel.shared.present(model)
-        #endif
     }
 
     // MARK: Navigation

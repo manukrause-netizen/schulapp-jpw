@@ -35,20 +35,20 @@ struct BrowserView: View {
             BrowserView(model: child) { model.child = nil }
         }
         #else
-        WebViewContainer(webView: model.webView)
-            .overlay(alignment: .top) { progressBar }
-            .frame(minWidth: 600, minHeight: 400)
-            .navigationTitle(model.displayTitle)
-            .toolbar {
-                ToolbarItemGroup(placement: .navigation) {
-                    backButton
-                    forwardButton
-                }
-                ToolbarItemGroup(placement: .primaryAction) {
-                    reloadButton
-                    safariButton
-                }
+        ZStack {
+            VStack(spacing: 0) {
+                macBar
+                Divider()
+                WebViewContainer(webView: model.webView)
+                    .overlay(alignment: .top) { progressBar }
             }
+            .opacity(model.child == nil ? 1 : 0)
+            .disabled(model.child != nil)
+            if let child = model.child {
+                BrowserView(model: child) { model.child = nil }
+                    .background(Color(nsColor: .windowBackgroundColor))
+            }
+        }
         #endif
     }
 
@@ -84,37 +84,26 @@ struct BrowserView: View {
     private var safariButton: some View {
         Button { model.openCurrentPageInSafari() } label: { Label("In Safari öffnen", systemImage: "safari") }
     }
-}
 
-#if os(macOS)
-/// Eigenes Fenster für den In-App-Browser auf dem Mac. Mehrere Fenster lassen sich zu Tabs zusammenfassen.
-@MainActor
-final class BrowserWindowController: NSWindowController, NSWindowDelegate {
-    var onClose: (() -> Void)?
-    private let model: BrowserModel
-
-    init(model: BrowserModel) {
-        self.model = model
-        let host = NSHostingController(rootView: BrowserView(model: model, close: {}))
-        host.sceneBridgingOptions = [.title, .toolbars]
-        let window = NSWindow(contentViewController: host)
-        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-        window.toolbarStyle = .unified
-        window.tabbingMode = .preferred
-        window.tabbingIdentifier = "SchulAppBrowser"
-        window.isReleasedWhenClosed = false
-        window.setContentSize(NSSize(width: 1100, height: 780))
-        window.center()
-        super.init(window: window)
-        window.delegate = self
+    #if os(macOS)
+    /// Leiste über der Seite (Mac): Fertig, Vor/Zurück, Titel, Neu laden, Safari.
+    private var macBar: some View {
+        HStack(spacing: 12) {
+            Button("Fertig", action: close)
+                .keyboardShortcut(.cancelAction)
+            backButton.labelStyle(.iconOnly)
+            forwardButton.labelStyle(.iconOnly)
+            Text(model.displayTitle)
+                .font(.headline)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: .infinity)
+            reloadButton.labelStyle(.iconOnly)
+            safariButton.labelStyle(.iconOnly)
+        }
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
     }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) wird nicht unterstützt") }
-
-    func windowWillClose(_ notification: Notification) {
-        model.webView.stopLoading()
-        onClose?()
-    }
+    #endif
 }
-#endif

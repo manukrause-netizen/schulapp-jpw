@@ -43,7 +43,16 @@ struct MainView: View {
                 BrowserView(model: model) { app.closeBrowser(model) }
             }
         #else
-        WebViewContainer(webView: app.mainWeb.webView)
+        // Mac: Direktlinks öffnen im selben Fenster über der Lehrer-App (keine neuen Fenster).
+        ZStack {
+            WebViewContainer(webView: app.mainWeb.webView)
+            if let browser = app.browser {
+                BrowserView(model: browser) { app.closeBrowser(browser) }
+                    .background(Color(nsColor: .windowBackgroundColor))
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.15), value: app.browser != nil)
         #endif
     }
 }
