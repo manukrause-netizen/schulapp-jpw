@@ -25,6 +25,22 @@ struct QuickLink: Identifiable, Equatable {
         }
     }
 
+    /// Kurzer Name unter dem Symbol in der Leiste.
+    var shortName: String {
+        switch id {
+        case "sm": return "Schulmanager"
+        case "dash": return "Dashboard"
+        case "drive": return "Drive"
+        case "mail": return "Mail"
+        case "messenger": return "Messenger"
+        case "ais": return "AIS.chat"
+        case "lernplattform": return "Lernplattform"
+        case "pdf": return "PDF"
+        case "lernaufgaben": return "Lernaufgaben"
+        default: return name
+        }
+    }
+
     var letter: String { String(name.trimmingCharacters(in: .whitespaces).prefix(1)).uppercased() }
 
     /// Liest die Direktlinks so aus der Lehrer-App, wie sie im Schnellzugriff erscheinen.

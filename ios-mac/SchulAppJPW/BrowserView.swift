@@ -78,7 +78,7 @@ struct TabStrip: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
-                AppTile(name: "SchulApp", isSelected: app.selected == nil, isOpen: false,
+                AppTile(label: "SchulApp", name: "SchulApp", isSelected: app.selected == nil, isOpen: false,
                         badge: nil, dot: false, onSelect: { app.showApp() }) {
                     Image("SchulAppLogo").resizable().scaledToFill()
                 }
@@ -88,21 +88,21 @@ struct TabStrip: View {
                     Button("Gespeicherte Anmeldedaten löschen", role: .destructive) { CredentialStore.deleteAll() }
                 }
                 if !app.quickLinks.isEmpty {
-                    Divider().frame(height: 22)
+                    Divider().frame(height: 30)
                 }
                 ForEach(app.quickLinks) { link in
                     if let tab = app.tab(for: link) {
-                        OpenTile(model: tab, isSelected: app.selected === tab) { LinkIcon(link: link) }
+                        OpenTile(model: tab, label: link.shortName, isSelected: app.selected === tab) { LinkIcon(link: link) }
                     } else {
-                        AppTile(name: link.name, isSelected: false, isOpen: false, badge: nil, dot: false,
+                        AppTile(label: link.shortName, name: link.name, isSelected: false, isOpen: false, badge: nil, dot: false,
                                 onSelect: { app.open(link) }) { LinkIcon(link: link) }
                     }
                 }
                 let others = app.otherTabs
                 if !others.isEmpty {
-                    Divider().frame(height: 22)
+                    Divider().frame(height: 30)
                     ForEach(others) { tab in
-                        OpenTile(model: tab, isSelected: app.selected === tab) { PageIcon(model: tab) }
+                        OpenTile(model: tab, label: tab.icon.name, isSelected: app.selected === tab) { PageIcon(model: tab) }
                     }
                 }
             }
@@ -146,11 +146,12 @@ private struct PageIcon: View {
 private struct OpenTile<Icon: View>: View {
     @EnvironmentObject private var app: AppModel
     @ObservedObject var model: BrowserModel
+    let label: String
     let isSelected: Bool
     @ViewBuilder let icon: () -> Icon
 
     var body: some View {
-        AppTile(name: model.displayTitle, isSelected: isSelected, isOpen: true, badge: model.unread,
+        AppTile(label: label, name: model.displayTitle, isSelected: isSelected, isOpen: true, badge: model.unread,
                 dot: model.hasActivity, onSelect: { app.select(model) }, content: icon)
             .contextMenu {
                 Button("Neu laden") { model.webView.reload() }
@@ -160,8 +161,11 @@ private struct OpenTile<Icon: View>: View {
     }
 }
 
-/// Kleines quadratisches App-Symbol mit rotem Zähler. Darunter: Strich = angezeigt, Punkt = geöffnet.
+/// Kleines quadratisches App-Symbol mit rotem Zähler und Namen darunter. Ganz unten: Strich = angezeigt, Punkt = geöffnet.
 private struct AppTile<Content: View>: View {
+    /// Kurzer Name unter dem Symbol.
+    let label: String
+    /// Ausführlicher Name (Hinweis beim Darüberfahren, Bedienungshilfen).
     let name: String
     let isSelected: Bool
     let isOpen: Bool
@@ -173,7 +177,7 @@ private struct AppTile<Content: View>: View {
     private let size: CGFloat = 28
 
     var body: some View {
-        VStack(spacing: 3) {
+        VStack(spacing: 2) {
             content()
                 .frame(width: size, height: size)
                 .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
@@ -183,6 +187,12 @@ private struct AppTile<Content: View>: View {
                                       lineWidth: isSelected ? 2 : 0.5)
                 )
                 .overlay(alignment: .topTrailing) { badgeView.offset(x: 6, y: -5) }
+            Text(label)
+                .font(.system(size: 9.5, weight: isSelected ? .semibold : .regular))
+                .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: 66)
             Capsule()
                 .fill(isSelected ? Color.accentColor : (isOpen ? Color.secondary : Color.clear))
                 .frame(width: isSelected ? 12 : 4, height: 3)
