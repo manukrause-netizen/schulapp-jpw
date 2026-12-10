@@ -73,6 +73,30 @@ enum WebDialogs {
         #endif
     }
 
+    /// Auswahl mit mehreren Knöpfen. done bekommt die Nummer des gewählten Knopfes (0 = erster).
+    static func choose(_ title: String, info: String, buttons: [String], in webView: WKWebView,
+                       done: @escaping (Int) -> Void) {
+        #if os(iOS)
+        guard let vc = webView.topViewController else { done(buttons.count - 1); return }
+        let a = UIAlertController(title: title, message: info, preferredStyle: .alert)
+        for (index, label) in buttons.enumerated() {
+            a.addAction(UIAlertAction(title: label, style: index == 1 ? .cancel : (index == 2 ? .destructive : .default)) { _ in done(index) })
+        }
+        vc.present(a, animated: true)
+        #else
+        let a = NSAlert()
+        a.messageText = title
+        a.informativeText = info
+        buttons.forEach { a.addButton(withTitle: $0) }
+        let map: (NSApplication.ModalResponse) -> Int = { $0.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue }
+        if let window = webView.window {
+            a.beginSheetModal(for: window) { done(map($0)) }
+        } else {
+            done(map(a.runModal()))
+        }
+        #endif
+    }
+
     #if os(macOS)
     /// Dateiauswahl für <input type="file"> (Logo, Sicherung einspielen, Bilder im Whiteboard).
     static func openPanel(_ parameters: WKOpenPanelParameters, in webView: WKWebView, done: @escaping ([URL]?) -> Void) {

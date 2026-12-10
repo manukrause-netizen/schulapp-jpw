@@ -22,6 +22,10 @@
 		232EDFF1D035B6097818761E /* BrowserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51E2BE0140D42049F5593C6E /* BrowserView.swift */; };
 		2FADF68F2F931D64E1E5C8B2 /* AustTool.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27CBFC3667BF4A3817D08D3 /* AustTool.swift */; };
 		587F593350A2E4FCAEE9790E /* UnreadWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 334112122EF97CE056B58A9A /* UnreadWatcher.swift */; };
+		A2BC8C55903D8596DABAB6E2 /* ServiceIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CC9D599314A1B940A4090C0 /* ServiceIcon.swift */; };
+		A593EAD2ACCA9DECF5E003C2 /* SessionKeeper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AA0DF835A8166699B1FA0AC /* SessionKeeper.swift */; };
+		8D8C78FC3F0542BB9E10D963 /* CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FF7C7F33790B0FC009EC797 /* CredentialStore.swift */; };
+		F9457670E643D818FD0D8F0A /* LoginAutofill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92DDD6432563E597E1BA21F5 /* LoginAutofill.swift */; };
 		6EEEE39B1AB4355FA617C29C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 926215B008EBBA578C8620F6 /* Assets.xcassets */; };
 		D741F6C5FDFEC1152D52575E /* index.html in Resources */ = {isa = PBXBuildFile; fileRef = 99EAAE5B084356F2F2A8E3C1 /* index.html */; };
 /* End PBXBuildFile section */
@@ -42,6 +46,10 @@
 		51E2BE0140D42049F5593C6E /* BrowserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserView.swift; sourceTree = "<group>"; };
 		A27CBFC3667BF4A3817D08D3 /* AustTool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AustTool.swift; sourceTree = "<group>"; };
 		334112122EF97CE056B58A9A /* UnreadWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnreadWatcher.swift; sourceTree = "<group>"; };
+		9CC9D599314A1B940A4090C0 /* ServiceIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceIcon.swift; sourceTree = "<group>"; };
+		0AA0DF835A8166699B1FA0AC /* SessionKeeper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionKeeper.swift; sourceTree = "<group>"; };
+		0FF7C7F33790B0FC009EC797 /* CredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CredentialStore.swift; sourceTree = "<group>"; };
+		92DDD6432563E597E1BA21F5 /* LoginAutofill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginAutofill.swift; sourceTree = "<group>"; };
 		926215B008EBBA578C8620F6 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		99EAAE5B084356F2F2A8E3C1 /* index.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; name = index.html; path = ../index.html; sourceTree = SOURCE_ROOT; };
 		EB41F43E31E257C305C964EE /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
@@ -87,6 +95,10 @@
 				51E2BE0140D42049F5593C6E /* BrowserView.swift */,
 				A27CBFC3667BF4A3817D08D3 /* AustTool.swift */,
 				334112122EF97CE056B58A9A /* UnreadWatcher.swift */,
+				9CC9D599314A1B940A4090C0 /* ServiceIcon.swift */,
+				0AA0DF835A8166699B1FA0AC /* SessionKeeper.swift */,
+				0FF7C7F33790B0FC009EC797 /* CredentialStore.swift */,
+				92DDD6432563E597E1BA21F5 /* LoginAutofill.swift */,
 				926215B008EBBA578C8620F6 /* Assets.xcassets */,
 			);
 			path = SchulAppJPW;
@@ -192,6 +204,10 @@
 				232EDFF1D035B6097818761E /* BrowserView.swift in Sources */,
 				2FADF68F2F931D64E1E5C8B2 /* AustTool.swift in Sources */,
 				587F593350A2E4FCAEE9790E /* UnreadWatcher.swift in Sources */,
+				A2BC8C55903D8596DABAB6E2 /* ServiceIcon.swift in Sources */,
+				A593EAD2ACCA9DECF5E003C2 /* SessionKeeper.swift in Sources */,
+				8D8C78FC3F0542BB9E10D963 /* CredentialStore.swift in Sources */,
+				F9457670E643D818FD0D8F0A /* LoginAutofill.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -6,9 +6,9 @@ Dieser Ordner enthält ein Xcode-Projekt, das die Lehrer-App (`index.html` im Ha
 
 | | Web-App (Web Clip / Dock) | Native App |
 |---|---|---|
-| Schulmanager, Mail, Moodle, Messenger … | Mac: öffnet immer Safari | öffnet als **Tab in der App** (Tableiste oben: „SchulApp“ zuerst, jede Seite bleibt geladen, Tippen wechselt, ✕ schließt; derselbe Dienst nutzt seinen Tab wieder) |
+| Schulmanager, Mail, Moodle, Messenger … | Mac: öffnet immer Safari | öffnet **in der App**: oben eine Leiste mit quadratischen App-Symbolen (SchulApp zuerst, dann jeder geöffnete Dienst in seiner Schnellzugriff-Farbe). Jeder Dienst bleibt geladen, Tippen wechselt, ✕ in der Leiste oder gedrückt halten → „Schließen“ |
 | ByCS-Drive und „In PDF umwandeln“ | Safari | ebenfalls als **Tab**. Im ByCS-Drive-Tab gibt es oben den Knopf **„Austeilen“**: Er startet das Austeiltool direkt, ganz ohne Lesezeichen. |
-| Anmeldungen in den Diensten | bleiben in Safari | bleiben in der App gespeichert |
+| Anmeldungen in den Diensten | bleiben in Safari | bleiben 7 Tage erhalten, auch nach dem Beenden. Auf Wunsch merkt sich die App die Anmeldedaten im Schlüsselbund und trägt sie automatisch ein. |
 | Daten der Lehrer-App (localStorage) | im Browser | dauerhaft in der App |
 | Exporte (PDF, CSV, Sicherung) | Download | iPad: Teilen-Blatt („In Dateien sichern“), Mac: „Sichern“-Dialog |
 | Ohne Internet | lädt nicht | App startet, Dienste und Synchronisation brauchen Internet |
@@ -84,6 +84,7 @@ Die Standardwerte stehen in `SchulAppJPW/AppConfig.swift`.
 - **Internet nötig für:** PDF-Export, QR-Codes und Silbentrennung (Bausteine werden aus dem Netz nachgeladen), Schulmanager & Co., Synchronisation.
 - **Anmeldelink per Dienstmail:** Ein Link aus der Mail öffnet den Browser, nicht die App. In der App deshalb den **Code** aus der Mail eingeben.
 - **Benachrichtigungen:** Webseiten in der App können keine Push-Mitteilungen schicken (Apple-Vorgabe). Für Mitteilungen die Schulmanager- und Messenger-App bzw. Apple Mail nutzen. Solange die SchulApp offen ist, zeigt ein Tab einen roten Zähler, wenn die Seite ungelesene Nachrichten im Titel meldet (z. B. „(3) Posteingang“). Auf dem Mac steht die Summe zusätzlich am Dock-Symbol.
+- **Anmeldedaten:** Nach der ersten Anmeldung fragt die App „Anmeldedaten merken?“. Gespeichert wird nur im Schlüsselbund dieses Geräts, die Webseiten selbst kommen nicht an die Daten. Löschen: SchulApp-Symbol oben gedrückt halten (Mac: Rechtsklick) → „Gespeicherte Anmeldedaten löschen“.
 - **Schüler-App:** bleibt unverändert Web Clip. Die Hülle ließe sich später für `schueler.html` wiederverwenden.
 - **Datenschutz:** Die App sendet nichts zusätzlich. Daten liegen wie bisher lokal auf dem Gerät bzw. gehen nur über `sync.php`.
 

@@ -23,6 +23,12 @@ enum WebConfig {
         config.websiteDataStore = .default()
         config.applicationNameForUserAgent = applicationName
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
+        // Anmeldedaten merken und ausfüllen (eigene Skript-Welt, die Webseite sieht die Daten nicht).
+        config.userContentController.addScriptMessageHandler(
+            LoginAutofill.shared, contentWorld: LoginAutofill.world, name: LoginAutofill.handlerName)
+        config.userContentController.addUserScript(
+            WKUserScript(source: LoginAutofill.script, injectionTime: .atDocumentEnd,
+                         forMainFrameOnly: false, in: LoginAutofill.world))
         // Zähler für ungelesene Nachrichten (Outlook im Web).
         config.userContentController.add(UnreadWatcher.shared, name: UnreadWatcher.handlerName)
         config.userContentController.addUserScript(

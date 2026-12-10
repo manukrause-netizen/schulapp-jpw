@@ -59,6 +59,14 @@ final class AppModel: ObservableObject {
         updateBadge()
     }
 
+    /// Schließt alle geöffneten Dienste.
+    func closeAll() {
+        tabs.forEach { $0.webView.stopLoading() }
+        tabs.removeAll()
+        selected = nil
+        updateBadge()
+    }
+
     /// Summe der ungelesenen Nachrichten aller Tabs.
     var totalUnread: Int { tabs.reduce(0) { $0 + ($1.unread ?? 0) } }
 

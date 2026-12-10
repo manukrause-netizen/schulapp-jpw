@@ -35,6 +35,7 @@ struct SchulAppJPWApp: App {
 /// Alle Tabs bleiben geladen, auch wenn gerade ein anderer angezeigt wird.
 struct MainView: View {
     @EnvironmentObject private var app: AppModel
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         VStack(spacing: 0) {
@@ -47,7 +48,7 @@ struct MainView: View {
                     .opacity(app.selected == nil ? 1 : 0)
                     .disabled(app.selected != nil)
                 ForEach(app.tabs) { tab in
-                    BrowserView(model: tab) { app.showApp() }
+                    BrowserView(model: tab) { app.close(tab) }
                         .opacity(app.selected === tab ? 1 : 0)
                         .disabled(app.selected !== tab)
                 }
@@ -56,6 +57,10 @@ struct MainView: View {
             // Ohne Tableiste nutzt die Lehrer-App die ganze Fläche (sie beachtet die Ränder selbst).
             .ignoresSafeArea(.container, edges: app.tabs.isEmpty ? .all : [.horizontal, .bottom])
             #endif
+        }
+        // Anmeldungen der Schul-Dienste sichern, bevor die App in den Hintergrund geht.
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { SessionKeeper.persist() }
         }
     }
 }

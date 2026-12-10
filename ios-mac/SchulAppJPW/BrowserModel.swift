@@ -108,6 +108,9 @@ final class BrowserModel: NSObject, ObservableObject, Identifiable, WKNavigation
         view.load(URLRequest(url: url))
     }
 
+    /// Symbol und Farbe des Dienstes für die Leiste.
+    var icon: ServiceIcon { ServiceIcon.forURL(url) }
+
     var displayTitle: String {
         if !title.isEmpty { return title }
         return webView.url?.host ?? "Wird geladen …"
@@ -181,6 +184,10 @@ final class BrowserModel: NSObject, ObservableObject, Identifiable, WKNavigation
         // 102: Laden abgebrochen, weil der Link woanders geöffnet wird; 204: von einem Plug-in übernommen.
         if ns.domain == "WebKitErrorDomain" && (ns.code == 102 || ns.code == 204) { return }
         webView.loadHTMLString(WebConfig.errorPage(ns.localizedDescription), baseURL: nil)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        SessionKeeper.persist()
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
