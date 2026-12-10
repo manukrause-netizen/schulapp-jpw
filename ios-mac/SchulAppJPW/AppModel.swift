@@ -24,6 +24,8 @@ final class AppModel: ObservableObject {
     @Published var panelExpanded = false
     /// Design „Module“: Breite der Seitenleiste der Lehrer-App (0 = ausgeblendet, z. B. iPhone).
     @Published var sidebarInset: CGFloat = 0
+    /// Design „Module“: Auswahl der Darstellung („…“ neben „Direktlinks“).
+    @Published var showDesignMenu = false
 
     private var refreshTimer: Timer?
 

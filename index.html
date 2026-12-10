@@ -1494,7 +1494,7 @@ function renderNav(){
   let last='',html='';
   MODULES.filter(modOn).forEach((m,i)=>{const g=modGroup(m);if(g!==last){html+=`<li class="navh navrow" style="list-style:none"><span>${g}</span>${i===0?'<button class="link navedit" data-act="mods" aria-label="Module bearbeiten" title="Module bearbeiten"><svg><use href="#i-more"/></svg></button>':''}</li>`;last=g}
     html+=`<li><button data-view="${m.id}" ${m.id===view&&!navQLActive()?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg>${m.name}${m.ready?'':'<span class="soon">folgt</span>'}</button></li>`});
-  const NQ=navQLs();if(NQ.length){html+=`<li class="navh navrow" style="list-style:none"><span>Direktlinks</span></li>`+NQ.map(q=>navQLItem(q)).join('')}
+  const NQ=navQLs();if(NQ.length){html+=`<li class="navh navrow" style="list-style:none"><span>Direktlinks</span><button class="link navedit" data-qlmenu aria-label="Darstellung der App" title="Darstellung der App"><svg><use href="#i-more"/></svg></button></li>`+NQ.map(q=>navQLItem(q)).join('')}
   document.getElementById('nav').innerHTML=html;
   const gk=document.getElementById('gK');if(gk){gk.innerHTML=['alle',...allClasses()].map(c=>`<option value="${c}" ${S.klasse===c?'selected':''}>${c==='alle'?'Alle Klassen':'Klasse '+c}</option>`).join('')}
   const TAB_IDS=['heute','stunden','schueler'],tabs=TAB_IDS.map(id=>MODULES.find(m=>m.id===id)).filter(m=>m&&modOn(m));
@@ -4114,6 +4114,7 @@ function sideApply(){document.body.classList.toggle('sidehide',!!S.sideHidden);i
 function sideToggle(){S.sideHidden=!S.sideHidden;save();sideApply()}
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='\\'){e.preventDefault();sideToggle()}});
 document.addEventListener('click',e=>{
+  if(e.target.closest('[data-qlmenu]')){navPost({menu:1});return}
   const qn=e.target.closest('[data-ql]');
   if(qn){if(sheetMode==='more')closeSheet();if(!navPost({ql:qn.dataset.ql})){const u=qlUrl(qn.dataset.ql);if(u)window.open(u,'_blank')}return}
   const v=e.target.closest('[data-view]');

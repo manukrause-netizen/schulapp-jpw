@@ -6,6 +6,7 @@ import WebKit
 /// Die Seiten bleiben geladen, wenn man zu einem anderen Modul wechselt.
 struct ModulesView: View {
     @EnvironmentObject private var app: AppModel
+    @AppStorage(AppDesign.key) private var design = AppDesign.standard.rawValue
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -32,6 +33,15 @@ struct ModulesView: View {
             }
         }
         .animation(.easeOut(duration: 0.15), value: app.selected?.id)
+        .confirmationDialog("Darstellung der App", isPresented: $app.showDesignMenu, titleVisibility: .visible) {
+            ForEach(AppDesign.allCases) { d in
+                Button(d.title) { design = d.rawValue }
+            }
+            Button("Lehrer-App neu laden") { app.mainWeb.reload() }
+            Button("Alle Dienste schließen", role: .destructive) { app.closeAll() }
+            Button("Gespeicherte Anmeldedaten löschen", role: .destructive) { CredentialStore.deleteAll() }
+            Button("Abbrechen", role: .cancel) {}
+        }
     }
 }
 
@@ -47,6 +57,8 @@ final class NavBridge: NSObject, WKScriptMessageHandler {
             let app = AppModel.shared
             if let id = body["ql"] as? String {
                 app.open(linkID: id)
+            } else if body["menu"] != nil {
+                app.showDesignMenu = true
             } else if body["app"] != nil {
                 app.showApp()
             } else if let side = body["side"] as? NSNumber {
