@@ -1123,7 +1123,7 @@ const ACC=(()=>{
   const st=()=>{try{return JSON.parse(localStorage.getItem(AK)||'{}')||{}}catch(e){return{}}};
   const set=o=>{const n=Object.assign(st(),o);try{localStorage.setItem(AK,JSON.stringify(n))}catch(e){}return n};
   const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  function defUrl(){try{if(!/^https?:/.test(location.protocol))return'';if(/github\.io$|claude|anthropic|usercontent/i.test(location.hostname))return'';return new URL('sync.php',location.href).href}catch(e){return''}}
+  function defUrl(){try{var N=window.SCHULAPP_NATIVE;if(N&&N.server)return N.server;if(!/^https?:/.test(location.protocol))return'';if(/github\.io$|claude|anthropic|usercontent/i.test(location.hostname))return'';return new URL('sync.php',location.href).href}catch(e){return''}}
   let url=defUrl(),busy=false,again=false,t=null,suppress=false,iv=null,started=false,sentTo='';
   const test=()=>!url,on=()=>!!st().sess,mail=()=>st().mail||'';
   function cfg(o){if(o&&o.url&&/^https:\/\//.test(o.url))url=o.url}
@@ -3476,7 +3476,7 @@ XP.zeugnis={t:'Zeugnisse exportieren',opts:[],
 
 /* ===== Automatische Synchronisation über den Schulserver (sync.php) ===== */
 let srvBusy=false,srvAgain=false,srvT=null,srvLastErr='';
-function srvDefUrl(){try{return /^https?:/.test(location.protocol)?new URL('sync.php',location.href).href:''}catch(_){return ''}}
+function srvDefUrl(){try{var N=window.SCHULAPP_NATIVE;if(N&&N.server)return N.server;return /^https?:/.test(location.protocol)?new URL('sync.php',location.href).href:''}catch(_){return ''}}
 function srvCfg(){S.srv=S.srv||{};const c=S.srv;if(!c.id)c.id=(crypto.getRandomValues?Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join(''):String(Date.now())+Math.random().toString(36).slice(2,12));
   if(c.url==null)c.url='';if(c.key==null)c.key='';if(c.on==null)c.on=true;return c}
 const srvUrl=()=>srvCfg().url||srvDefUrl();

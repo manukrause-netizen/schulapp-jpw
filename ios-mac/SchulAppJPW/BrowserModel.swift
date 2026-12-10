@@ -1,0 +1,180 @@
+import Combine
+import Foundation
+import WebKit
+
+/// Ein In-App-Browser für Schulmanager, Mail, Moodle usw.
+/// Anmeldungen bleiben gespeichert, weil alle WebViews denselben Datenspeicher nutzen.
+@MainActor
+final class BrowserModel: NSObject, ObservableObject, Identifiable, WKNavigationDelegate, WKUIDelegate {
+    let webView: WKWebView
+
+    @Published private(set) var title = ""
+    @Published private(set) var canGoBack = false
+    @Published private(set) var canGoForward = false
+    @Published private(set) var isLoading = false
+    @Published private(set) var progress = 0.0
+    /// iPad/iPhone: Fenster, das diese Seite selbst geöffnet hat (z. B. Anmelde-Fenster).
+    @Published var child: BrowserModel?
+
+    /// Wird aufgerufen, wenn die Seite ihr Fenster schließt (window.close()).
+    var onClose: (() -> Void)?
+
+    private let downloads = DownloadHandler()
+    private var observations: [NSKeyValueObservation] = []
+
+    init(webView: WKWebView) {
+        self.webView = webView
+        super.init()
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        webView.allowsBackForwardNavigationGestures = true
+        downloads.webView = webView
+        #if DEBUG
+        webView.isInspectable = true
+        #endif
+        observations = [
+            webView.observe(\.title, options: [.initial, .new]) { [weak self] view, _ in
+                MainActor.assumeIsolated { self?.title = view.title ?? "" }
+            },
+            webView.observe(\.canGoBack, options: [.initial, .new]) { [weak self] view, _ in
+                MainActor.assumeIsolated { self?.canGoBack = view.canGoBack }
+            },
+            webView.observe(\.canGoForward, options: [.initial, .new]) { [weak self] view, _ in
+                MainActor.assumeIsolated { self?.canGoForward = view.canGoForward }
+            },
+            webView.observe(\.isLoading, options: [.initial, .new]) { [weak self] view, _ in
+                MainActor.assumeIsolated { self?.isLoading = view.isLoading }
+            },
+            webView.observe(\.estimatedProgress, options: [.initial, .new]) { [weak self] view, _ in
+                MainActor.assumeIsolated { self?.progress = view.estimatedProgress }
+            }
+        ]
+    }
+
+    convenience init(url: URL) {
+        let view = WKWebView(frame: .zero, configuration: WebConfig.base())
+        self.init(webView: view)
+        view.load(URLRequest(url: url))
+    }
+
+    var displayTitle: String {
+        if !title.isEmpty { return title }
+        return webView.url?.host ?? "Wird geladen …"
+    }
+
+    func openCurrentPageInSafari() {
+        guard let url = webView.url, url.scheme == "https" || url.scheme == "http" else { return }
+        Platform.openInSafari(url)
+    }
+
+    private func presentChild(_ model: BrowserModel) {
+        #if os(iOS)
+        model.onClose = { [weak self] in self?.child = nil }
+        child = model
+        #else
+        AppModel.shared.present(model)
+        #endif
+    }
+
+    // MARK: Navigation
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if navigationAction.shouldPerformDownload {
+            decisionHandler(.download)
+            return
+        }
+        guard let url = navigationAction.request.url else {
+            decisionHandler(.allow)
+            return
+        }
+        let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? true
+        switch LinkPolicy.route(url) {
+        case .safari(let target) where isMainFrame:
+            Platform.openInSafari(target)
+            decisionHandler(.cancel)
+        case .system(let target):
+            Platform.openExternally(target)
+            decisionHandler(.cancel)
+        case .app:
+            decisionHandler(.cancel)
+        default:
+            decisionHandler(.allow)
+        }
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
+                 decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        decisionHandler(navigationResponse.canShowMIMEType ? .allow : .download)
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        download.delegate = downloads
+    }
+
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        download.delegate = downloads
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        let ns = error as NSError
+        if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled { return }
+        // 102: Laden abgebrochen, weil der Link woanders geöffnet wird; 204: von einem Plug-in übernommen.
+        if ns.domain == "WebKitErrorDomain" && (ns.code == 102 || ns.code == 204) { return }
+        webView.loadHTMLString(WebConfig.errorPage(ns.localizedDescription), baseURL: nil)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        webView.reload()
+    }
+
+    // MARK: Neue Fenster
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        guard let url = navigationAction.request.url else { return nil }
+        switch LinkPolicy.route(url) {
+        case .safari(let target):
+            Platform.openInSafari(target)
+            return nil
+        case .system(let target):
+            Platform.openExternally(target)
+            return nil
+        case .app:
+            return nil
+        case .inApp, .inline:
+            let model = BrowserModel(webView: WKWebView(frame: .zero, configuration: configuration))
+            presentChild(model)
+            return model.webView
+        }
+    }
+
+    func webViewDidClose(_ webView: WKWebView) {
+        onClose?()
+    }
+
+    // MARK: Dialoge
+
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        WebDialogs.alert(message, in: webView, done: completionHandler)
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        WebDialogs.confirm(message, in: webView, done: completionHandler)
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String,
+                 defaultText: String?, initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping (String?) -> Void) {
+        WebDialogs.prompt(prompt, defaultText: defaultText, in: webView, done: completionHandler)
+    }
+
+    #if os(macOS)
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        WebDialogs.openPanel(parameters, in: webView, done: completionHandler)
+    }
+    #endif
+}

@@ -5,6 +5,7 @@ Lehrer-App und Schüler-App der Johann-Peter-Wagner-Mittelschule Theres.
 - `index.html` – Lehrer-App: https://manukrause-netizen.github.io/schulapp-jpw/
 - `schueler.html` – Schüler-App „Mein Hausaufgabenheft“: https://manukrause-netizen.github.io/schulapp-jpw/schueler.html
 - `pdf.html` – In PDF umwandeln (Word, Excel, Bilder, Text → PDF), mit Speichern in ByCS-Drive über das Austeil-Lesezeichen: https://manukrause-netizen.github.io/schulapp-jpw/pdf.html
+- `ios-mac/` – Xcode-Projekt: die Lehrer-App als native App für iPad, iPhone und Mac (Anleitung in `ios-mac/README.md`)
 
 Hinweise
 
