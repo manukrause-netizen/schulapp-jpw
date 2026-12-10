@@ -56,7 +56,11 @@ final class NavBridge: NSObject, WKScriptMessageHandler {
         MainActor.assumeIsolated {
             let app = AppModel.shared
             if let id = body["ql"] as? String {
-                app.open(linkID: id)
+                if id == "sm", let section = body["sec"] as? String, let key = body["key"] as? String {
+                    app.openSchulmanager(section: section, key: key)
+                } else {
+                    app.open(linkID: id)
+                }
             } else if body["menu"] != nil {
                 app.showDesignMenu = true
             } else if body["app"] != nil {

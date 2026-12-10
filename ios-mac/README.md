@@ -17,10 +17,10 @@ Am Code der Web-App ändert sich fast nichts. Die App meldet sich bei der Web-Ap
 
 ## Drei Designs
 
-- **Module (Standard):** Jeder Direktlink ist ein eigenes Modul in der Seitenleiste der Lehrer-App (Abschnitt „Direktlinks“ unter den Modulen, mit roten Zählern). Ein Tipp öffnet den Dienst rechts neben der Seitenleiste wie jedes andere Modul; wechselt man das Modul, bleibt der Dienst im Hintergrund geladen. Auf dem iPhone stehen die Direktlinks unter „Weitere“.
+- **Module (Standard):** Alles steht als normales Modul in der Seitenleiste der Lehrer-App: oben Heute, **Klassenbuch** (eigener Stundenplan; eine Stunde antippen öffnet das Schulmanager-Klassenbuch), die Schulmanager-Bereiche **Nachrichten, Elternbriefe, Fehlzeiten, Beurlaubung**, dann Kalender (Spiegelung des Schulmanager-Kalenders) und die übrigen Module; darunter ohne eigene Überschrift ByCS-Dashboard, ByCS-Drive, ByCS-Mail, ByCS-Messenger, AIS.chat, ByCS-Lernplattform und PDF mit eigenen Symbolen und roten Zählern. Ein Dienst öffnet rechts neben der Seitenleiste und bleibt geladen, wenn man das Modul wechselt. Die Schulmanager-Bereiche teilen sich eine Anmeldung; die App lädt die Schulmanager-Startseite und tippt den passenden Menüpunkt an (heißt ein Menüpunkt im Schulmanager einmal anders, in `SM_MODS` in `index.html` anpassen). Auf dem iPhone steht alles unter „Weitere“. Darstellung wählen: Einstellungen → „Design wählen …“.
 - **Dock und Widgets:** Die Direktlinks stehen unten in einem schwebenden Glas-Dock. Ein Dienst öffnet sich als schwebendes Fenster über der Lehrer-App (Knöpfe: Ausblenden, Zurück/Vor, Neu laden, Austeilen bei ByCS-Drive, Vergrößern, „…“ mit Safari/Schließen). Ausgeblendete Fenster bleiben geladen; Esc oder ein Tipp daneben blendet aus, ⌘W schließt den Dienst. Der Knopf **„Widgets“** zeigt alle Dienste als Widgets mit Zählern für ByCS-Mail und ByCS-Messenger.
 - **Klassisch:** das erste Design mit Leiste oben und Tabs im ganzen Fenster.
-- Umschalten: im Design „Module“ über „…“ neben „Direktlinks“; sonst SchulApp-Symbol gedrückt halten bzw. Rechtsklick → „Design“, auf dem Mac auch im Menü „Darstellung“. Alle Funktionen gibt es in allen Designs.
+- Umschalten: im Design „Module“ unter Einstellungen → „Design wählen …“; sonst SchulApp-Symbol gedrückt halten bzw. Rechtsklick → „Design“, auf dem Mac auch im Menü „Darstellung“. Alle Funktionen gibt es in allen Designs.
 
 ## Einmalig: App auf dem Mac bauen und starten
 

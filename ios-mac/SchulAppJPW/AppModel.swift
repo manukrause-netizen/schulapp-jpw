@@ -24,6 +24,8 @@ final class AppModel: ObservableObject {
     @Published var panelExpanded = false
     /// Design „Module“: Breite der Seitenleiste der Lehrer-App (0 = ausgeblendet, z. B. iPhone).
     @Published var sidebarInset: CGFloat = 0
+    /// Design „Module“: angezeigter Schulmanager-Bereich (z. B. „sm-fehlzeiten“), nil = Klassenbuch.
+    private var smKey: String?
     /// Design „Module“: Auswahl der Darstellung („…“ neben „Direktlinks“).
     @Published var showDesignMenu = false
 
@@ -49,6 +51,7 @@ final class AppModel: ObservableObject {
 
     /// Direktlink aus der Leiste: offenen Dienst anzeigen oder neu öffnen.
     func open(_ link: QuickLink) {
+        if link.id == "sm" { smKey = nil }
         if let tab = tab(for: link) {
             selected = tab
             return
@@ -68,6 +71,7 @@ final class AppModel: ObservableObject {
     /// Link aus der Lehrer-App. Ist derselbe Dienst schon offen, wird er dort geöffnet.
     func openInApp(_ url: URL) {
         let link = matchingLink(url)
+        if link?.id == "sm" { smKey = nil }
         if let link, let tab = tab(for: link) {
             tab.webView.load(URLRequest(url: url))
             selected = tab
@@ -119,6 +123,29 @@ final class AppModel: ObservableObject {
         syncNav()
     }
 
+    /// Schulmanager-Bereich als eigenes Modul (Nachrichten, Elternbriefe, Fehlzeiten, Beurlaubung).
+    func openSchulmanager(section: String, key: String) {
+        guard let link = quickLinks.first(where: { $0.id == "sm" }) else {
+            open(linkID: "sm")
+            return
+        }
+        var start = URLComponents()
+        start.scheme = link.url.scheme ?? "https"
+        start.host = link.url.host ?? "login.schulmanager-online.de"
+        start.path = "/"
+        let startURL = start.url ?? link.url
+        smKey = key
+        if let tab = tab(for: link) {
+            tab.openMenuItem(section, start: startURL)
+            selected = tab
+            syncNav()
+        } else {
+            let model = BrowserModel(url: startURL)
+            present(model, linkID: "sm")
+            model.openMenuItem(section, start: startURL, load: false)
+        }
+    }
+
     /// Direktlink per ID öffnen (Seitenleiste der Lehrer-App im Design „Module“).
     func open(linkID: String) {
         if let link = quickLinks.first(where: { $0.id == linkID }) {
@@ -138,7 +165,8 @@ final class AppModel: ObservableObject {
     /// Teilt der Lehrer-App mit, welcher Direktlink gerade angezeigt wird und welche Zähler es gibt.
     func syncNav() {
         let modules = AppDesign.current == .modules
-        let active: String? = modules ? selected?.linkID : nil
+        var active: String? = modules ? selected?.linkID : nil
+        if active == "sm", let smKey { active = smKey }
         var badge: [String: Any] = [:]
         for tab in tabs {
             guard let id = tab.linkID else { continue }

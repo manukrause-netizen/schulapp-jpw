@@ -191,6 +191,40 @@ final class BrowserModel: NSObject, ObservableObject, Identifiable, WKNavigation
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         SessionKeeper.persist()
+        if let label = pendingMenuLabel { runMenuClick(label) }
+    }
+
+    // MARK: Bereich im Schulmanager öffnen
+
+    /// Menüpunkt, der nach dem Laden angetippt werden soll (z. B. „Fehlzeiten“).
+    private var pendingMenuLabel: String?
+
+    /// Öffnet einen Bereich einer Web-App über ihren Menüpunkt: Startseite laden, dann den
+    /// Eintrag mit genau diesem Namen antippen. So braucht die App keine internen Adressen zu kennen.
+    func openMenuItem(_ label: String, start: URL, load: Bool = true) {
+        pendingMenuLabel = label
+        if load { webView.load(URLRequest(url: start)) }
+        runMenuClick(label)
+    }
+
+    private func runMenuClick(_ label: String) {
+        guard let data = try? JSONSerialization.data(withJSONObject: [label]),
+              let json = String(data: data, encoding: .utf8) else { return }
+        let script = """
+        (function(label){var t0=Date.now();
+          function norm(t){return (t||'').replace(/\\s+/g,' ').trim()}
+          function find(){var sels=['a','button','[role=menuitem]','[role=button]'];
+            for(var k=0;k<sels.length;k++){var els=document.querySelectorAll(sels[k]);
+              for(var i=0;i<els.length;i++){if(norm(els[i].textContent)===label)return els[i]}}return null}
+          function tick(){var e=find();if(e){e.click();return}if(Date.now()-t0<15000)setTimeout(tick,300)}
+          setTimeout(tick,200)})(\(json)[0])
+        """
+        webView.evaluateJavaScript(script) { [weak self] _, _ in
+            MainActor.assumeIsolated {
+                // Nach einem vollständigen Laden einmal erledigt.
+                if self?.webView.isLoading == false { self?.pendingMenuLabel = nil }
+            }
+        }
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
