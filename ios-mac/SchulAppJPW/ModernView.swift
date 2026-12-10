@@ -2,17 +2,29 @@ import SwiftUI
 
 /// Umschaltbare Darstellung der App. „Klassisch“ ist das bisherige Design mit Leiste oben.
 enum AppDesign: String, CaseIterable, Identifiable {
+    /// Jeder Direktlink ist ein Modul in der Seitenleiste der Lehrer-App (Standard).
+    case modules = "module"
     case modern = "neu"
     case classic = "klassisch"
 
     static let key = "SchulAppDesign"
+    static let standard = AppDesign.modules
+    static var current: AppDesign {
+        AppDesign(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? standard
+    }
     var id: String { rawValue }
-    var title: String { self == .modern ? "Neu (Dock und Widgets)" : "Klassisch (Leiste oben)" }
+    var title: String {
+        switch self {
+        case .modules: return "Module (Direktlinks in der Seitenleiste)"
+        case .modern: return "Dock und Widgets"
+        case .classic: return "Klassisch (Leiste oben)"
+        }
+    }
 }
 
 /// Auswahl der Darstellung – im Kontextmenü des SchulApp-Symbols und auf dem Mac im Menü „Darstellung“.
 struct DesignPicker: View {
-    @AppStorage(AppDesign.key) private var design = AppDesign.modern.rawValue
+    @AppStorage(AppDesign.key) private var design = AppDesign.standard.rawValue
 
     var body: some View {
         Picker("Design", selection: $design) {

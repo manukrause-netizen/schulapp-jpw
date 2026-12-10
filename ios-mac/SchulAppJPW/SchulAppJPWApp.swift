@@ -38,16 +38,17 @@ struct SchulAppJPWApp: App {
 struct MainView: View {
     @EnvironmentObject private var app: AppModel
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage(AppDesign.key) private var design = AppDesign.modern.rawValue
+    @AppStorage(AppDesign.key) private var design = AppDesign.standard.rawValue
 
     var body: some View {
         Group {
-            if design == AppDesign.classic.rawValue {
-                ClassicView()
-            } else {
-                ModernView()
+            switch AppDesign(rawValue: design) ?? AppDesign.standard {
+            case .modules: ModulesView()
+            case .modern: ModernView()
+            case .classic: ClassicView()
             }
         }
+        .onChange(of: design) { _, _ in app.syncNav() }
         // Anmeldungen der Schul-Dienste sichern, bevor die App in den Hintergrund geht.
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { SessionKeeper.persist() }

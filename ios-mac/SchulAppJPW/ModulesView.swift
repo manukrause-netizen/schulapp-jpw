@@ -1,0 +1,61 @@
+import SwiftUI
+import WebKit
+
+/// Design „Module“: Jeder Direktlink steht als eigenes Modul in der Seitenleiste der Lehrer-App.
+/// Ein geöffneter Dienst erscheint rechts neben der Seitenleiste – wie jedes andere Modul.
+/// Die Seiten bleiben geladen, wenn man zu einem anderen Modul wechselt.
+struct ModulesView: View {
+    @EnvironmentObject private var app: AppModel
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            WebViewContainer(webView: app.mainWeb.webView)
+                #if os(iOS)
+                .ignoresSafeArea(.container, edges: [.horizontal, .bottom])
+                #endif
+            let inset = app.sidebarInset
+            ForEach(app.tabs) { tab in
+                let visible = app.selected === tab
+                BrowserView(model: tab, close: { app.close(tab) },
+                            onHome: inset > 0 ? nil : { app.showApp() })
+                    .background(Color.panelBackground.ignoresSafeArea())
+                    .overlay(alignment: .leading) {
+                        if inset > 0 { Divider() }
+                    }
+                    .padding(.leading, inset)
+                    .opacity(visible ? 1 : 0)
+                    .allowsHitTesting(visible)
+                    .disabled(!visible)
+                    #if os(iOS)
+                    .ignoresSafeArea(.container, edges: [.bottom])
+                    #endif
+            }
+        }
+        .animation(.easeOut(duration: 0.15), value: app.selected?.id)
+    }
+}
+
+/// Nachrichten der Lehrer-App an die native App (nur im Design „Module“ genutzt):
+/// {ql: "<id>"} Direktlink öffnen, {app: 1} zurück zur Lehrer-App, {side: <Breite>} Seitenleiste.
+final class NavBridge: NSObject, WKScriptMessageHandler {
+    static let shared = NavBridge()
+    static let handlerName = "schulappNav"
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let body = message.body as? [String: Any] else { return }
+        MainActor.assumeIsolated {
+            let app = AppModel.shared
+            if let id = body["ql"] as? String {
+                app.open(linkID: id)
+            } else if body["app"] != nil {
+                app.showApp()
+            } else if let side = body["side"] as? NSNumber {
+                var width = CGFloat(truncating: side)
+                #if os(macOS)
+                width *= app.mainWeb.webView.magnification
+                #endif
+                if abs(app.sidebarInset - width) > 0.5 { app.sidebarInset = max(0, width) }
+            }
+        }
+    }
+}

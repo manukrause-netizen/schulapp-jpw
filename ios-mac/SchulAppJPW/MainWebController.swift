@@ -83,7 +83,10 @@ final class MainWebController: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         // Direktlinks für die Leiste übernehmen (kurz warten, bis die Lehrer-App gestartet ist).
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { AppModel.shared.refreshQuickLinks() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            AppModel.shared.refreshQuickLinks()
+            AppModel.shared.syncNav()
+        }
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

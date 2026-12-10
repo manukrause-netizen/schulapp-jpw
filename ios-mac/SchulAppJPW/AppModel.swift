@@ -22,6 +22,8 @@ final class AppModel: ObservableObject {
     @Published var showWidgets = false
     /// Neues Design: schwebendes Fenster auf ganze Größe vergrößert.
     @Published var panelExpanded = false
+    /// Design „Module“: Breite der Seitenleiste der Lehrer-App (0 = ausgeblendet, z. B. iPhone).
+    @Published var sidebarInset: CGFloat = 0
 
     private var refreshTimer: Timer?
 
@@ -89,6 +91,7 @@ final class AppModel: ObservableObject {
         tabs.append(model)
         showWidgets = false
         selected = model
+        syncNav()
     }
 
     func tab(for link: QuickLink) -> BrowserModel? {
@@ -111,12 +114,46 @@ final class AppModel: ObservableObject {
 
     func select(_ model: BrowserModel) {
         if tabs.contains(where: { $0 === model }) { selected = model }
+        syncNav()
+    }
+
+    /// Direktlink per ID öffnen (Seitenleiste der Lehrer-App im Design „Module“).
+    func open(linkID: String) {
+        if let link = quickLinks.first(where: { $0.id == linkID }) {
+            open(link)
+            return
+        }
+        // Liste noch nicht gelesen: erst holen, dann öffnen.
+        mainWeb.webView.evaluateJavaScript(QuickLink.readScript) { [weak self] result, _ in
+            MainActor.assumeIsolated {
+                guard let self, let links = QuickLink.parse(result) else { return }
+                self.quickLinks = links
+                if let link = links.first(where: { $0.id == linkID }) { self.open(link) }
+            }
+        }
+    }
+
+    /// Teilt der Lehrer-App mit, welcher Direktlink gerade angezeigt wird und welche Zähler es gibt.
+    func syncNav() {
+        let modules = AppDesign.current == .modules
+        let active: String? = modules ? selected?.linkID : nil
+        var badge: [String: Any] = [:]
+        for tab in tabs {
+            guard let id = tab.linkID else { continue }
+            if let n = tab.unread { badge[id] = n > 99 ? "99+" : String(n) } else if tab.hasActivity { badge[id] = "•" }
+        }
+        let state: [String: Any] = ["modules": modules, "active": active ?? NSNull(), "badge": badge]
+        guard let data = try? JSONSerialization.data(withJSONObject: state),
+              let json = String(data: data, encoding: .utf8) else { return }
+        mainWeb.webView.evaluateJavaScript(
+            "window.SCHULAPP_NAV=\(json);try{renderNav();navReportSide()}catch(e){}", completionHandler: nil)
     }
 
     /// Zurück zur Lehrer-App; die Seiten bleiben geladen.
     func showApp() {
         selected = nil
         refreshQuickLinks()
+        syncNav()
     }
 
     func close(_ model: BrowserModel) {
@@ -125,6 +162,7 @@ final class AppModel: ObservableObject {
         tabs.remove(at: index)
         if selected === model { selected = nil }
         updateBadge()
+        syncNav()
     }
 
     func closeAll() {
@@ -132,6 +170,7 @@ final class AppModel: ObservableObject {
         tabs.removeAll()
         selected = nil
         updateBadge()
+        syncNav()
     }
 
     // MARK: Zähler
@@ -140,6 +179,7 @@ final class AppModel: ObservableObject {
 
     /// Mac: Zahl am Dock-Symbol (nur solange die App läuft).
     private func updateBadge() {
+        syncNav()
         #if os(macOS)
         let total = totalUnread
         if total > 0 {

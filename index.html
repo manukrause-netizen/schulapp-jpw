@@ -64,6 +64,8 @@ body.present .sideshow{display:none!important}
 .nav button .soon{margin-left:auto;font-size:12px;color:var(--label3)}
 .nav button[aria-current="page"]{background:var(--accentFill);color:#fff}
 .nav button[aria-current="page"] svg{color:#fff}
+.nav .qlnic,.morelist .qlnic{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;flex:none;color:#fff;font-weight:700;font-size:13px}.nav .qlnic svg,.morelist .qlnic svg{width:15px;height:15px;color:#fff}
+.nav .qlnn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qlnb{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#ff3b30;color:#fff;font-size:12px;font-weight:700;display:inline-grid;place-items:center}.qlnb:empty{min-width:10px;width:10px;height:10px;padding:0}
 .nav button:not([aria-current="page"]):hover{background:var(--fill)}
 .sidek{padding:4px 8px 12px}.dashwrap>.card{margin:0}@media (min-width:821px){body:not(.sidehide) .large>select.ddsel[aria-label="Klasse filtern"]{display:none}}.sidek label{display:block;font-size:13px;font-weight:600;color:var(--label2);margin:0 0 6px 2px}.sidek select{padding-top:9px;padding-bottom:9px;font-weight:600}
 .sidefoot{margin-top:auto;padding:14px 8px 0;display:flex;flex-direction:column;gap:8px}
@@ -1476,10 +1478,23 @@ if(!MODULES.some(m=>m.id===view))view='heute';
 
 const modOn=m=>m.id==='heute'||!(S.modOff||[]).includes(m.id);
 const modGroup=m=>'Module';
+// Native App, Design „Module“: jeder Direktlink ist ein eigenes Modul in der Seitenleiste.
+// Die App öffnet den Dienst rechts neben der Seitenleiste (window.SCHULAPP_NAV kommt von der App).
+function navQLActive(){const n=window.SCHULAPP_NAV;return n&&n.modules&&n.active?n.active:null}
+function navQLs(){const n=window.SCHULAPP_NAV;if(!n||!n.modules)return[];try{
+  const out=QL_DEF.filter(q=>!q.off).map(q=>({id:q.id,n:q.n,c:q.c,i:q.i}));
+  (S.qlcustom||[]).forEach((q,i)=>{if(q&&q.u)out.push({id:'own'+i,n:q.n||q.u,c:QL_OWN_C[i%QL_OWN_C.length],i:''})});return out}catch(_){return[]}}
+function navQLItem(q,cls){const n=window.SCHULAPP_NAV||{},b=(n.badge||{})[q.id];
+  return `<li><button data-ql="${q.id}" ${navQLActive()===q.id?'aria-current="page"':''}><span class="qlnic" style="background:${q.c}">${q.i?`<svg><use href="#${q.i}"/></svg>`:esc((q.n||'?').trim().charAt(0).toUpperCase())}</span><span class="qlnn">${esc(q.n)}</span>${b?`<span class="qlnb">${b==='•'?'':b}</span>`:''}${cls||''}</button></li>`}
+function navPost(m){try{window.webkit.messageHandlers.schulappNav.postMessage(m);return true}catch(_){return false}}
+function navReportSide(){if(!window.SCHULAPP_NAV)return;const sd=document.querySelector('.side');
+  const w=sd&&getComputedStyle(sd).display!=='none'?Math.round(sd.getBoundingClientRect().right):0;navPost({side:w})}
+if(window.SCHULAPP_NATIVE){addEventListener('resize',navReportSide);addEventListener('load',navReportSide);setTimeout(navReportSide,300)}
 function renderNav(){
   let last='',html='';
   MODULES.filter(modOn).forEach((m,i)=>{const g=modGroup(m);if(g!==last){html+=`<li class="navh navrow" style="list-style:none"><span>${g}</span>${i===0?'<button class="link navedit" data-act="mods" aria-label="Module bearbeiten" title="Module bearbeiten"><svg><use href="#i-more"/></svg></button>':''}</li>`;last=g}
-    html+=`<li><button data-view="${m.id}" ${m.id===view?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg>${m.name}${m.ready?'':'<span class="soon">folgt</span>'}</button></li>`});
+    html+=`<li><button data-view="${m.id}" ${m.id===view&&!navQLActive()?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg>${m.name}${m.ready?'':'<span class="soon">folgt</span>'}</button></li>`});
+  const NQ=navQLs();if(NQ.length){html+=`<li class="navh navrow" style="list-style:none"><span>Direktlinks</span></li>`+NQ.map(q=>navQLItem(q)).join('')}
   document.getElementById('nav').innerHTML=html;
   const gk=document.getElementById('gK');if(gk){gk.innerHTML=['alle',...allClasses()].map(c=>`<option value="${c}" ${S.klasse===c?'selected':''}>${c==='alle'?'Alle Klassen':'Klasse '+c}</option>`).join('')}
   const TAB_IDS=['heute','stunden','schueler'],tabs=TAB_IDS.map(id=>MODULES.find(m=>m.id===id)).filter(m=>m&&modOn(m));
@@ -3604,9 +3619,9 @@ const QL_DEF=[
  {id:'mail',n:'ByCS-Mail',s:'Dienst-E-Mail – eigenes Postfach (Outlook im Web)',i:'i-send',c:'#B25A5F',u:'https://mail.schule.bayern.de/owa/#path=/mail'},
  {id:'messenger',n:'ByCS-Messenger',s:'Chats mit Klasse und Kollegium',i:'i-chat',c:'#3b82c4',u:'https://messenger.bycs.de/#/home'},
  {id:'ais',n:'AIS.chat',s:'KI-Chatbot für Schulen',i:'i-star',c:'#7a6fb0',u:'https://app.ais-chat.schule/'},
- {id:'lernplattform',n:'Lernplattform',s:'ByCS – meine Kurse',i:'i-book',c:'#c9a227',u:'https://lernplattform.bycs.de/my/courses.php'},
+ {id:'lernplattform',n:'ByCS-Lernplattform',s:'ByCS – meine Kurse',i:'i-book',c:'#c9a227',u:'https://lernplattform.bycs.de/my/courses.php'},
  {id:'pdf',n:'In PDF umwandeln',s:'Word, Excel, Bilder, Text → PDF',i:'i-doc',c:'#d0453a',u:new URL('pdf.html',location.href).href},
- {id:'lernaufgaben',off:1,n:'Digitale Lernaufgaben',s:'Aufgabensammlung des ISB',i:'i-book',c:'#c9a227',u:'https://lernaufgaben.mebis.bycs.de/'}];
+ {id:'lernaufgaben',off:1,n:'ByCS-Lernaufgaben',s:'Aufgabensammlung des ISB',i:'i-book',c:'#c9a227',u:'https://lernaufgaben.mebis.bycs.de/'}];
 function smUrl(d){let u=qlUrl('sm')||'';if(!/classbook/.test(u))u=smKbBase()+'/overview';const x=new Date((d||iso(new Date()))+'T12:00');x.setDate(x.getDate()-((x.getDay()+6)%7));
   const mon=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');u=u.replace(/([?&])start=\d{4}-\d{2}-\d{2}&?/,'$1').replace(/[?&]$/,'');return u+(u.includes('?')?'&':'?')+'start='+mon}
 const QL_OWN_C=['#8e6c4a','#3f7f6e','#6a5acd','#c0563b','#2e86ab','#a14a76','#5f7f2f'];
@@ -3777,7 +3792,7 @@ function openSheet(mode,type){
   if(mode==='more'){
     title.textContent='Weitere';
     const rest=MODULES.filter(m=>modOn(m)&&!['heute','stunden','schueler'].includes(m.id));
-    body.innerHTML=`<ul class="morelist">${rest.map(m=>`<li><button data-view="${m.id}" ${m.id===view?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg><span>${m.name}</span>${m.ready?'':'<span class="soon">folgt</span>'}<svg class="chev"><use href="#i-right"/></svg></button></li>`).join('')}
+    body.innerHTML=`<ul class="morelist">${rest.map(m=>`<li><button data-view="${m.id}" ${m.id===view?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg><span>${m.name}</span>${m.ready?'':'<span class="soon">folgt</span>'}<svg class="chev"><use href="#i-right"/></svg></button></li>`).join('')}${navQLs().map((q,i)=>navQLItem(q,'<svg class="chev"><use href="#i-right"/></svg>').replace('<li>',i===0?'<li class="sep">':'<li>')).join('')}
       <li class="sep"><button data-act="settings"><svg><use href="#i-gear"/></svg><span>Einstellungen</span><svg class="chev"><use href="#i-right"/></svg></button></li>
       <li><button data-act="mods"><svg><use href="#i-more"/></svg><span>Module ein- und ausblenden</span><svg class="chev"><use href="#i-right"/></svg></button></li></ul>`;
     document.getElementById('sheetSave').textContent='Fertig';
@@ -4095,11 +4110,14 @@ let tt;function toast(m){const e=document.getElementById('toast');e.textContent=
 function setGK(k){S.klasse=k;haK=prK=liK=zgK=belK=qrK=null;zgIdx=0;pSel=null;save()}
 {const gk=document.getElementById('gK');if(gk)gk.addEventListener('change',()=>{setGK(gk.value);render();toast(gk.value==='alle'?'Alle Klassen':'Klasse '+gk.value)})}
 delete S.gh;srvBadge();srvSchedule(2500);
-function sideApply(){document.body.classList.toggle('sidehide',!!S.sideHidden)}sideApply();
+function sideApply(){document.body.classList.toggle('sidehide',!!S.sideHidden);if(window.SCHULAPP_NATIVE)setTimeout(navReportSide,0)}sideApply();
 function sideToggle(){S.sideHidden=!S.sideHidden;save();sideApply()}
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='\\'){e.preventDefault();sideToggle()}});
 document.addEventListener('click',e=>{
+  const qn=e.target.closest('[data-ql]');
+  if(qn){if(sheetMode==='more')closeSheet();if(!navPost({ql:qn.dataset.ql})){const u=qlUrl(qn.dataset.ql);if(u)window.open(u,'_blank')}return}
   const v=e.target.closest('[data-view]');
+  if(v&&navQLActive())navPost({app:1});
   if(v){if(sheetMode==='more')closeSheet();view=v.dataset.view;try{history.replaceState(null,'','#'+view)}catch(_){location.hash=view}render();document.getElementById('main').scrollTop=0;return}
   const a=e.target.closest('[data-act]');if(!a)return;
   const act=a.dataset.act,id=Number(a.dataset.id);

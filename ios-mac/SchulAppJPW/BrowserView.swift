@@ -6,6 +6,8 @@ struct BrowserView: View {
     @ObservedObject var model: BrowserModel
     /// Schließt diese Seite.
     let close: () -> Void
+    /// Design „Module“ ohne sichtbare Seitenleiste: Knopf zurück zur Lehrer-App.
+    var onHome: (() -> Void)? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -18,6 +20,9 @@ struct BrowserView: View {
 
     private var bar: some View {
         HStack(spacing: 14) {
+            if let onHome {
+                iconButton("Zur SchulApp", "sidebar.left", disabled: false, action: onHome)
+            }
             iconButton("Zurück", "chevron.backward", disabled: !model.canGoBack) { model.webView.goBack() }
                 .keyboardShortcut("[", modifiers: .command)
             iconButton("Vor", "chevron.forward", disabled: !model.canGoForward) { model.webView.goForward() }

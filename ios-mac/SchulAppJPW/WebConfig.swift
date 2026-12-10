@@ -46,6 +46,11 @@ enum WebConfig {
         config.setURLSchemeHandler(BundleSchemeHandler(), forURLScheme: AppConfig.scheme)
         let script = WKUserScript(source: nativeInfoScript(), injectionTime: .atDocumentStart, forMainFrameOnly: true)
         config.userContentController.addUserScript(script)
+        // Design „Module“: Direktlinks in der Seitenleiste der Lehrer-App.
+        let nav = "window.SCHULAPP_NAV={modules:\(AppDesign.current == .modules),active:null,badge:{}};"
+        config.userContentController.addUserScript(
+            WKUserScript(source: nav, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        config.userContentController.add(NavBridge.shared, name: NavBridge.handlerName)
         return config
     }
 
