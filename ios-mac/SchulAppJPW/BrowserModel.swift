@@ -21,6 +21,9 @@ final class BrowserModel: NSObject, ObservableObject, Identifiable, WKNavigation
     /// Meldet geänderte Zähler an die App (Dock-Abzeichen auf dem Mac).
     var onUnreadChange: (() -> Void)?
 
+    /// Direktlink, zu dem diese Seite gehört (Schnellzugriff-ID), sonst nil.
+    var linkID: String?
+
     /// Wird aufgerufen, wenn die Seite ihr Fenster schließt (window.close()) – schließt den Tab.
     var onClose: (() -> Void)?
 

@@ -69,119 +69,144 @@ struct BrowserView: View {
     }
 }
 
-/// Leiste mit quadratischen App-Symbolen: SchulApp zuerst, dahinter die geöffneten Dienste.
-/// Tippen wechselt, gedrückt halten (Mac: Rechtsklick) bietet „Schließen“.
+/// Leiste oben, in jedem Modul sichtbar: SchulApp, alle Direktlinks des Schnellzugriffs als kleine
+/// quadratische Symbole, dahinter sonstige offene Seiten. Ein Punkt darunter zeigt: Dienst ist geöffnet.
+/// Tippen öffnet bzw. wechselt, gedrückt halten (Mac: Rechtsklick) bietet „Schließen“.
 struct TabStrip: View {
     @EnvironmentObject private var app: AppModel
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 14) {
-                    AppTile(name: "SchulApp", isSelected: app.selected == nil, badge: nil, dot: false,
-                            onSelect: { app.showApp() }) {
-                        Image("SchulAppLogo").resizable().scaledToFill()
-                    }
-                    .contextMenu {
-                        Button("Alle Dienste schließen", role: .destructive) { app.closeAll() }
-                        Button("Gespeicherte Anmeldedaten löschen", role: .destructive) { CredentialStore.deleteAll() }
-                    }
-                    ForEach(app.tabs) { tab in
-                        ServiceTile(model: tab, isSelected: app.selected === tab)
-                            .id(ObjectIdentifier(tab))
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                AppTile(name: "SchulApp", isSelected: app.selected == nil, isOpen: false,
+                        badge: nil, dot: false, onSelect: { app.showApp() }) {
+                    Image("SchulAppLogo").resizable().scaledToFill()
+                }
+                .contextMenu {
+                    Button("Lehrer-App neu laden") { app.mainWeb.reload() }
+                    Button("Alle Dienste schließen", role: .destructive) { app.closeAll() }
+                    Button("Gespeicherte Anmeldedaten löschen", role: .destructive) { CredentialStore.deleteAll() }
+                }
+                if !app.quickLinks.isEmpty {
+                    Divider().frame(height: 22)
+                }
+                ForEach(app.quickLinks) { link in
+                    if let tab = app.tab(for: link) {
+                        OpenTile(model: tab, isSelected: app.selected === tab) { LinkIcon(link: link) }
+                    } else {
+                        AppTile(name: link.name, isSelected: false, isOpen: false, badge: nil, dot: false,
+                                onSelect: { app.open(link) }) { LinkIcon(link: link) }
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.top, 8)
-                .padding(.bottom, 6)
+                let others = app.otherTabs
+                if !others.isEmpty {
+                    Divider().frame(height: 22)
+                    ForEach(others) { tab in
+                        OpenTile(model: tab, isSelected: app.selected === tab) { PageIcon(model: tab) }
+                    }
+                }
             }
-            .onChange(of: app.selected.map(ObjectIdentifier.init)) { _, id in
-                guard let id else { return }
-                withAnimation { proxy.scrollTo(id) }
-            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
         }
         .background(.bar)
     }
 }
 
-private struct ServiceTile: View {
-    @EnvironmentObject private var app: AppModel
-    @ObservedObject var model: BrowserModel
-    let isSelected: Bool
-
+/// Symbol eines Direktlinks: Farbe aus dem Schnellzugriff, Bildzeichen oder Anfangsbuchstabe.
+private struct LinkIcon: View {
+    let link: QuickLink
     var body: some View {
-        let icon = model.icon
-        AppTile(name: icon.name, isSelected: isSelected, badge: model.unread, dot: model.hasActivity,
-                onSelect: { app.select(model) }) {
-            ZStack {
-                icon.color
-                Image(systemName: icon.symbol)
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(.white)
+        ZStack {
+            link.color
+            if let symbol = link.symbol {
+                Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
+            } else {
+                Text(link.letter).font(.system(size: 14, weight: .bold))
             }
         }
-        .help(model.displayTitle)
-        .contextMenu {
-            Button("Neu laden") { model.webView.reload() }
-            Button("In Safari öffnen") { model.openCurrentPageInSafari() }
-            Button("Schließen", role: .destructive) { app.close(model) }
-        }
+        .foregroundStyle(.white)
     }
 }
 
-/// Ein quadratisches App-Symbol mit Namen darunter und rotem Zähler wie auf dem Home-Bildschirm.
+/// Symbol einer sonstigen offenen Seite.
+private struct PageIcon: View {
+    @ObservedObject var model: BrowserModel
+    var body: some View {
+        let icon = model.icon
+        ZStack {
+            icon.color
+            Image(systemName: icon.symbol).font(.system(size: 13, weight: .semibold))
+        }
+        .foregroundStyle(.white)
+    }
+}
+
+/// Kachel eines geöffneten Dienstes mit Zähler und Kontextmenü.
+private struct OpenTile<Icon: View>: View {
+    @EnvironmentObject private var app: AppModel
+    @ObservedObject var model: BrowserModel
+    let isSelected: Bool
+    @ViewBuilder let icon: () -> Icon
+
+    var body: some View {
+        AppTile(name: model.displayTitle, isSelected: isSelected, isOpen: true, badge: model.unread,
+                dot: model.hasActivity, onSelect: { app.select(model) }, content: icon)
+            .contextMenu {
+                Button("Neu laden") { model.webView.reload() }
+                Button("In Safari öffnen") { model.openCurrentPageInSafari() }
+                Button("Schließen", role: .destructive) { app.close(model) }
+            }
+    }
+}
+
+/// Kleines quadratisches App-Symbol mit rotem Zähler. Darunter: Strich = angezeigt, Punkt = geöffnet.
 private struct AppTile<Content: View>: View {
     let name: String
     let isSelected: Bool
+    let isOpen: Bool
     let badge: Int?
     let dot: Bool
     let onSelect: () -> Void
     @ViewBuilder let content: () -> Content
 
-    private let size: CGFloat = 42
+    private let size: CGFloat = 28
 
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 3) {
             content()
                 .frame(width: size, height: size)
-                .clipShape(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+                    RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                        .strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(0.08),
+                                      lineWidth: isSelected ? 2 : 0.5)
                 )
-                .shadow(color: .black.opacity(isSelected ? 0.25 : 0.12), radius: isSelected ? 4 : 2, y: 1)
-                .overlay(alignment: .topTrailing) { badgeView.offset(x: 7, y: -6) }
-                .scaleEffect(isSelected ? 1.06 : 1)
-            Text(name)
-                .font(.caption2.weight(isSelected ? .semibold : .regular))
-                .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-                .lineLimit(1)
-                .frame(maxWidth: 70)
+                .overlay(alignment: .topTrailing) { badgeView.offset(x: 6, y: -5) }
             Capsule()
-                .fill(isSelected ? Color.accentColor : Color.clear)
-                .frame(width: 16, height: 3)
+                .fill(isSelected ? Color.accentColor : (isOpen ? Color.secondary : Color.clear))
+                .frame(width: isSelected ? 12 : 4, height: 3)
         }
+        .padding(.top, 3)
         .contentShape(Rectangle())
         .onTapGesture(perform: onSelect)
+        .help(name)
         .animation(.easeOut(duration: 0.15), value: isSelected)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
     @ViewBuilder private var badgeView: some View {
         if let badge {
             Text(badge > 99 ? "99+" : String(badge))
-                .font(.caption2.weight(.bold))
+                .font(.system(size: 9, weight: .bold))
                 .foregroundStyle(.white)
-                .padding(.horizontal, 5)
-                .frame(minWidth: 18, minHeight: 18)
+                .padding(.horizontal, 4)
+                .frame(minWidth: 15, minHeight: 15)
                 .background(Color.red, in: Capsule())
-                .accessibilityLabel("\(badge) ungelesen")
         } else if dot {
-            Circle()
-                .fill(Color.red)
-                .frame(width: 11, height: 11)
-                .accessibilityLabel("Neue Nachrichten")
+            Circle().fill(Color.red).frame(width: 9, height: 9)
         }
     }
 }

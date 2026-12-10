@@ -15,6 +15,12 @@ enum LinkPolicy {
         case system(URL)
     }
 
+    /// Eingebaute Seiten (schulapp://app/pdf.html) auf ihre Online-Adresse abbilden, sonst unverändert.
+    static func onlineURL(_ url: URL) -> URL {
+        if case .inApp(let online) = route(url) { return online }
+        return url
+    }
+
     static func route(_ url: URL) -> Route {
         let scheme = (url.scheme ?? "").lowercased()
         switch scheme {

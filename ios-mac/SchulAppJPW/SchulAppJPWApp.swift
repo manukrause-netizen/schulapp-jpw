@@ -39,10 +39,9 @@ struct MainView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if !app.tabs.isEmpty {
-                TabStrip()
-                Divider()
-            }
+            // Direktlinks immer oben, in jedem Modul.
+            TabStrip()
+            Divider()
             ZStack {
                 WebViewContainer(webView: app.mainWeb.webView)
                     .opacity(app.selected == nil ? 1 : 0)
@@ -54,8 +53,8 @@ struct MainView: View {
                 }
             }
             #if os(iOS)
-            // Ohne Tableiste nutzt die Lehrer-App die ganze Fläche (sie beachtet die Ränder selbst).
-            .ignoresSafeArea(.container, edges: app.tabs.isEmpty ? .all : [.horizontal, .bottom])
+            // Unten und seitlich bis an den Rand; die Lehrer-App beachtet die Ränder selbst.
+            .ignoresSafeArea(.container, edges: [.horizontal, .bottom])
             #endif
         }
         // Anmeldungen der Schul-Dienste sichern, bevor die App in den Hintergrund geht.

@@ -6,7 +6,7 @@ Dieser Ordner enthält ein Xcode-Projekt, das die Lehrer-App (`index.html` im Ha
 
 | | Web-App (Web Clip / Dock) | Native App |
 |---|---|---|
-| Schulmanager, Mail, Moodle, Messenger … | Mac: öffnet immer Safari | öffnet **in der App**: oben eine Leiste mit quadratischen App-Symbolen (SchulApp zuerst, dann jeder geöffnete Dienst in seiner Schnellzugriff-Farbe). Jeder Dienst bleibt geladen, Tippen wechselt, ✕ in der Leiste oder gedrückt halten → „Schließen“ |
+| Schulmanager, Mail, Moodle, Messenger … | Mac: öffnet immer Safari | öffnet **in der App**. Oben steht in jedem Modul eine schmale Leiste: SchulApp, dann alle Direktlinks aus dem Schnellzugriff als kleine quadratische Symbole (auch eigene Links und geänderte Adressen), dahinter sonstige offene Seiten. Ein Punkt darunter zeigt: Dienst ist offen und bleibt geladen. Gedrückt halten bzw. Rechtsklick → „Schließen“ |
 | ByCS-Drive und „In PDF umwandeln“ | Safari | ebenfalls als **Tab**. Im ByCS-Drive-Tab gibt es oben den Knopf **„Austeilen“**: Er startet das Austeiltool direkt, ganz ohne Lesezeichen. |
 | Anmeldungen in den Diensten | bleiben in Safari | bleiben 7 Tage erhalten, auch nach dem Beenden. Auf Wunsch merkt sich die App die Anmeldedaten im Schlüsselbund und trägt sie automatisch ein. |
 | Daten der Lehrer-App (localStorage) | im Browser | dauerhaft in der App |

@@ -4,34 +4,79 @@ import WebKit
 import AppKit
 #endif
 
-/// Hält die Haupt-WebView (damit ihr Zustand nie verloren geht) und die geöffneten Tabs.
-/// Tab „SchulApp“ ist immer da (selected == nil); jede geöffnete Seite bleibt als eigener Tab geladen.
+/// Hält die Haupt-WebView (damit ihr Zustand nie verloren geht), die Direktlinks und die geöffneten Dienste.
+/// Die Leiste oben zeigt immer: SchulApp, alle Direktlinks des Schnellzugriffs, dahinter sonstige offene Seiten.
 @MainActor
 final class AppModel: ObservableObject {
     static let shared = AppModel()
 
     let mainWeb = MainWebController()
 
-    /// Geöffnete Seiten (Schulmanager, Mail, Moodle …) in der Reihenfolge der Tableiste.
+    /// Direktlinks aus dem Schnellzugriff der Lehrer-App.
+    @Published private(set) var quickLinks: [QuickLink] = []
+    /// Geöffnete Seiten. Jede bleibt geladen, bis sie geschlossen wird.
     @Published private(set) var tabs: [BrowserModel] = []
-    /// Angezeigter Tab. nil = die Lehrer-App.
+    /// Angezeigte Seite. nil = die Lehrer-App.
     @Published private(set) var selected: BrowserModel?
 
-    private init() {}
+    private var refreshTimer: Timer?
 
-    /// Öffnet eine Internetseite. Ist derselbe Dienst schon als Tab offen, wird dieser Tab genutzt.
+    private init() {
+        // Änderungen am Schnellzugriff (Einstellungen der Lehrer-App) regelmäßig übernehmen.
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshQuickLinks() }
+        }
+    }
+
+    func refreshQuickLinks() {
+        mainWeb.webView.evaluateJavaScript(QuickLink.readScript) { [weak self] result, _ in
+            MainActor.assumeIsolated {
+                guard let self, let links = QuickLink.parse(result), links != self.quickLinks else { return }
+                self.quickLinks = links
+            }
+        }
+    }
+
+    // MARK: Öffnen
+
+    /// Direktlink aus der Leiste: offenen Dienst anzeigen oder neu öffnen.
+    func open(_ link: QuickLink) {
+        if let tab = tab(for: link) {
+            selected = tab
+            return
+        }
+        switch LinkPolicy.route(link.url) {
+        case .inApp(let url):
+            present(BrowserModel(url: url), linkID: link.id)
+        case .safari(let url):
+            Platform.openInSafari(url)
+        case .system(let url):
+            Platform.openExternally(url)
+        case .app, .inline:
+            showApp()
+        }
+    }
+
+    /// Link aus der Lehrer-App. Ist derselbe Dienst schon offen, wird er dort geöffnet.
     func openInApp(_ url: URL) {
-        let host = url.host?.lowercased()
-        if let host, let tab = tabs.first(where: { $0.webView.url?.host?.lowercased() == host }) {
+        let link = matchingLink(url)
+        if let link, let tab = tab(for: link) {
             tab.webView.load(URLRequest(url: url))
             selected = tab
             return
         }
-        present(BrowserModel(url: url))
+        let host = url.host?.lowercased()
+        if link == nil, let host, let tab = tabs.first(where: { $0.linkID == nil && $0.webView.url?.host?.lowercased() == host }) {
+            tab.webView.load(URLRequest(url: url))
+            selected = tab
+            return
+        }
+        present(BrowserModel(url: url), linkID: link?.id)
     }
 
-    /// Fügt einen neuen Tab hinzu und zeigt ihn an.
-    func present(_ model: BrowserModel) {
+    /// Fügt eine Seite hinzu und zeigt sie an.
+    func present(_ model: BrowserModel, linkID: String? = nil) {
+        model.linkID = linkID ?? model.url.flatMap { matchingLink($0)?.id }
         model.onClose = { [weak self, weak model] in
             guard let self, let model else { return }
             self.close(model)
@@ -41,16 +86,34 @@ final class AppModel: ObservableObject {
         selected = model
     }
 
+    func tab(for link: QuickLink) -> BrowserModel? {
+        tabs.first { $0.linkID == link.id }
+    }
+
+    /// Offene Seiten, die zu keinem Direktlink gehören (z. B. Links aus der Lehrer-App, Anmelde-Fenster).
+    var otherTabs: [BrowserModel] {
+        let ids = Set(quickLinks.map(\.id))
+        return tabs.filter { $0.linkID == nil || !ids.contains($0.linkID!) }
+    }
+
+    private func matchingLink(_ url: URL) -> QuickLink? {
+        let target = LinkPolicy.onlineURL(url)
+        guard let host = target.host?.lowercased() else { return nil }
+        return quickLinks.first { LinkPolicy.onlineURL($0.url).host?.lowercased() == host }
+    }
+
+    // MARK: Wechseln und Schließen
+
     func select(_ model: BrowserModel) {
         if tabs.contains(where: { $0 === model }) { selected = model }
     }
 
-    /// Zurück zur Lehrer-App; die Tabs bleiben geladen.
+    /// Zurück zur Lehrer-App; die Seiten bleiben geladen.
     func showApp() {
         selected = nil
+        refreshQuickLinks()
     }
 
-    /// Schließt einen Tab.
     func close(_ model: BrowserModel) {
         guard let index = tabs.firstIndex(where: { $0 === model }) else { return }
         model.webView.stopLoading()
@@ -59,7 +122,6 @@ final class AppModel: ObservableObject {
         updateBadge()
     }
 
-    /// Schließt alle geöffneten Dienste.
     func closeAll() {
         tabs.forEach { $0.webView.stopLoading() }
         tabs.removeAll()
@@ -67,7 +129,8 @@ final class AppModel: ObservableObject {
         updateBadge()
     }
 
-    /// Summe der ungelesenen Nachrichten aller Tabs.
+    // MARK: Zähler
+
     var totalUnread: Int { tabs.reduce(0) { $0 + ($1.unread ?? 0) } }
 
     /// Mac: Zahl am Dock-Symbol (nur solange die App läuft).
