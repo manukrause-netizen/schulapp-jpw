@@ -6,7 +6,7 @@ Dieser Ordner enthält ein Xcode-Projekt, das die Lehrer-App (`index.html` im Ha
 
 | | Web-App (Web Clip / Dock) | Native App |
 |---|---|---|
-| Schulmanager, Mail, Moodle, Messenger … | Mac: öffnet immer Safari | öffnet im **In-App-Browser** (iPad: Vollbild mit „Fertig“, Mac: im selben Fenster mit „Fertig“) |
+| Schulmanager, Mail, Moodle, Messenger … | Mac: öffnet immer Safari | öffnet als **Tab in der App** (Tableiste oben: „SchulApp“ zuerst, jede Seite bleibt geladen, Tippen wechselt, ✕ schließt; derselbe Dienst nutzt seinen Tab wieder) |
 | ByCS-Drive und „In PDF umwandeln“ | Safari | **immer Safari**, damit das Austeiltool (Lesezeichen) funktioniert |
 | Anmeldungen in den Diensten | bleiben in Safari | bleiben in der App gespeichert |
 | Daten der Lehrer-App (localStorage) | im Browser | dauerhaft in der App |
@@ -91,9 +91,9 @@ Die Standardwerte stehen in `SchulAppJPW/AppConfig.swift`.
 | Datei | Aufgabe |
 |---|---|
 | `SchulAppJPWApp.swift` | App-Start, Hauptfenster (Mac: genau ein Fenster) |
-| `AppModel.swift` | hält die Haupt-WebView und öffnet In-App-Browser |
+| `AppModel.swift` | hält die Haupt-WebView und die Tabs |
 | `MainWebController.swift` | Lehrer-App: Links, Downloads, Dialoge |
-| `BrowserModel.swift`, `BrowserView.swift` | In-App-Browser im selben Fenster über der Lehrer-App |
+| `BrowserModel.swift`, `BrowserView.swift` | Tabs für geöffnete Seiten (Leiste, Vor/Zurück, Safari) |
 | `LinkPolicy.swift` | Regeln: App / In-App-Browser / Safari / System |
 | `BundleSchemeHandler.swift` | liefert die eingebaute `index.html` unter `schulapp://app/` aus |
 | `WebConfig.swift`, `AppConfig.swift` | Einstellungen, Jamf-Schlüssel |

@@ -13,10 +13,8 @@ final class BrowserModel: NSObject, ObservableObject, Identifiable, WKNavigation
     @Published private(set) var canGoForward = false
     @Published private(set) var isLoading = false
     @Published private(set) var progress = 0.0
-    /// Fenster, das diese Seite selbst geöffnet hat (z. B. Anmelde-Fenster). Erscheint im selben Fenster darüber.
-    @Published var child: BrowserModel?
 
-    /// Wird aufgerufen, wenn die Seite ihr Fenster schließt (window.close()).
+    /// Wird aufgerufen, wenn die Seite ihr Fenster schließt (window.close()) – schließt den Tab.
     var onClose: (() -> Void)?
 
     private let downloads = DownloadHandler()
@@ -67,9 +65,9 @@ final class BrowserModel: NSObject, ObservableObject, Identifiable, WKNavigation
         Platform.openInSafari(url)
     }
 
+    /// Fenster, die diese Seite selbst öffnet (z. B. Anmeldung), werden ein eigener Tab.
     private func presentChild(_ model: BrowserModel) {
-        model.onClose = { [weak self] in self?.child = nil }
-        child = model
+        AppModel.shared.present(model)
     }
 
     // MARK: Navigation

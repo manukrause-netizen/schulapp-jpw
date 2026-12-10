@@ -1,55 +1,62 @@
 import SwiftUI
 import WebKit
-#if os(macOS)
-import AppKit
-#endif
 
-/// Oberfläche des In-App-Browsers: „Fertig“, Vor/Zurück, Neu laden, In Safari öffnen.
+/// Eine geöffnete Seite: Leiste mit „SchulApp“, Vor/Zurück, Titel, Neu laden, In Safari öffnen.
 struct BrowserView: View {
     @ObservedObject var model: BrowserModel
-    let close: () -> Void
+    /// Zurück zur Lehrer-App (der Tab bleibt offen).
+    let showApp: () -> Void
 
     var body: some View {
-        #if os(iOS)
-        NavigationStack {
+        VStack(spacing: 0) {
+            bar
+            Divider()
             WebViewContainer(webView: model.webView)
                 .overlay(alignment: .top) { progressBar }
-                .navigationTitle(model.displayTitle)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("Fertig", action: close).fontWeight(.semibold)
-                    }
-                    ToolbarItemGroup(placement: .bottomBar) {
-                        backButton
-                        Spacer()
-                        forwardButton
-                        Spacer()
-                        reloadButton
-                        Spacer()
-                        safariButton
-                    }
-                }
         }
-        .fullScreenCover(item: $model.child) { child in
-            BrowserView(model: child) { model.child = nil }
+    }
+
+    private var bar: some View {
+        HStack(spacing: 14) {
+            Button(action: showApp) {
+                Label("SchulApp", systemImage: "chevron.backward.circle")
+            }
+            .keyboardShortcut(.cancelAction)
+            iconButton("Zurück", "chevron.backward", disabled: !model.canGoBack) { model.webView.goBack() }
+                .keyboardShortcut("[", modifiers: .command)
+            iconButton("Vor", "chevron.forward", disabled: !model.canGoForward) { model.webView.goForward() }
+                .keyboardShortcut("]", modifiers: .command)
+            Text(model.displayTitle)
+                .font(.headline)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: .infinity)
+            iconButton(model.isLoading ? "Stopp" : "Neu laden",
+                       model.isLoading ? "xmark" : "arrow.clockwise", disabled: false) {
+                if model.isLoading { model.webView.stopLoading() } else { model.webView.reload() }
+            }
+            .keyboardShortcut("r", modifiers: .command)
+            iconButton("In Safari öffnen", "safari", disabled: false) { model.openCurrentPageInSafari() }
         }
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 14)
+        #if os(iOS)
+        .padding(.vertical, 10)
         #else
-        ZStack {
-            VStack(spacing: 0) {
-                macBar
-                Divider()
-                WebViewContainer(webView: model.webView)
-                    .overlay(alignment: .top) { progressBar }
-            }
-            .opacity(model.child == nil ? 1 : 0)
-            .disabled(model.child != nil)
-            if let child = model.child {
-                BrowserView(model: child) { model.child = nil }
-                    .background(Color(nsColor: .windowBackgroundColor))
-            }
-        }
+        .padding(.vertical, 7)
         #endif
+    }
+
+    private func iconButton(_ title: String, _ image: String, disabled: Bool,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: image)
+                .labelStyle(.iconOnly)
+                .frame(minWidth: 28, minHeight: 28)
+                .contentShape(Rectangle())
+        }
+        .disabled(disabled)
+        .help(title)
     }
 
     @ViewBuilder private var progressBar: some View {
@@ -58,52 +65,78 @@ struct BrowserView: View {
                 .progressViewStyle(.linear)
         }
     }
+}
 
-    private var backButton: some View {
-        Button { model.webView.goBack() } label: { Label("Zurück", systemImage: "chevron.backward") }
-            .disabled(!model.canGoBack)
-            .keyboardShortcut("[", modifiers: .command)
-    }
+/// Tableiste: „SchulApp“ immer zuerst, dahinter die geöffneten Seiten.
+struct TabStrip: View {
+    @EnvironmentObject private var app: AppModel
 
-    private var forwardButton: some View {
-        Button { model.webView.goForward() } label: { Label("Vor", systemImage: "chevron.forward") }
-            .disabled(!model.canGoForward)
-            .keyboardShortcut("]", modifiers: .command)
-    }
-
-    private var reloadButton: some View {
-        Button {
-            if model.isLoading { model.webView.stopLoading() } else { model.webView.reload() }
-        } label: {
-            Label(model.isLoading ? "Stopp" : "Neu laden",
-                  systemImage: model.isLoading ? "xmark" : "arrow.clockwise")
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    TabChip(title: "SchulApp", systemImage: "house.fill",
+                            isSelected: app.selected == nil, onSelect: { app.showApp() }, onClose: nil)
+                    ForEach(app.tabs) { tab in
+                        PageTabChip(model: tab, isSelected: app.selected === tab)
+                            .id(ObjectIdentifier(tab))
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+            }
+            .onChange(of: app.selected.map(ObjectIdentifier.init)) { _, id in
+                guard let id else { return }
+                withAnimation { proxy.scrollTo(id) }
+            }
         }
-        .keyboardShortcut("r", modifiers: .command)
+        .background(.bar)
     }
+}
 
-    private var safariButton: some View {
-        Button { model.openCurrentPageInSafari() } label: { Label("In Safari öffnen", systemImage: "safari") }
+private struct PageTabChip: View {
+    @EnvironmentObject private var app: AppModel
+    @ObservedObject var model: BrowserModel
+    let isSelected: Bool
+
+    var body: some View {
+        TabChip(title: model.displayTitle, systemImage: "globe", isSelected: isSelected,
+                onSelect: { app.select(model) }, onClose: { app.close(model) })
     }
+}
 
-    #if os(macOS)
-    /// Leiste über der Seite (Mac): Fertig, Vor/Zurück, Titel, Neu laden, Safari.
-    private var macBar: some View {
-        HStack(spacing: 12) {
-            Button("Fertig", action: close)
-                .keyboardShortcut(.cancelAction)
-            backButton.labelStyle(.iconOnly)
-            forwardButton.labelStyle(.iconOnly)
-            Text(model.displayTitle)
-                .font(.headline)
+private struct TabChip: View {
+    let title: String
+    let systemImage: String
+    let isSelected: Bool
+    let onSelect: () -> Void
+    let onClose: (() -> Void)?
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: systemImage)
+                .imageScale(.small)
+            Text(title)
                 .lineLimit(1)
-                .truncationMode(.middle)
-                .frame(maxWidth: .infinity)
-            reloadButton.labelStyle(.iconOnly)
-            safariButton.labelStyle(.iconOnly)
+                .frame(maxWidth: 170, alignment: .leading)
+            if let onClose {
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .imageScale(.small)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .help("Tab schließen")
+            }
         }
-        .buttonStyle(.borderless)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .font(.subheadline.weight(isSelected ? .semibold : .regular))
+        .padding(.leading, 12)
+        .padding(.trailing, onClose == nil ? 12 : 6)
+        .padding(.vertical, 6)
+        .background(isSelected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.10),
+                    in: Capsule())
+        .contentShape(Capsule())
+        .onTapGesture(perform: onSelect)
     }
-    #endif
 }

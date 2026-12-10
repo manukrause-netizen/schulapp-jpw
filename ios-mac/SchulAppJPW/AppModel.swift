@@ -1,41 +1,56 @@
 import Combine
 import WebKit
 
-/// Hält die Haupt-WebView (damit ihr Zustand nie verloren geht) und den geöffneten In-App-Browser.
+/// Hält die Haupt-WebView (damit ihr Zustand nie verloren geht) und die geöffneten Tabs.
+/// Tab „SchulApp“ ist immer da (selected == nil); jede geöffnete Seite bleibt als eigener Tab geladen.
 @MainActor
 final class AppModel: ObservableObject {
     static let shared = AppModel()
 
     let mainWeb = MainWebController()
 
-    /// Der gerade angezeigte In-App-Browser. Er erscheint im selben Fenster über der Lehrer-App
-    /// (iPad/iPhone: Vollbild, Mac: im Hauptfenster), „Fertig“ führt zurück.
-    @Published var browser: BrowserModel?
+    /// Geöffnete Seiten (Schulmanager, Mail, Moodle …) in der Reihenfolge der Tableiste.
+    @Published private(set) var tabs: [BrowserModel] = []
+    /// Angezeigter Tab. nil = die Lehrer-App.
+    @Published private(set) var selected: BrowserModel?
 
     private init() {}
 
-    /// Öffnet eine Internetseite im In-App-Browser.
+    /// Öffnet eine Internetseite. Ist derselbe Dienst schon als Tab offen, wird dieser Tab genutzt.
     func openInApp(_ url: URL) {
-        if let browser {
-            // Es ist schon eine Seite offen: dort weiterblättern statt ein weiteres Fenster zu öffnen.
-            browser.webView.load(URLRequest(url: url))
+        let host = url.host?.lowercased()
+        if let host, let tab = tabs.first(where: { $0.webView.url?.host?.lowercased() == host }) {
+            tab.webView.load(URLRequest(url: url))
+            selected = tab
             return
         }
         present(BrowserModel(url: url))
     }
 
-    /// Zeigt einen In-App-Browser im Hauptfenster an.
+    /// Fügt einen neuen Tab hinzu und zeigt ihn an.
     func present(_ model: BrowserModel) {
         model.onClose = { [weak self, weak model] in
             guard let self, let model else { return }
-            self.closeBrowser(model)
+            self.close(model)
         }
-        browser = model
+        tabs.append(model)
+        selected = model
     }
 
-    func closeBrowser(_ model: BrowserModel) {
-        guard browser === model else { return }
+    func select(_ model: BrowserModel) {
+        if tabs.contains(where: { $0 === model }) { selected = model }
+    }
+
+    /// Zurück zur Lehrer-App; die Tabs bleiben geladen.
+    func showApp() {
+        selected = nil
+    }
+
+    /// Schließt einen Tab.
+    func close(_ model: BrowserModel) {
+        guard let index = tabs.firstIndex(where: { $0 === model }) else { return }
         model.webView.stopLoading()
-        browser = nil
+        tabs.remove(at: index)
+        if selected === model { selected = nil }
     }
 }

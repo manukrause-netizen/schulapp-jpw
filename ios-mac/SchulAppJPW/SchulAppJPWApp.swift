@@ -31,28 +31,31 @@ struct SchulAppJPWApp: App {
     }
 }
 
-/// Hauptansicht: die eingebaute Lehrer-App über die ganze Fläche.
+/// Hauptansicht: Lehrer-App und geöffnete Seiten als Tabs im selben Fenster.
+/// Alle Tabs bleiben geladen, auch wenn gerade ein anderer angezeigt wird.
 struct MainView: View {
     @EnvironmentObject private var app: AppModel
 
     var body: some View {
-        #if os(iOS)
-        WebViewContainer(webView: app.mainWeb.webView)
-            .ignoresSafeArea()
-            .fullScreenCover(item: $app.browser) { model in
-                BrowserView(model: model) { app.closeBrowser(model) }
+        VStack(spacing: 0) {
+            if !app.tabs.isEmpty {
+                TabStrip()
+                Divider()
             }
-        #else
-        // Mac: Direktlinks öffnen im selben Fenster über der Lehrer-App (keine neuen Fenster).
-        ZStack {
-            WebViewContainer(webView: app.mainWeb.webView)
-            if let browser = app.browser {
-                BrowserView(model: browser) { app.closeBrowser(browser) }
-                    .background(Color(nsColor: .windowBackgroundColor))
-                    .transition(.opacity)
+            ZStack {
+                WebViewContainer(webView: app.mainWeb.webView)
+                    .opacity(app.selected == nil ? 1 : 0)
+                    .disabled(app.selected != nil)
+                ForEach(app.tabs) { tab in
+                    BrowserView(model: tab) { app.showApp() }
+                        .opacity(app.selected === tab ? 1 : 0)
+                        .disabled(app.selected !== tab)
+                }
             }
+            #if os(iOS)
+            // Ohne Tableiste nutzt die Lehrer-App die ganze Fläche (sie beachtet die Ränder selbst).
+            .ignoresSafeArea(.container, edges: app.tabs.isEmpty ? .all : [.horizontal, .bottom])
+            #endif
         }
-        .animation(.easeInOut(duration: 0.15), value: app.browser != nil)
-        #endif
     }
 }
