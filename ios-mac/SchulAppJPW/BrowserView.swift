@@ -77,7 +77,7 @@ struct TabStrip: View {
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
+            HStack(spacing: 4) {
                 AppTile(label: "SchulApp", name: "SchulApp", isSelected: app.selected == nil, isOpen: false,
                         badge: nil, dot: false, onSelect: { app.showApp() }) {
                     Image("SchulAppLogo").resizable().scaledToFill()
@@ -175,6 +175,7 @@ private struct AppTile<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     private let size: CGFloat = 28
+    static var tileWidth: CGFloat { 78 }
 
     var body: some View {
         VStack(spacing: 2) {
@@ -191,13 +192,15 @@ private struct AppTile<Content: View>: View {
                 .font(.system(size: 9.5, weight: isSelected ? .semibold : .regular))
                 .foregroundStyle(isSelected ? Color.primary : Color.secondary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .truncationMode(.tail)
-                .frame(maxWidth: 66)
             Capsule()
                 .fill(isSelected ? Color.accentColor : (isOpen ? Color.secondary : Color.clear))
                 .frame(width: isSelected ? 12 : 4, height: 3)
         }
         .padding(.top, 3)
+        // Feste Breite: alle Symbole stehen im gleichen Abstand, egal wie lang der Name ist.
+        .frame(width: Self.tileWidth)
         .contentShape(Rectangle())
         .onTapGesture(perform: onSelect)
         .help(name)

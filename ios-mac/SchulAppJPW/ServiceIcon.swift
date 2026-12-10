@@ -12,12 +12,12 @@ struct ServiceIcon {
         func has(_ part: String) -> Bool { host == part || host.hasSuffix("." + part) }
         if path.hasSuffix("/pdf.html") { return ServiceIcon(name: "PDF", symbol: "doc.richtext", color: Color(hex: 0xd0453a)) }
         if has("schulmanager-online.de") { return ServiceIcon(name: "Schulmanager", symbol: "doc.text", color: Color(hex: 0x5a6b7b)) }
-        if has("drive.bycs.de") { return ServiceIcon(name: "Drive", symbol: "folder.fill", color: Color(hex: 0x66A590)) }
-        if has("messenger.bycs.de") { return ServiceIcon(name: "Messenger", symbol: "bubble.left.and.bubble.right.fill", color: Color(hex: 0x3b82c4)) }
-        if has("mail.schule.bayern.de") || host.contains("outlook") { return ServiceIcon(name: "Mail", symbol: "envelope.fill", color: Color(hex: 0xB25A5F)) }
-        if has("lernplattform.bycs.de") { return ServiceIcon(name: "Lernplattform", symbol: "book.fill", color: Color(hex: 0xc9a227)) }
-        if has("mebis.bycs.de") { return ServiceIcon(name: "Lernaufgaben", symbol: "book.fill", color: Color(hex: 0xc9a227)) }
-        if has("portal.bycs.de") { return ServiceIcon(name: "ByCS", symbol: "house.fill", color: Color(hex: 0x2f6f8f)) }
+        if has("drive.bycs.de") { return ServiceIcon(name: "ByCS-Drive", symbol: "folder.fill", color: Color(hex: 0x66A590)) }
+        if has("messenger.bycs.de") { return ServiceIcon(name: "ByCS-Messenger", symbol: "bubble.left.and.bubble.right.fill", color: Color(hex: 0x3b82c4)) }
+        if has("mail.schule.bayern.de") || host.contains("outlook") { return ServiceIcon(name: "ByCS-Mail", symbol: "envelope.fill", color: Color(hex: 0xB25A5F)) }
+        if has("lernplattform.bycs.de") { return ServiceIcon(name: "ByCS-Lernplattform", symbol: "book.fill", color: Color(hex: 0xc9a227)) }
+        if has("mebis.bycs.de") { return ServiceIcon(name: "ByCS-Lernaufgaben", symbol: "book.fill", color: Color(hex: 0xc9a227)) }
+        if has("portal.bycs.de") { return ServiceIcon(name: "ByCS-Dashboard", symbol: "house.fill", color: Color(hex: 0x2f6f8f)) }
         if has("ais-chat.schule") { return ServiceIcon(name: "AIS.chat", symbol: "sparkles", color: Color(hex: 0x7a6fb0)) }
         if has("bycs.de") { return ServiceIcon(name: "ByCS", symbol: "person.badge.key.fill", color: Color(hex: 0x2f6f8f)) }
         let short = host.replacingOccurrences(of: "www.", with: "").components(separatedBy: ".").first ?? ""

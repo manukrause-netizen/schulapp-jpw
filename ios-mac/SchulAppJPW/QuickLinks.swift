@@ -29,14 +29,14 @@ struct QuickLink: Identifiable, Equatable {
     var shortName: String {
         switch id {
         case "sm": return "Schulmanager"
-        case "dash": return "Dashboard"
-        case "drive": return "Drive"
-        case "mail": return "Mail"
-        case "messenger": return "Messenger"
+        case "dash": return "ByCS-Dashboard"
+        case "drive": return "ByCS-Drive"
+        case "mail": return "ByCS-Mail"
+        case "messenger": return "ByCS-Messenger"
         case "ais": return "AIS.chat"
-        case "lernplattform": return "Lernplattform"
+        case "lernplattform": return "ByCS-Lernplattform"
         case "pdf": return "PDF"
-        case "lernaufgaben": return "Lernaufgaben"
+        case "lernaufgaben": return "ByCS-Lernaufgaben"
         default: return name
         }
     }
