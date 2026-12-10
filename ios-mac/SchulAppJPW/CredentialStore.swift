@@ -52,9 +52,26 @@ enum CredentialStore {
     }
 
     private static func baseQuery(_ host: String) -> [String: Any] {
-        [kSecClass as String: kSecClassInternetPassword,
-         kSecAttrServer as String: host,
-         kSecAttrProtocol as String: kSecAttrProtocolHTTPS,
-         kSecAttrDescription as String: "SchulApp JPW"]
+        var q: [String: Any] = [kSecClass as String: kSecClassInternetPassword,
+                                kSecAttrServer as String: host,
+                                kSecAttrProtocol as String: kSecAttrProtocolHTTPS,
+                                kSecAttrDescription as String: "SchulApp JPW"]
+        #if os(macOS)
+        // Moderner Schlüsselbund (keine Rückfragen nach jedem Build). Braucht ein gesetztes Team;
+        // ohne Team weicht die App automatisch auf den klassischen Schlüsselbund aus.
+        if useDataProtection { q[kSecUseDataProtectionKeychain as String] = true }
+        #endif
+        return q
     }
+
+    #if os(macOS)
+    /// Wird false, sobald der moderne Schlüsselbund fehlt (App ohne Team signiert).
+    private static let useDataProtection: Bool = {
+        let probe: [String: Any] = [kSecClass as String: kSecClassInternetPassword,
+                                    kSecAttrServer as String: "probe.schulapp.invalid",
+                                    kSecUseDataProtectionKeychain as String: true,
+                                    kSecMatchLimit as String: kSecMatchLimitOne]
+        return SecItemCopyMatching(probe as CFDictionary, nil) != errSecMissingEntitlement
+    }()
+    #endif
 }
