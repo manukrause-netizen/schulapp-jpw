@@ -21,8 +21,8 @@ struct SchuelerBearbeiten: View {
                     TextField("Vorname", text: $s.vorname)
                     TextField("Nachname", text: $s.nachname)
                     Picker("Geschlecht", selection: $s.geschlecht) {
-                        Text("Keine Angabe").tag(Schueler.Geschlecht?.none)
-                        ForEach(Schueler.Geschlecht.allCases, id: \.self) { Text($0.rawValue).tag(Schueler.Geschlecht?.some($0)) }
+                        Text("Keine Angabe").tag(String?.none)
+                        ForEach(Schueler.geschlechter, id: \.self) { Text($0).tag(String?.some($0)) }
                     }
                     .pickerStyle(.menu)
                     Toggle("Geburtsdatum angeben", isOn: Binding(
