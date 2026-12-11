@@ -37,6 +37,34 @@ extension SyncStore {
     }
 }
 
+/// Eine Zeile in Probenlisten: eigener Eintrag oder Klassenarbeit aus dem Schulmanager.
+struct ProbenZeile: Identifiable {
+    let id: String
+    let datum: Date
+    let titel: String
+    let klasse: String
+    let detail: String
+    let farbe: Color
+    let probe: Probe?
+}
+
+extension SyncStore {
+    /// Eigene Proben und Klassenarbeiten aus dem Schulmanager, nach Datum sortiert.
+    /// Mit `klasse` nur die Proben dieser Klasse bzw. die Klassenarbeiten ihres Jahrgangs.
+    func probenZeilen(abo: KalenderAbo, klasse: UUID? = nil) -> [ProbenZeile] {
+        let eigene = doc.proben.aktiv.filter { klasse == nil || $0.klasse == klasse }.map {
+            ProbenZeile(id: $0.id.uuidString, datum: $0.datum, titel: "\($0.art.rawValue) \($0.fach)",
+                        klasse: klassenName($0.klasse), detail: $0.thema, farbe: FachFarbe.farbe($0.fach), probe: $0)
+        }
+        let jg = klasse.flatMap { self.klasse($0)?.jahrgang }
+        let sm = abo.klassenarbeiten(jahrgang: jg).map {
+            ProbenZeile(id: "sm" + $0.id, datum: Tag.start($0.beginn), titel: $0.titel,
+                        klasse: $0.jahrgang.map { "Jgst. \($0)" } ?? "", detail: "Schulmanager", farbe: .red, probe: nil)
+        }
+        return (eigene + sm).sorted { $0.datum < $1.datum }
+    }
+}
+
 /// Auswahl der Klasse als Dropdown (Projektvorgabe: Auswahlmenüs immer als Dropdown).
 struct KlassePicker: View {
     @EnvironmentObject private var store: SyncStore

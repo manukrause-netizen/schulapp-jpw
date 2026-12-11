@@ -53,6 +53,7 @@ struct HausaufgabenView: View {
         }
         .sheet(item: $bearbeiten) { h in
             HausaufgabeBearbeiten(ha: h, istNeu: !store.doc.hausaufgaben.contains { $0.id == h.id })
+                .presentationDetents([.large])
         }
     }
 
@@ -108,8 +109,11 @@ struct HausaufgabeBearbeiten: View {
                 Section {
                     KlassePicker(klasse: $klasse)
                     FachPicker(klasse: klasse, fach: $ha.fach)
-                    TextField("Aufgabe, z. B. Buch S. 42 Nr. 3", text: $ha.text, axis: .vertical)
-                        .lineLimit(2...6)
+                }
+                Section("Aufgabe") {
+                    TextField("z. B. Buch S. 42 Nr. 3", text: $ha.text, axis: .vertical)
+                        .lineLimit(3...8)
+                        .labelsHidden()
                 }
                 Section {
                     DatePicker("Gestellt am", selection: $ha.gestellt, displayedComponents: .date)
@@ -150,7 +154,7 @@ struct HausaufgabeBearbeiten: View {
             }
         }
         #if os(macOS)
-        .frame(minWidth: 460, minHeight: 420)
+        .frame(minWidth: 480, idealWidth: 520, minHeight: 600, idealHeight: 640)
         #endif
     }
 }

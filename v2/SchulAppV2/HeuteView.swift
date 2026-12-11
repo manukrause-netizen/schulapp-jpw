@@ -23,7 +23,7 @@ struct HeuteView: View {
         }
         .navigationTitle("Heute")
         .task {
-            await abo.laden(store.doc.einstellungen.kalenderAbo)
+            await abo.laden(store.doc.einstellungen.aktiveAbos)
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
                 jetzt = Date()
@@ -93,13 +93,14 @@ struct HeuteView: View {
     }
 
     private var probenKarte: some View {
-        let p = store.doc.proben.aktiv.filter { $0.datum >= heute && $0.datum < Tag.plus(heute, 15) }.sorted { $0.datum < $1.datum }
+        let bis = Tag.plus(heute, 15)
+        let p = store.probenZeilen(abo: abo).filter { $0.datum >= heute && $0.datum < bis }
         return Karte(titel: "Proben in den nächsten 2 Wochen", symbol: "doc.text.magnifyingglass") {
             if p.isEmpty { Text("Keine Proben geplant.").foregroundStyle(.secondary) }
             ForEach(p) { x in
                 HStack {
-                    Text("\(x.art.rawValue) \(x.fach)").fontWeight(.medium)
-                    Text(store.klassenName(x.klasse)).foregroundStyle(.secondary)
+                    Text(x.titel).fontWeight(.medium).lineLimit(1)
+                    Text(x.klasse).foregroundStyle(.secondary)
                     Spacer()
                     Text(Tag.relativ(x.datum)).font(.callout).foregroundStyle(.secondary)
                 }
@@ -109,7 +110,7 @@ struct HeuteView: View {
 
     private var termineKarte: some View {
         let eigene = store.doc.termine.aktiv.filter { Tag.gleich($0.datum, heute) }
-        let sm = abo.ereignisse(am: heute)
+        let sm = abo.ereignisse(am: heute).filter { !$0.istProbe }
         return Karte(titel: "Termine heute", symbol: "calendar") {
             if eigene.isEmpty && sm.isEmpty { Text("Keine Termine.").foregroundStyle(.secondary) }
             ForEach(eigene) { t in

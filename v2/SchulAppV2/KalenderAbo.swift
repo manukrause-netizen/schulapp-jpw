@@ -10,44 +10,85 @@ final class KalenderAbo: ObservableObject {
         let beginn: Date
         let ganztags: Bool
         let ort: String
+        var kategorie = ""
+        var istProbe = false
+        var jahrgang: Int?
     }
 
     @Published private(set) var ereignisse: [Ereignis] = []
     @Published private(set) var stand: Date?
     @Published private(set) var fehler: String?
     @Published private(set) var laedt = false
-    private var geladenVon: String?
+    private var geladenVon: [String] = []
 
-    func laden(_ link: String?, erzwingen: Bool = false) async {
-        guard let link, !link.isEmpty else { ereignisse = []; fehler = nil; geladenVon = nil; return }
-        if !erzwingen, geladenVon == link, let stand, Date().timeIntervalSince(stand) < 900 { return }
-        var s = link.trimmingCharacters(in: .whitespacesAndNewlines)
-        if s.lowercased().hasPrefix("webcal://") { s = "https://" + s.dropFirst(9) }
-        guard let url = URL(string: s), url.scheme == "https" else { fehler = "Der Abo-Link muss mit https:// oder webcal:// beginnen."; return }
+    /// Lädt alle aktiven Kategorien (parallel).
+    func laden(_ abos: [KalenderKategorie], erzwingen: Bool = false) async {
+        let urls = abos.map(\.url)
+        guard !abos.isEmpty else { ereignisse = []; fehler = nil; geladenVon = []; return }
+        if !erzwingen, geladenVon == urls, let stand, Date().timeIntervalSince(stand) < 900 { return }
         laedt = true
         defer { laedt = false }
-        do {
-            var r = URLRequest(url: url)
-            r.timeoutInterval = 30
-            r.cachePolicy = .reloadIgnoringLocalCacheData
-            let (data, resp) = try await URLSession.shared.data(for: r)
-            if let h = resp as? HTTPURLResponse, h.statusCode != 200 {
-                fehler = "Der Schulmanager antwortet mit Fehler \(h.statusCode). Ist der Abo-Link noch gültig?"
-                return
+        var alle: [Ereignis] = []
+        var fehlerListe: [String] = []
+        await withTaskGroup(of: (KalenderKategorie, Result<[Ereignis], Error>).self) { g in
+            for k in abos {
+                g.addTask {
+                    do { return (k, .success(try await Self.holen(k))) } catch { return (k, .failure(error)) }
+                }
             }
-            let text = String(decoding: data, as: UTF8.self)
-            guard text.contains("BEGIN:VCALENDAR") else { fehler = "Unter dem Link liegt kein Kalender."; return }
-            ereignisse = Self.parse(text)
-            stand = Date()
-            geladenVon = link
-            fehler = nil
-        } catch {
-            fehler = "Kalender konnte nicht geladen werden: \(error.localizedDescription)"
+            for await (k, r) in g {
+                switch r {
+                case .success(let e): alle += e
+                case .failure(let e): fehlerListe.append("\(k.name): \(e.localizedDescription)")
+                }
+            }
+        }
+        // Dasselbe Ereignis kann in mehreren Kategorien stehen: nur einmal zeigen, Probe hat Vorrang.
+        var gesehen: [String: Int] = [:]
+        var eindeutig: [Ereignis] = []
+        for e in alle.sorted(by: { $0.istProbe && !$1.istProbe }) {
+            let schluessel = e.titel + "|" + Tag.iso(e.beginn)
+            if gesehen[schluessel] == nil { gesehen[schluessel] = eindeutig.count; eindeutig.append(e) }
+        }
+        ereignisse = eindeutig.sorted { $0.beginn < $1.beginn }
+        stand = Date()
+        geladenVon = urls
+        fehler = fehlerListe.isEmpty ? nil : "Nicht geladen: " + fehlerListe.joined(separator: "; ")
+    }
+
+    nonisolated static func holen(_ k: KalenderKategorie) async throws -> [Ereignis] {
+        var s = k.url.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.lowercased().hasPrefix("webcal://") { s = "https://" + s.dropFirst(9) }
+        guard let url = URL(string: s), url.scheme == "https" else {
+            throw NSError(domain: "SchulApp", code: 1, userInfo: [NSLocalizedDescriptionKey: "ungültiger Link"])
+        }
+        var r = URLRequest(url: url)
+        r.timeoutInterval = 30
+        r.cachePolicy = .reloadIgnoringLocalCacheData
+        let (data, resp) = try await URLSession.shared.data(for: r)
+        if let h = resp as? HTTPURLResponse, h.statusCode != 200 {
+            throw NSError(domain: "SchulApp", code: h.statusCode, userInfo: [NSLocalizedDescriptionKey: "Fehler \(h.statusCode), Link noch gültig?"])
+        }
+        let text = String(decoding: data, as: UTF8.self)
+        guard text.contains("BEGIN:VCALENDAR") else {
+            throw NSError(domain: "SchulApp", code: 2, userInfo: [NSLocalizedDescriptionKey: "kein Kalender unter dem Link"])
+        }
+        return parse(text).map {
+            var e = $0
+            e.kategorie = k.name
+            e.istProbe = k.istProbe
+            e.jahrgang = k.jahrgang
+            return e
         }
     }
 
     func ereignisse(am tag: Date) -> [Ereignis] {
         ereignisse.filter { Tag.gleich($0.beginn, tag) }
+    }
+
+    /// Klassenarbeiten aus dem Schulmanager, optional nur für den Jahrgang einer Klasse.
+    func klassenarbeiten(jahrgang: Int? = nil) -> [Ereignis] {
+        ereignisse.filter { $0.istProbe && (jahrgang == nil || $0.jahrgang == nil || $0.jahrgang == jahrgang) }
     }
 
     // MARK: ICS lesen (RFC 5545, nur was der Schulmanager liefert)

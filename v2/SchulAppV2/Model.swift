@@ -63,8 +63,66 @@ struct Aufgabe: SyncRecord {
 
 /// Persönliche Einstellungen, die auf allen Geräten gleich sein sollen.
 struct Einstellungen: Codable, Equatable {
+    /// Einzelner Abo-Link (alle Kategorien), falls keine Kategorien eingefügt wurden.
     var kalenderAbo: String?
+    /// Einzelne Kategorien des Schulmanager-Kalenders mit eigenem Abo-Link.
+    var kalenderKategorien: [KalenderKategorie]?
     var geaendert = Date(timeIntervalSince1970: 0)
+
+    /// Die Abos, die tatsächlich geladen werden.
+    var aktiveAbos: [KalenderKategorie] {
+        if let k = kalenderKategorien, !k.isEmpty { return k.filter(\.aktiv) }
+        if let a = kalenderAbo, !a.isEmpty { return [KalenderKategorie(name: "Schulmanager", url: a, aktiv: true)] }
+        return []
+    }
+}
+
+/// Eine Kategorie des Schulmanager-Kalenders, z. B. „7 Klassenarbeiten“ oder „Veranstaltungen“.
+struct KalenderKategorie: Codable, Equatable, Hashable, Identifiable {
+    var name: String
+    var url: String
+    var aktiv: Bool
+    var id: String { url }
+
+    /// „7 Klassenarbeiten“ → 7. Klassenarbeiten erscheinen in der App als Probentermine.
+    var jahrgang: Int? { istProbe ? Int(name.prefix { $0.isNumber }) : nil }
+    var istProbe: Bool { name.localizedCaseInsensitiveContains("Klassenarbeit") || name.localizedCaseInsensitiveContains("Probe") }
+    var istFerien: Bool { name.localizedCaseInsensitiveContains("Ferien") || name.localizedCaseInsensitiveContains("Feiertag") }
+
+    /// Liest die Liste „Adressen für das Abonnement“ aus dem Schulmanager (einfach den ganzen Text einfügen).
+    /// Ferien/Feiertage sind aus, weil die App die Ferien selbst kennt. Klassenarbeiten nur für die
+    /// Jahrgangsstufen der eigenen Klassen (wenn Klassen angelegt sind).
+    static func ausText(_ text: String, eigeneJahrgaenge: Set<Int>) -> [KalenderKategorie] {
+        let zeilen = text.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
+        var out: [KalenderKategorie] = []
+        var letzterName: String?
+        for z in zeilen where !z.isEmpty && !z.hasPrefix("```") {
+            if let r = z.range(of: #"(https|webcal)://\S+"#, options: .regularExpression) {
+                let url = String(z[r])
+                let name = letzterName ?? "Schulmanager"
+                if !out.contains(where: { $0.url == url }) {
+                    out.append(KalenderKategorie(name: name, url: url, aktiv: true))
+                }
+                letzterName = nil
+            } else {
+                letzterName = z
+            }
+        }
+        // Gibt es einzelne Kategorien, fällt der Sammel-Link weg (sonst wäre alles doppelt).
+        if out.count > 1 { out.removeAll { $0.name.localizedCaseInsensitiveContains("alle Kategorien") } }
+        if out.count > 1 {
+            for i in out.indices {
+                if out[i].istFerien { out[i].aktiv = false }
+                if let j = out[i].jahrgang, !eigeneJahrgaenge.isEmpty { out[i].aktiv = eigeneJahrgaenge.contains(j) }
+            }
+        }
+        return out
+    }
+}
+
+extension Klasse {
+    /// „7a“ → 7, „M10“ → 10
+    var jahrgang: Int? { Int(name.filter(\.isNumber)) }
 }
 
 struct Probe: SyncRecord {

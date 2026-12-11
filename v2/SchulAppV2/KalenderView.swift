@@ -27,8 +27,13 @@ struct KalenderView: View {
                            titel: t.titel, detail: t.notiz, farbe: .accentColor, termin: t))
         }
         for e in abo.ereignisse(am: tag) {
+            var teile = ["Schulmanager"]
+            if !e.kategorie.isEmpty && e.kategorie != "Schulmanager" { teile.append(e.kategorie) }
+            if !e.ort.isEmpty { teile.append(e.ort) }
             z.append(Zeile(id: "sm" + e.id, zeit: e.ganztags ? "" : e.beginn.formatted(date: .omitted, time: .shortened),
-                           titel: e.titel, detail: e.ort.isEmpty ? "Schulmanager" : "Schulmanager · \(e.ort)", farbe: .orange, termin: nil))
+                           titel: e.istProbe ? "Klassenarbeit: \(e.titel)" : e.titel,
+                           detail: teile.joined(separator: " · "),
+                           farbe: e.istProbe ? .red : .orange, termin: nil))
         }
         for p in store.doc.proben.aktiv where Tag.gleich(p.datum, tag) {
             z.append(Zeile(id: "p" + p.id.uuidString, zeit: "", titel: "\(p.art.rawValue) \(p.fach)",
@@ -45,7 +50,7 @@ struct KalenderView: View {
                 DatePicker("Ab", selection: $ab, displayedComponents: .date)
                 if let f = abo.fehler {
                     Label(f, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.callout)
-                } else if store.doc.einstellungen.kalenderAbo?.isEmpty ?? true {
+                } else if store.doc.einstellungen.aktiveAbos.isEmpty {
                     Button { aboZeigen = true } label: {
                         Label("Schulmanager-Kalender einbinden …", systemImage: "link")
                     }
@@ -80,13 +85,13 @@ struct KalenderView: View {
             }
         }
         .navigationTitle("Kalender")
-        .refreshable { await abo.laden(store.doc.einstellungen.kalenderAbo, erzwingen: true) }
+        .refreshable { await abo.laden(store.doc.einstellungen.aktiveAbos, erzwingen: true) }
         .toolbar {
             ToolbarItem {
                 Menu {
                     Button("Heute") { ab = Tag.start(Date()) }
                     Button("Schulmanager-Kalender …") { aboZeigen = true }
-                    Button("Neu laden") { Task { await abo.laden(store.doc.einstellungen.kalenderAbo, erzwingen: true) } }
+                    Button("Neu laden") { Task { await abo.laden(store.doc.einstellungen.aktiveAbos, erzwingen: true) } }
                 } label: { Label("Optionen", systemImage: "ellipsis.circle") }
             }
             ToolbarItem {
@@ -97,7 +102,7 @@ struct KalenderView: View {
             TerminBearbeiten(termin: t, istNeu: !store.doc.termine.contains { $0.id == t.id })
         }
         .sheet(isPresented: $aboZeigen) { KalenderAboView() }
-        .task(id: store.doc.einstellungen.kalenderAbo) { await abo.laden(store.doc.einstellungen.kalenderAbo) }
+        .task(id: store.doc.einstellungen.aktiveAbos) { await abo.laden(store.doc.einstellungen.aktiveAbos) }
     }
 }
 
@@ -138,7 +143,7 @@ struct TerminBearbeiten: View {
             }
         }
         #if os(macOS)
-        .frame(minWidth: 420, minHeight: 360)
+        .frame(minWidth: 460, minHeight: 440)
         #endif
     }
 }
@@ -147,24 +152,54 @@ struct KalenderAboView: View {
     @EnvironmentObject private var store: SyncStore
     @EnvironmentObject private var abo: KalenderAbo
     @Environment(\.dismiss) private var dismiss
-    @State private var link = ""
+    @State private var text = ""
+    @State private var kategorien: [KalenderKategorie] = []
+    @State private var einfuegen = false
 
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("https://… oder webcal://…", text: $link, axis: .vertical)
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never).keyboardType(.URL)
-                        #endif
-                } header: {
-                    Text("Abo-Link des Schulmanager-Kalenders")
-                } footer: {
-                    Text("Im Schulmanager Online: Kalender öffnen → „Kalender abonnieren“ → persönlichen Link kopieren und hier einfügen. Der Link wird verschlüsselt in deiner Sync-Datei gespeichert und ist dann auf allen deinen Geräten eingerichtet.")
+                if kategorien.isEmpty || einfuegen {
+                    Section {
+                        TextEditor(text: $text)
+                            .frame(minHeight: 140)
+                            .font(.callout.monospaced())
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                        Button("Übernehmen") {
+                            let jg = Set(store.klassen.compactMap(\.jahrgang))
+                            let neu = KalenderKategorie.ausText(text, eigeneJahrgaenge: jg)
+                            if !neu.isEmpty { kategorien = neu; einfuegen = false; text = "" }
+                        }
+                        .disabled(text.isEmpty)
+                    } header: {
+                        Text("Abo-Adressen aus dem Schulmanager einfügen")
+                    } footer: {
+                        Text("Im Schulmanager Online: Kalender → „Abonnieren“. Dort die ganze Seite „Adressen für das Abonnement“ markieren, kopieren und hier einfügen. Die App erkennt die Kategorien selbst. Ein einzelner Link geht auch.")
+                    }
                 }
-                if !link.isEmpty {
-                    Button("Link entfernen", role: .destructive) { link = "" }
+                if !kategorien.isEmpty {
+                    Section {
+                        ForEach($kategorien) { $k in
+                            Toggle(isOn: $k.aktiv) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(k.name)
+                                    if k.istProbe { Text("erscheint bei den Probenterminen").font(.caption).foregroundStyle(.secondary) }
+                                    else if k.istFerien { Text("Ferien kennt die App schon").font(.caption).foregroundStyle(.secondary) }
+                                }
+                            }
+                        }
+                    } header: {
+                        Text("Kategorien")
+                    } footer: {
+                        Text("Klassenarbeiten trägst du im Schulmanager ein. Die App zeigt sie bei den Probenterminen, in „Heute“ und im Kalender, damit nichts doppelt gepflegt wird. Die Links werden verschlüsselt in deiner Sync-Datei gespeichert.")
+                    }
+                    Section {
+                        Button("Neue Liste einfügen …") { einfuegen = true }
+                        Button("Alle entfernen", role: .destructive) { kategorien = [] }
+                    }
                 }
             }
             .formStyle(.grouped)
@@ -173,20 +208,24 @@ struct KalenderAboView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") {
-                        let neu = link.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let k = kategorien
                         store.aendern {
-                            $0.einstellungen.kalenderAbo = neu.isEmpty ? nil : neu
+                            $0.einstellungen.kalenderKategorien = k
+                            $0.einstellungen.kalenderAbo = nil
                             $0.einstellungen.geaendert = Date()
                         }
-                        Task { await abo.laden(neu, erzwingen: true) }
+                        Task { await abo.laden(store.doc.einstellungen.aktiveAbos, erzwingen: true) }
                         dismiss()
                     }
                 }
             }
-            .onAppear { link = store.doc.einstellungen.kalenderAbo ?? "" }
+            .onAppear {
+                let e = store.doc.einstellungen
+                kategorien = e.kalenderKategorien ?? (e.kalenderAbo.map { [KalenderKategorie(name: "Alle Kategorien", url: $0, aktiv: true)] } ?? [])
+            }
         }
         #if os(macOS)
-        .frame(minWidth: 460, minHeight: 300)
+        .frame(minWidth: 520, minHeight: 560)
         #endif
     }
 }
