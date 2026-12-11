@@ -39,7 +39,7 @@ struct LehrnachweisView: View {
                         ShareLink(item: pdf) { Label("PDF teilen oder sichern", systemImage: "square.and.arrow.up") }
                     }
                 } footer: {
-                    Text("Der Nachweis enthält alle deine Stunden laut Stundenplan (mit Thema und Inhalt) und alle sonstigen Tätigkeiten im Zeitraum.")
+                    Text("Das PDF hat pro Woche eine Querseite im Stundenraster mit Thema und Inhalt jeder Stunde und den sonstigen Tätigkeiten.")
                 }
                 Section("Vorschau") {
                     if eintraege.isEmpty { Text("Keine Einträge im Zeitraum.").foregroundStyle(.secondary) }
@@ -120,23 +120,75 @@ struct LehrnachweisDaten {
         return out.sorted { ($0.datum, $0.sortStunde) < ($1.datum, $1.sortStunde) }
     }
 
-    // MARK: PDF (A4 quer)
+    // MARK: PDF (A4 quer, eine Seite pro Woche im Stundenraster)
 
     static let breite: CGFloat = 842, hoehe: CGFloat = 595
 
-    func pdf(_ alle: [Eintrag]) -> URL? {
-        let proSeite = 24
-        let seiten = stride(from: 0, to: max(alle.count, 1), by: proSeite).map { Array(alle[$0..<min($0 + proSeite, alle.count)]) }
+    struct ZelleDaten {
+        let kopf: String
+        let thema: String
+        let inhalt: String
+        let ausgefallen: Bool
+        let farbe: Color
+    }
+
+    struct WocheDaten {
+        let tage: [Date]
+        let ferien: [String?]
+        let imZeitraum: [Bool]
+        /// [Tag][Stunde]
+        let zellen: [[ZelleDaten?]]
+        /// [Tag] → Texte der sonstigen Tätigkeiten
+        let taetigkeiten: [[String]]
+    }
+
+    /// Alle Wochen im Zeitraum, die mindestens einen Schultag haben.
+    func wochen() -> [WocheDaten] {
+        let idx = store.planungsIndex()
+        let start = Tag.start(von), ende = Tag.start(bis)
+        var out: [WocheDaten] = []
+        var mo = Tag.montag(start)
+        while mo <= ende {
+            let tage = (0..<5).map { Tag.plus(mo, $0) }
+            let im = tage.map { $0 >= start && $0 <= ende }
+            if zip(tage, im).contains(where: { $1 && Schuljahr.istSchultag($0) }) {
+                let zellen: [[ZelleDaten?]] = tage.enumerated().map { i, t in
+                    let u = im[i] ? store.unterricht(am: t, index: idx) : []
+                    return (0..<Schuljahr.stunden.count).map { st in
+                        u.first { $0.stunde == st }.map {
+                            ZelleDaten(kopf: "\(store.klassenName($0.klasse)) · \($0.fach)", thema: $0.thema,
+                                       inhalt: $0.inhalt, ausgefallen: $0.ausgefallen, farbe: FachFarbe.farbe($0.fach))
+                        }
+                    }
+                }
+                let taet: [[String]] = tage.enumerated().map { i, t in
+                    guard im[i] else { return [] }
+                    return store.taetigkeiten(am: t).map { x in
+                        [x.stundenText, x.art.rawValue + (x.text.isEmpty ? "" : ": " + x.text)].compactMap { $0 }.joined(separator: " · ")
+                    }
+                }
+                out.append(WocheDaten(tage: tage, ferien: tage.map { Schuljahr.ferien(am: $0)?.name }, imZeitraum: im,
+                                      zellen: zellen, taetigkeiten: taet))
+            }
+            mo = Tag.plus(mo, 7)
+        }
+        return out
+    }
+
+    func pdf(_: [Eintrag]) -> URL? {
+        let seiten = wochen()
+        guard !seiten.isEmpty else { return nil }
         let df = Date.FormatStyle().day(.twoDigits).month(.twoDigits).year()
-        let titel = "Lehrnachweis"
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("\(titel) \(Tag.iso(von)) bis \(Tag.iso(bis)).pdf")
+            .appendingPathComponent("Lehrnachweis \(Tag.iso(von)) bis \(Tag.iso(bis)).pdf")
         var box = CGRect(x: 0, y: 0, width: Self.breite, height: Self.hoehe)
         guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else { return nil }
-        for (i, inhalt) in seiten.enumerated() {
-            let seite = LehrnachweisSeite(titel: titel,
-                                          untertitel: "Zeitraum \(von.formatted(df)) – \(bis.formatted(df))" + (lehrkraft.isEmpty ? "" : " · Lehrkraft: \(lehrkraft)"),
-                                          zeilen: inhalt, seite: i + 1, von: seiten.count, letzte: i == seiten.count - 1)
+        for (i, w) in seiten.enumerated() {
+            let kw = Tag.cal.component(.weekOfYear, from: w.tage[0])
+            let seite = LehrnachweisSeite(
+                titel: "Lehrnachweis · KW \(kw)",
+                untertitel: "\(w.tage[0].formatted(df)) – \(w.tage[4].formatted(df))" + (lehrkraft.isEmpty ? "" : " · Lehrkraft: \(lehrkraft)"),
+                woche: w, seite: i + 1, von: seiten.count)
             let r = ImageRenderer(content: seite.frame(width: Self.breite, height: Self.hoehe))
             r.render { _, zeichne in
                 ctx.beginPDFPage(nil)
@@ -149,33 +201,30 @@ struct LehrnachweisDaten {
     }
 }
 
-/// Eine A4-Seite (quer) des Lehrnachweises (nur für das PDF).
+/// Eine Woche als A4-Querseite im Stundenraster (nur für das PDF).
 struct LehrnachweisSeite: View {
     let titel: String
     let untertitel: String
-    let zeilen: [LehrnachweisDaten.Eintrag]
+    let woche: LehrnachweisDaten.WocheDaten
     let seite: Int
     let von: Int
-    let letzte: Bool
 
-    private func zeile(_ a: String, _ b: String, _ c: String, _ d: String, _ e: String, _ f: String) -> some View {
-        HStack(spacing: 6) {
-            Text(a).frame(width: 56, alignment: .leading)
-            Text(b).frame(width: 58, alignment: .leading)
-            Text(c).frame(width: 40, alignment: .leading)
-            Text(d).frame(width: 120, alignment: .leading)
-            Text(e).frame(width: 190, alignment: .leading)
-            Text(f).frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .lineLimit(1)
+    private let spalte0: CGFloat = 44
+    private let pausenHoehe: CGFloat = 11
+    private let taetHoehe: CGFloat = 52
+
+    private var stundenHoehe: CGFloat {
+        let pausen = (0..<Schuljahr.stunden.count).reduce(0) { $0 + Schuljahr.pausen(nachStunde: $1).count }
+        let frei: CGFloat = 595 - 2 * 28 - 44 - 18 - 30 - 16 - taetHoehe - CGFloat(pausen) * (pausenHoehe + 2)
+        return max(24, frei / CGFloat(max(Schuljahr.stunden.count, 1)) - 2)
     }
 
     var body: some View {
-        let df = Date.FormatStyle().day(.twoDigits).month(.twoDigits).year(.twoDigits)
+        let h = stundenHoehe
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(titel).font(.system(size: 16, weight: .bold))
+                    Text(titel).font(.system(size: 15, weight: .bold))
                     Text(untertitel).font(.system(size: 9))
                 }
                 Spacer()
@@ -184,35 +233,98 @@ struct LehrnachweisSeite: View {
                         Text("Johann-Peter-Wagner-Mittelschule Theres").font(.system(size: 9, weight: .semibold))
                         Text("Schuljahr 2026/27").font(.system(size: 9))
                     }
-                    Image("SchulLogo").resizable().interpolation(.high).scaledToFit().frame(height: 44)
+                    Image("SchulLogo").resizable().interpolation(.high).scaledToFit().frame(height: 38)
                 }
             }
-            .padding(.bottom, 8)
-            Divider()
-            zeile("Datum", "Stunde", "Klasse", "Fach / Art", "Thema", "Inhalt")
-                .font(.system(size: 9, weight: .bold)).frame(height: 20)
-            ForEach(zeilen) { e in
-                zeile(e.datum.formatted(df), e.std, e.klasse, e.fach, e.titel, e.inhalt.replacingOccurrences(of: "\n", with: " "))
-                    .font(.system(size: 9, weight: e.istTaetigkeit ? .medium : .regular))
-                    .frame(height: 17)
-                    .background(e.istTaetigkeit ? Color.gray.opacity(0.08) : .clear)
-                    .overlay(alignment: .bottom) { Rectangle().fill(Color.gray.opacity(0.25)).frame(height: 0.5) }
-            }
-            Spacer()
-            if letzte {
-                HStack {
-                    VStack(alignment: .leading) { Rectangle().frame(width: 180, height: 0.7); Text("Datum, Unterschrift Lehrkraft").font(.system(size: 8)) }
-                    Spacer()
-                    VStack(alignment: .leading) { Rectangle().frame(width: 180, height: 0.7); Text("Kenntnisnahme Schulleitung").font(.system(size: 8)) }
+            .frame(height: 44)
+            // Kopfzeile mit Tagen
+            HStack(spacing: 2) {
+                Text("").frame(width: spalte0)
+                ForEach(0..<5, id: \.self) { i in
+                    VStack(spacing: 0) {
+                        Text("\(Tag.wochentage[i]), \(woche.tage[i].formatted(.dateTime.day(.twoDigits).month(.twoDigits)))")
+                            .font(.system(size: 8.5, weight: .bold))
+                        if let f = woche.ferien[i] { Text(f).font(.system(size: 7)).foregroundStyle(.gray) }
+                    }
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(.bottom, 10)
             }
-            Text("Seite \(seite) von \(von) · erstellt mit SchulApp am \(Date().formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()))")
-                .font(.system(size: 7)).foregroundStyle(.gray)
+            .frame(height: 18)
+            ForEach(0..<Schuljahr.stunden.count, id: \.self) { st in
+                HStack(spacing: 2) {
+                    VStack(spacing: 0) {
+                        Text("\(st + 1).").font(.system(size: 8.5, weight: .bold))
+                        Text("\(Schuljahr.zeit(Schuljahr.stunden[st].beginn))–\(Schuljahr.zeit(Schuljahr.stunden[st].ende))")
+                            .font(.system(size: 6))
+                    }
+                    .frame(width: spalte0)
+                    ForEach(0..<5, id: \.self) { i in zelle(woche.zellen[i][st], aktiv: woche.imZeitraum[i] && woche.ferien[i] == nil) }
+                }
+                .frame(height: h)
+                .padding(.bottom, 2)
+                ForEach(Array(Schuljahr.pausen(nachStunde: st).enumerated()), id: \.offset) { _, pa in
+                    HStack(spacing: 2) {
+                        Text("").frame(width: spalte0)
+                        Text("\(pa.name) \(Schuljahr.zeit(pa.beginn))–\(Schuljahr.zeit(pa.ende))")
+                            .font(.system(size: 6.5)).foregroundStyle(.gray)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(Color.gray.opacity(0.08))
+                    }
+                    .frame(height: pausenHoehe)
+                    .padding(.bottom, 2)
+                }
+            }
+            HStack(alignment: .top, spacing: 2) {
+                Text("Sonstige Tätigkeiten").font(.system(size: 6.5, weight: .bold)).multilineTextAlignment(.center).frame(width: spalte0)
+                ForEach(0..<5, id: \.self) { i in
+                    VStack(alignment: .leading, spacing: 1) {
+                        ForEach(Array(woche.taetigkeiten[i].enumerated()), id: \.offset) { _, t in
+                            Text(t).font(.system(size: 6.5)).lineLimit(2)
+                        }
+                    }
+                    .padding(3)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .overlay(Rectangle().stroke(Color.gray.opacity(0.4), lineWidth: 0.5))
+                }
+            }
+            .frame(height: taetHoehe)
+            Spacer(minLength: 4)
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 1) { Rectangle().frame(width: 170, height: 0.6); Text("Datum, Unterschrift Lehrkraft").font(.system(size: 7)) }
+                Spacer()
+                Text("Seite \(seite) von \(von) · erstellt mit SchulApp am \(Date().formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()))")
+                    .font(.system(size: 6.5)).foregroundStyle(.gray)
+                Spacer()
+                VStack(alignment: .leading, spacing: 1) { Rectangle().frame(width: 170, height: 0.6); Text("Kenntnisnahme Schulleitung").font(.system(size: 7)) }
+            }
+            .frame(height: 26)
         }
-        .padding(36)
+        .padding(28)
         .foregroundStyle(.black)
         .background(.white)
         .environment(\.colorScheme, .light)
+    }
+
+    @ViewBuilder private func zelle(_ z: LehrnachweisDaten.ZelleDaten?, aktiv: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            if let z, aktiv {
+                Text(z.kopf).font(.system(size: 6.5, weight: .semibold)).foregroundStyle(.gray).lineLimit(1)
+                if z.ausgefallen {
+                    Text("Ausfall").font(.system(size: 7.5, weight: .semibold))
+                } else {
+                    Text(z.thema.isEmpty ? "–" : z.thema).font(.system(size: 7.5, weight: .semibold)).lineLimit(2)
+                    if !z.inhalt.isEmpty {
+                        Text(z.inhalt.replacingOccurrences(of: "\n", with: " ")).font(.system(size: 6.5)).lineLimit(4)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 4).padding(.vertical, 2)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(z != nil && aktiv ? z!.farbe.opacity(0.10) : (aktiv ? Color.clear : Color.gray.opacity(0.06)))
+        .overlay(alignment: .leading) {
+            if let z, aktiv { Rectangle().fill(z.farbe).frame(width: 2) }
+        }
+        .overlay(Rectangle().stroke(Color.gray.opacity(0.4), lineWidth: 0.5))
     }
 }
