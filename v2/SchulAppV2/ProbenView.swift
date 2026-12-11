@@ -6,46 +6,49 @@ struct ProbenView: View {
 
     @EnvironmentObject private var store: SyncStore
     @EnvironmentObject private var abo: KalenderAbo
-    @State private var filter: UUID?
+    @State private var filter: Int?   // Jahrgangsstufe
     @Environment(\.openURL) private var openURL
     @State private var vergangeneZeigen = false
     @State private var aboZeigen = false
 
+    /// Jahrgangsstufen der abonnierten Klassenarbeiten-Kategorien.
+    private var jahrgaenge: [Int] {
+        Array(Set(store.doc.einstellungen.aktiveAbos.compactMap(\.jahrgang))).sorted()
+    }
+
     private var liste: [ProbenZeile] {
         let heute = Tag.start(Date())
         // Standard: die letzten 14 Tage (abgeblendet) und alles Kommende.
-        return store.probenZeilen(abo: abo, klasse: filter).filter { vergangeneZeigen || $0.datum >= Tag.plus(heute, -14) }
+        return store.probenZeilen(abo: abo, jahrgang: filter).filter { vergangeneZeigen || $0.datum >= Tag.plus(heute, -14) }
     }
 
     var body: some View {
-        Group {
-            if store.klassen.isEmpty {
-                KeineKlassenHinweis()
-            } else {
-                List {
-                    if !store.doc.einstellungen.aktiveAbos.contains(where: \.istProbe) {
-                        Section {
-                            Button { aboZeigen = true } label: {
-                                Label("Klassenarbeiten aus dem Schulmanager einbinden …", systemImage: "link")
-                            }
-                        } footer: {
-                            Text("Füge dort die Liste „Adressen für das Abonnement“ aus dem Schulmanager ein und lass die Kategorien „… Klassenarbeiten“ eingeschaltet.")
-                        }
+        List {
+            if !store.doc.einstellungen.aktiveAbos.contains(where: \.istProbe) {
+                Section {
+                    Button { aboZeigen = true } label: {
+                        Label("Klassenarbeiten aus dem Schulmanager einbinden …", systemImage: "link")
                     }
-                    if liste.isEmpty {
-                        ContentUnavailableView("Keine Probentermine", systemImage: "doc.text.magnifyingglass",
-                                               description: Text("Klassenarbeiten trägst du im Schulmanager ein. Sie erscheinen dann hier automatisch, und zwar für die Jahrgangsstufen, die im Kalender unter „Einstellungen“ eingeschaltet sind."))
-                    }
-                    ForEach(liste) { z in zeile(z) }
+                } footer: {
+                    Text("Füge dort die Liste „Adressen für das Abonnement“ aus dem Schulmanager ein und lass die Kategorien „… Klassenarbeiten“ eingeschaltet.")
                 }
-                .refreshable { await abo.laden(store.doc.einstellungen.aktiveAbos, erzwingen: true) }
             }
+            if liste.isEmpty {
+                ContentUnavailableView("Keine Probentermine", systemImage: "doc.text.magnifyingglass",
+                                       description: Text("Klassenarbeiten trägst du im Schulmanager ein. Sie erscheinen dann hier automatisch, und zwar für die Jahrgangsstufen, die im Kalender unter „Einstellungen“ eingeschaltet sind."))
+            }
+            ForEach(liste) { z in zeile(z) }
         }
+        .refreshable { await abo.laden(store.doc.einstellungen.aktiveAbos, erzwingen: true) }
         .navigationTitle("Probentermine")
         .toolbar {
             ToolbarItem {
                 Menu {
-                    KlassePicker(klasse: $filter, mitAlle: true)
+                    Picker("Jahrgangsstufe", selection: $filter) {
+                        Text("Alle abonnierten").tag(Int?.none)
+                        ForEach(jahrgaenge, id: \.self) { Text("Jahrgangsstufe \($0)").tag(Int?.some($0)) }
+                    }
+                    .pickerStyle(.menu)
                     Toggle("Ganzes Schuljahr anzeigen", isOn: $vergangeneZeigen)
                 } label: { Label("Optionen", systemImage: "ellipsis.circle") }
             }

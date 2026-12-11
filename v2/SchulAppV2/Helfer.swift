@@ -43,9 +43,8 @@ struct ProbenZeile: Identifiable {
 
 extension SyncStore {
     /// Klassenarbeiten aus dem Schulmanager, nach Datum sortiert.
-    /// Mit `klasse` nur die Klassenarbeiten ihres Jahrgangs.
-    func probenZeilen(abo: KalenderAbo, klasse: UUID? = nil) -> [ProbenZeile] {
-        let jg = klasse.flatMap { self.klasse($0)?.jahrgang }
+    /// Mit `jahrgang` nur die Klassenarbeiten dieser Jahrgangsstufe.
+    func probenZeilen(abo: KalenderAbo, jahrgang jg: Int? = nil) -> [ProbenZeile] {
         let alle = abo.klassenarbeiten(jahrgang: jg)
         return alle.map { e in
             let gleich = alle.filter { $0.jahrgang == e.jahrgang && Tag.gleich($0.beginn, e.beginn) }.count
