@@ -47,7 +47,7 @@ struct KalenderView: View {
         .toolbar {
             ToolbarItem {
                 Menu {
-                    Button("Schulmanager-Kalender …") { aboZeigen = true }
+                    Button("Einstellungen …") { aboZeigen = true }
                     Button("Neu laden") { Task { await abo.laden(store.doc.einstellungen.aktiveAbos, erzwingen: true) } }
                 } label: { Label("Optionen", systemImage: "ellipsis.circle") }
             }
@@ -478,7 +478,7 @@ struct KalenderAboView: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("Schulmanager-Kalender")
+            .navigationTitle("Kalender-Einstellungen")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
