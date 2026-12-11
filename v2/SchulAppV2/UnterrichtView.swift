@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Stundenplan als fortlaufende Woche mit Datum. Der feste Stundenplan (Vorlage) wird einmal angelegt.
+/// Modul Unterricht: fortlaufende Woche mit Datum auf Basis des festen Stundenplans (Modul Stundenplan).
 /// Stunde antippen: Thema und Inhalt eintragen, Klasse/Fach nur für diesen Tag ändern,
 /// Inhalt auf die nächste Stunde übertragen. Unter jedem Tag stehen die sonstigen Tätigkeiten.
-struct StundenplanView: View {
+struct UnterrichtView: View {
     @EnvironmentObject private var store: SyncStore
     /// Am Wochenende gleich die nächste Woche zeigen.
     @State private var montag = Tag.wochentag(Date()) > 5 ? Tag.plus(Tag.montag(Date()), 7) : Tag.montag(Date())
@@ -12,13 +12,11 @@ struct StundenplanView: View {
     enum Blatt: Identifiable {
         case stunde(StundeAuswahl)
         case taetigkeit(Taetigkeit, neu: Bool)
-        case vorlage
         case nachweis
         var id: String {
             switch self {
             case .stunde(let s): return "s" + s.id
             case .taetigkeit(let t, _): return "t" + t.id.uuidString
-            case .vorlage: return "vorlage"
             case .nachweis: return "nachweis"
             }
         }
@@ -36,10 +34,9 @@ struct StundenplanView: View {
                         kopf
                         if store.doc.planStunden.aktiv.isEmpty {
                             Label {
-                                Text("Lege zuerst deinen festen Stundenplan an. Er läuft dann jede Woche weiter.")
+                                Text("Lege zuerst im Modul Stundenplan deinen festen Stundenplan an (auch per Foto). Er läuft dann hier jede Woche weiter.")
                             } icon: { Image(systemName: "info.circle") }
                             .foregroundStyle(.secondary)
-                            Button("Stundenplan festlegen …") { blatt = .vorlage }.buttonStyle(.borderedProminent)
                         }
                         raster
                     }
@@ -47,22 +44,17 @@ struct StundenplanView: View {
                 }
             }
         }
-        .navigationTitle("Stundenplan")
+        .navigationTitle("Unterricht")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button("Stundenplan festlegen …", systemImage: "tablecells") { blatt = .vorlage }
-                    Button("Lehrnachweis …", systemImage: "doc.richtext") { blatt = .nachweis }
-                } label: {
-                    Label("Mehr", systemImage: "ellipsis.circle")
-                }
+                Button { blatt = .nachweis } label: { Label("Lehrnachweis", systemImage: "doc.richtext") }
+                    .help("Lehrnachweis als PDF")
             }
         }
         .sheet(item: $blatt) { b in
             switch b {
             case .stunde(let s): StundeBearbeiten(auswahl: s)
             case .taetigkeit(let t, let neu): TaetigkeitBearbeiten(t: t, istNeu: neu)
-            case .vorlage: StundenplanVorlageView()
             case .nachweis: LehrnachweisView()
             }
         }
@@ -296,13 +288,15 @@ struct StundeBearbeiten: View {
                             .accessibilityLabel("Hausaufgabe löschen")
                         }
                     }
-                    TextField("Neue Hausaufgabe, z. B. Buch S. 42 Nr. 3", text: $neueHA, axis: .vertical)
-                        .lineLimit(1...5)
-                    if !neueHA.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    if effKlasse == nil || effFach.isEmpty {
+                        Text("Wähle oben zuerst Klasse und Fach, dann kannst du eine Hausaufgabe eintragen.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    } else {
+                        TextField("Neue Hausaufgabe", text: $neueHA, prompt: Text("z. B. Buch S. 42 Nr. 3"), axis: .vertical)
+                            .lineLimit(2...5)
                         DatePicker("Fällig am", selection: $haFaellig, in: auswahl.datum..., displayedComponents: .date)
                     }
                 }
-                .disabled(effKlasse == nil || effFach.isEmpty)
                 Section {
                     Toggle("Stunde fällt aus", isOn: $p.ausgefallen)
                     Button {

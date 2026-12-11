@@ -1,24 +1,24 @@
 import SwiftUI
 
-/// Fester Stundenplan (Vorlage) Mo–Fr, Stunden 1–8. Wird einmal angelegt und gilt jede Woche.
+/// Modul Stundenplan: fester Stundenplan Mo–Fr, Stunden 1–8 als Tabelle. Wird einmal angelegt
+/// (auch per Foto eines gedruckten Plans) und gilt jede Woche. Tagesänderungen im Modul Unterricht.
 struct StundenplanVorlageView: View {
-    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: SyncStore
     @State private var bearbeiten: PlanStunde?
+    @State private var fotoImport = false
 
     private func eintrag(_ wd: Int, _ st: Int) -> PlanStunde? {
         store.doc.planStunden.aktiv.first { $0.wochentag == wd && $0.stunde == st }
     }
 
     var body: some View {
-        NavigationStack {
             Group {
             if store.klassen.isEmpty {
                 KeineKlassenHinweis()
             } else {
                 ScrollView([.vertical, .horizontal]) {
                   VStack(alignment: .leading, spacing: 0) {
-                    Text("Der feste Stundenplan gilt jede Woche, bis du ihn hier änderst. Einzelne Stunden änderst du direkt in der Wochenansicht, ohne dass sich dieser Plan ändert.")
+                    Text("Dein Stundenplan gilt jede Woche, bis du ihn hier änderst. Einzelne Stunden änderst du im Modul Unterricht, ohne dass sich dieser Plan ändert.")
                         .font(.callout).foregroundStyle(.secondary)
                         .frame(maxWidth: 640, alignment: .leading)
                         .padding([.horizontal, .top])
@@ -48,17 +48,18 @@ struct StundenplanVorlageView: View {
                 }
             }
             }
-            .navigationTitle("Fester Stundenplan")
+            .navigationTitle("Stundenplan")
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+                ToolbarItem(placement: .primaryAction) {
+                    Button { fotoImport = true } label: { Label("Aus Foto erstellen …", systemImage: "camera.viewfinder") }
+                        .help("Stundenplan aus dem Foto eines gedruckten Plans erstellen")
+                        .disabled(store.klassen.isEmpty)
+                }
             }
             .sheet(item: $bearbeiten) { s in
                 PlanStundeBearbeiten(stunde: s, istNeu: eintrag(s.wochentag, s.stunde) == nil)
             }
-        }
-        #if os(macOS)
-        .frame(minWidth: 820, idealWidth: 900, minHeight: 620, idealHeight: 700)
-        #endif
+            .sheet(isPresented: $fotoImport) { StundenplanFotoImport() }
     }
 
     @ViewBuilder private func zelle(_ wd: Int, _ st: Int) -> some View {

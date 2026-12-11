@@ -46,13 +46,14 @@ struct SchulAppV2App: App {
 /// Seitenleiste wie in Apples Apps. Belehrungen und Direktlinks folgen.
 struct RootView: View {
     enum Item: String, CaseIterable, Identifiable {
-        case heute = "Heute", stundenplan = "Stundenplan", hausaufgaben = "Hausaufgaben",
+        case heute = "Heute", unterricht = "Unterricht", stundenplan = "Stundenplan", hausaufgaben = "Hausaufgaben",
              proben = "Probentermine", listen = "Listen", kalender = "Kalender",
              belehrungen = "Belehrungen", klassen = "Klassen", sync = "Sync"
         var id: String { rawValue }
         var symbol: String {
             switch self {
             case .heute: return "sun.max"
+            case .unterricht: return "book.pages"
             case .stundenplan: return "tablecells"
             case .hausaufgaben: return "pencil.and.list.clipboard"
             case .proben: return "doc.text.magnifyingglass"
@@ -63,7 +64,7 @@ struct RootView: View {
             case .sync: return "arrow.triangle.2.circlepath.icloud"
             }
         }
-        static let module: [Item] = [.heute, .stundenplan, .hausaufgaben, .proben, .listen, .kalender, .belehrungen]
+        static let module: [Item] = [.heute, .unterricht, .stundenplan, .hausaufgaben, .proben, .listen, .kalender, .belehrungen]
         static let einstellungen: [Item] = [.klassen, .sync]
     }
 
@@ -86,7 +87,8 @@ struct RootView: View {
             NavigationStack {
                 switch selection ?? .heute {
                 case .heute: HeuteView()
-                case .stundenplan: StundenplanView()
+                case .unterricht: UnterrichtView()
+                case .stundenplan: StundenplanVorlageView()
                 case .listen: ListenView()
                 case .hausaufgaben: HausaufgabenView()
                 case .proben: ProbenView()
