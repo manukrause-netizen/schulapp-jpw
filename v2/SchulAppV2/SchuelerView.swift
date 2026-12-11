@@ -123,8 +123,22 @@ struct SchuelerBearbeiten: View {
 
 /// Modul Schüler: alle Schülerinnen und Schüler einer Klasse als kleine Kacheln.
 struct SchuelerModulView: View {
+    enum Teil: String, CaseIterable, Identifiable {
+        case liste = "Schüler", beobachtungen = "Unterrichtsbeobachtungen", gespraeche = "Gesprächsnotizen", hausaufgaben = "Vergessene Hausaufgaben"
+        var id: String { rawValue }
+        var symbol: String {
+            switch self {
+            case .liste: return "person.2"
+            case .beobachtungen: return "eye"
+            case .gespraeche: return "bubble.left.and.bubble.right"
+            case .hausaufgaben: return "pencil.slash"
+            }
+        }
+    }
+
     @EnvironmentObject private var store: SyncStore
     @AppStorage("v2.schuelerKlasse") private var klasseText = ""
+    @AppStorage("v2.schuelerTeil") private var teil: Teil = .liste
     @State private var auswahl: Schueler?
 
     private var klasse: Klasse? {
@@ -135,6 +149,9 @@ struct SchuelerModulView: View {
         Group {
             if store.klassen.isEmpty {
                 KeineKlassenHinweis()
+            } else if teil != .liste {
+                ContentUnavailableView(teil.rawValue, systemImage: teil.symbol,
+                                       description: Text("Die Klassenübersicht für diesen Bereich wird als Nächstes gebaut. Einträge zu einzelnen Schülern findest du schon jetzt unter „Schüler“ → Kachel antippen."))
             } else if let k = klasse {
                 ScrollView {
                     if k.schuelerSortiert.isEmpty {
@@ -157,6 +174,13 @@ struct SchuelerModulView: View {
         }
         .navigationTitle(klasse.map { "Schüler \($0.name)" } ?? "Schüler")
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("Bereich", selection: $teil) {
+                    ForEach(Teil.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
+            }
             if store.klassen.count > 1 {
                 ToolbarItem {
                     Picker("Klasse", selection: Binding(get: { klasse?.id.uuidString ?? "" }, set: { klasseText = $0 })) {
