@@ -118,6 +118,7 @@ struct KalenderView: View {
 }
 
 /// Liefert die Einträge für die Ansichten.
+@MainActor
 struct KalenderQuelle {
     typealias Eintrag = KalenderView.Eintrag
     let store: SyncStore
