@@ -23,6 +23,7 @@ struct QuickLink: Identifiable, Equatable {
         case "lernplattform": return "book.fill"
         case "pdf": return "doc.richtext.fill"
         case "lernaufgaben": return "book.closed.fill"
+        case "edoop": return "rosette"
         default: return nil
         }
     }
@@ -39,6 +40,7 @@ struct QuickLink: Identifiable, Equatable {
         case "lernplattform": return "ByCS-Lernplattform"
         case "pdf": return "PDF"
         case "lernaufgaben": return "ByCS-Lernaufgaben"
+        case "edoop": return "edoop"
         default: return name
         }
     }

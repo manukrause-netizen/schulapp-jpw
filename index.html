@@ -1295,9 +1295,9 @@ const MODULES=[
   {id:'proben',name:'Proben',icon:'i-doc',ready:true},
   {id:'listen',name:'Listen',icon:'i-list',ready:true},
   {id:'whiteboard',name:'Whiteboard',icon:'i-pen',ready:true},
-  {id:'noten',name:'Notenlisten',icon:'i-chart',ready:false,sm:'Notenverwaltung'},
-  {id:'zeugnis',name:'Zeugnis',icon:'i-award',ready:false,sm:'Zeugnisse'},
-  {id:'schueler',name:'Schülerbeobachtung',icon:'i-users',ready:true},
+  {id:'noten',name:'Notenlisten',icon:'i-chart',ready:true,edoop:'Noten'},
+  {id:'zeugnis',name:'Zeugnis',icon:'i-award',ready:true,edoop:'Zeugnisse'},
+  {id:'schueler',name:'Schülerbeobachtung',icon:'i-users',ready:true,edoop:'Schülerbeobachtungen'},
   {id:'belehrung',name:'Belehrungen',icon:'i-shield',ready:true},
   {id:'ordner',name:'Lehrerordner',icon:'i-folder',ready:true}
 ];
@@ -1493,15 +1493,19 @@ const modGroup=m=>'Module';
 // Schulmanager: Klassenbuch = Modul „Klassenbuch“ (id stunden), Kalender = eigenes Kalendermodul (Spiegelung).
 const SM_MODS=[{id:'sm-nachrichten',name:'Nachrichten',icon:'i-chat',sec:'Nachrichten'},{id:'sm-elternbriefe',name:'Elternbriefe',icon:'i-mail',sec:'Elternbriefe'},
   {id:'sm-fehlzeiten',name:'Fehlzeiten',icon:'i-absent',sec:'Fehlzeiten'},{id:'sm-beurlaubung',name:'Beurlaubung',icon:'i-pin',sec:'Beurlaubung'}];
-const QL_NAV_ICON={dash:'i-grid',drive:'i-cloud',mail:'i-mail',messenger:'i-chats',ais:'i-sparkle',lernplattform:'i-grad',lernaufgaben:'i-grad',pdf:'i-pdf'};
+const QL_NAV_ICON={dash:'i-grid',drive:'i-cloud',mail:'i-mail',messenger:'i-chats',ais:'i-sparkle',lernplattform:'i-grad',lernaufgaben:'i-grad',pdf:'i-pdf',edoop:'i-award'};
 function navOn(){const n=window.SCHULAPP_NAV;return!!(n&&n.modules)}
 function navQLActive(){const n=window.SCHULAPP_NAV;return n&&n.modules&&n.active?n.active:null}
 function navQLs(){if(!navOn())return[];try{
   const out=QL_DEF.filter(q=>!q.off&&q.id!=='sm').map(q=>({id:q.id,n:q.n,i:QL_NAV_ICON[q.id]||q.i}));
   (S.qlcustom||[]).forEach((q,i)=>{if(q&&q.u)out.push({id:'own'+i,n:q.n||q.u,i:'i-ext'})});return out}catch(_){return[]}}
 function navBadge(id){const b=((window.SCHULAPP_NAV||{}).badge||{})[id];return b?`<span class="qlnb">${b==='•'?'':b}</span>`:''}
+// Noten, Zeugnis und Schülerbeobachtung werden in edoop geführt: In der App öffnen diese Module direkt edoop (markiert wird das zuletzt gewählte).
+let edoopKey=null;
+function navEdoopItem(m,cls){const cur=navQLActive()==='edoop'&&edoopKey===m.id;
+  return `<li><button data-ql="edoop" data-edoopkey="${m.id}" ${cur?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg><span class="qlnn">${m.name}</span>${cls||''}</button></li>`}
 function navQLItem(q,cls){
-  return `<li><button data-ql="${q.id}" ${navQLActive()===q.id?'aria-current="page"':''}><svg><use href="#${q.i}"/></svg><span class="qlnn">${esc(q.n)}</span>${navBadge(q.id)}${cls||''}</button></li>`}
+  return `<li><button data-ql="${q.id}" ${navQLActive()===q.id&&!(q.id==='edoop'&&edoopKey)?'aria-current="page"':''}><svg><use href="#${q.i}"/></svg><span class="qlnn">${esc(q.n)}</span>${navBadge(q.id)}${cls||''}</button></li>`}
 function navSmItem(m,cls){const a=navQLActive();
   return `<li><button data-ql="sm" data-sec="${m.sec}" data-key="${m.id}" ${a===m.id?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg><span class="qlnn">${m.name}</span>${m.id==='sm-nachrichten'?navBadge('sm'):''}${cls||''}</button></li>`}
 // Alle Einträge der Seitenleiste in der gewählten Reihenfolge (S.modOrder, „Module bearbeiten“).
@@ -1513,7 +1517,7 @@ function navItems(){const mods=MODULES.map(m=>({...m,key:m.id,kind:'mod'}));let 
   const o=S.modOrder||[];return list.map((m,i)=>({m,i,r:o.indexOf(m.key)})).sort((a,b)=>(a.r<0?1e4+a.i:a.r)-(b.r<0?1e4+b.i:b.r)).map(x=>x.m)}
 let modResetFlag=false;
 const itemOn=m=>m.key==='heute'||!(S.modOff||[]).includes(m.key);
-function navEntry(m,cls){if(m.kind==='sm')return navSmItem(m,cls);if(m.kind==='ql')return navQLItem({id:m.id,n:m.name,i:m.icon},cls);return null}
+function navEntry(m,cls){if(m.kind==='mod'&&m.edoop&&navOn())return navEdoopItem(m,cls);if(m.kind==='sm')return navSmItem(m,cls);if(m.kind==='ql')return navQLItem({id:m.id,n:m.name,i:m.icon},cls);return null}
 function navPost(m){try{window.webkit.messageHandlers.schulappNav.postMessage(m);return true}catch(_){return false}}
 function navReportSide(){if(!window.SCHULAPP_NAV)return;const sd=document.querySelector('.side');
   const w=sd&&getComputedStyle(sd).display!=='none'?Math.round(sd.getBoundingClientRect().right):0;navPost({side:w})}
@@ -1710,7 +1714,6 @@ function renderHeute(){
   const cdHTML=EVENTS.filter(e=>diffDays(e.d)>=0).slice(0,4).map(e=>{const fe=FERIEN.some(f=>f.a===e.d),n=fe?schultageBis(e.d):diffDays(e.d);
     return `<div class="cdi"><div class="n">${n}<small>${fe?(n===1?'Schultag':'Schultage'):(n===1?'Tag':'Tage')}</small></div><div class="l">${e.l}</div><div class="d">${fmtDate(e.d)} · ${e.x}</div></div>`}).join('');
 
-  const obsToday=S.obs.filter(o=>o.date===iso(today0())).length;
 
   document.getElementById('main').innerHTML=`
   <div class="toolbar">
@@ -1736,13 +1739,9 @@ function renderHeute(){
       ${warn.length?`<p class="small" style="color:var(--red);margin:4px 0 6px">Mehr als zwei Proben in einer Woche – bitte prüfen.</p>`:''}
       <ul class="rows">${prHTML}</ul></section>
 
-    <section class="card w6" data-card="obs"><div class="ch"><h2><svg><use href="#i-eye"/></svg>Schnellnotiz Beobachtung</h2><button class="link" data-view="schueler">${obsToday} heute · Schülerbeobachtung</button></div>
-      <div class="obsrow">
-        <select class="input" id="obsStudent" style="flex:1;min-width:140px" aria-label="Schüler">${S.pupils.map(p=>`<option>${esc(p.vn+' '+p.nn)}</option>`).join('')}</select>
-        <div class="seg" role="group" aria-label="Kategorie" id="obsCat">${OBS_CATS.map((c,i)=>`<button data-act="obscat" data-c="${c}" aria-pressed="${i===0}">${c}</button>`).join('')}</div>
-      </div>
-      <textarea class="input" id="obsText" aria-label="Beobachtung" placeholder="Was ist dir aufgefallen?"></textarea>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span class="err" id="obsErr"></span><button class="primary" data-act="obs-save">Notiz sichern</button></div>
+    <section class="card w6" data-card="obs"><div class="ch"><h2><svg><use href="#i-eye"/></svg>edoop</h2></div>
+      <p class="muted" style="margin:0 0 10px">Schülerbeobachtungen, Noten und Zeugnisse führst du in edoop.</p>
+      <button class="primary" data-ql="edoop"><svg><use href="#i-ext"/></svg>In edoop öffnen</button>
     </section>
 
     <section class="card w12 qlcard" data-card="ql"><div class="qlout"><div class="qlrow"><span class="qlh"><svg><use href="#i-ext"/></svg>Schnellzugriff</span>${QL_DEF.filter(q=>!q.off).map(q=>`<a class="qlc" href="${esc(q.id==='sm'?smUrl():qlUrl(q.id))}" target="_blank" rel="noopener" title="${esc(q.s)}"><span class="qli" style="background:${q.c}"><svg><use href="#${q.i}"/></svg></span><span>${esc(q.n).replace(/-/g,'-<wbr>')}</span></a>`).join('')}${(S.qlcustom||[]).map((q,i)=>`<a class="qlc" href="${esc(q.u)}" target="_blank" rel="noopener" title="${esc(q.u)}"><span class="qli qlown" style="background:${QL_OWN_C[i%QL_OWN_C.length]}">${esc((q.n.trim()[0]||'?').toUpperCase())}</span><span>${esc(q.n).replace(/-/g,'-<wbr>')}</span></a>`).join('')}</div></div></section>
@@ -1760,10 +1759,12 @@ function renderHeute(){
   applyDash();eggAfterDash();
 }
 
-function renderSmSoon(){const m=MODULES.find(x=>x.id===view);
-  document.getElementById('main').innerHTML=`<div class="toolbar"><span class="mlogo"><img alt="Schullogo" src="${S.logo||LOGO}"></span></div>
-  <div class="large"><div><h1>${m.name}</h1><p>Sprungbrett zum Schulmanager Online</p></div></div>
-  <div class="card placeholder"><svg><use href="#${m.icon}"/></svg><h2>Funktion folgt!</h2><p class="muted">${m.sm} laufen künftig im Schulmanager Online. Das Modul ist an der JPW Theres noch nicht gebucht. Sobald es freigeschaltet ist, führt dieser Bereich direkt dorthin.</p><button class="primary" data-view="heute" style="margin-top:12px"><svg><use href="#i-home"/></svg>Zurück zu Heute</button></div>`}
+// Noten, Zeugnis und Schülerbeobachtung laufen nur in edoop (keine Doppelverwaltung). Frühere Daten bleiben lokal gespeichert.
+function renderEdoop(){const m=MODULES.find(x=>x.id===view);const sch=m.id==='schueler'&&S.pupils.length;
+  if(sch&&(!pSel||!S.pupils.some(p=>p.id===pSel)))pSel=(filt(S.pupils).sort((a,b)=>a.nn.localeCompare(b.nn))[0]||S.pupils[0]).id;
+  document.getElementById('main').innerHTML=`<div class="toolbar"><span class="mlogo"><img alt="Schullogo" src="${S.logo||LOGO}"></span>${sch?'<button class="link" data-act="xp" data-m="schueler">Frühere Daten exportieren</button>':''}</div>
+  <div class="large"><div><h1>${m.name}</h1><p>Wird in edoop geführt</p></div></div>
+  <div class="card placeholder"><svg><use href="#${m.icon}"/></svg><h2>${m.edoop} führst du in edoop</h2><p class="muted">So gibt es keine Doppelverwaltung: ${m.edoop} werden nur noch in edoop eingetragen. Was früher in dieser App gespeichert wurde, bleibt auf diesem Gerät erhalten.</p><button class="primary" data-ql="edoop" style="margin-top:12px"><svg><use href="#i-ext"/></svg>In edoop öffnen</button></div>`}
 function renderPlaceholder(){
   const m=MODULES.find(x=>x.id===view);
   document.getElementById('main').innerHTML=`<div class="toolbar"></div><div class="large"><div><h1>${m.name}</h1><p>Modul in Arbeit</p></div></div>
@@ -2604,7 +2605,7 @@ S.grades.lns.forEach(l=>{if(l.cat==='s'){if(l.w<1){l.cat='kurz';l.w=1}else{l.cat
 Object.keys(S.grades.cfg||{}).forEach(k=>{const c=S.grades.cfg[k];if(c.probe==null)S.grades.cfg[k]={probe:2}});
 /* ===== Dashboard anpassen ===== */
 const DASH_DEF=[['hk',12,true],['now',12,true],['ql',12,true],['tag',5,true],['hw',7,true],['proben',6,true],['obs',6,true],['listen',6,true],['cd',6,true],['cal',7,true],['todo',5,true],['termine',6,false],['bel',6,false]];
-const DASH_NAME={hk:'Hinweis Nacharbeit',now:'Aktuelle Stunde',ql:'Schnellzugriff',tag:'Tagesplan',hw:'Hausaufgaben',proben:'Proben',obs:'Schnellnotiz Beobachtung',listen:'Listen',cd:'Countdown',cal:'Kalender',todo:'To-dos',termine:'Termine heute',bel:'Offene Belehrungen'};
+const DASH_NAME={hk:'Hinweis Nacharbeit',now:'Aktuelle Stunde',ql:'Schnellzugriff',tag:'Tagesplan',hw:'Hausaufgaben',proben:'Proben',obs:'edoop (Beobachtung, Noten, Zeugnis)',listen:'Listen',cd:'Countdown',cal:'Kalender',todo:'To-dos',termine:'Termine heute',bel:'Offene Belehrungen'};
 const DASH_W=[[4,'Klein'],[6,'Mittel'],[8,'Groß'],[12,'Ganze Breite']];
 let dashEdit=false;
 function dashCfg(){if(!S.dash||!Array.isArray(S.dash))S.dash=DASH_DEF.map(([id,w,on])=>({id,w,on}));S.dash=S.dash.filter(d=>d.id!=='spruch');DASH_DEF.forEach(([id,w,on],k)=>{if(!S.dash.some(d=>d.id===id))S.dash.splice(id==='hk'?0:S.dash.length,0,{id,w,on})});return S.dash}
@@ -2768,7 +2769,7 @@ const XP={
  whiteboard:{t:'Tafelbild exportieren',opts:[],f:[{k:'png',l:'Tafelbild als Bild (PNG)',run:async()=>{const r=await boardImage();if(r.png)return r.png;XP_FALLBACK='svg';return new Blob([r.svg],{type:'image/svg+xml'})},name:()=>`Tafelbild_${curBoard().n.replace(/[^A-Za-z0-9]+/g,'_')}.${XP_FALLBACK==='svg'?'svg':'png'}`},
    {k:'pdf',l:'Tafelbild als PDF (A4 quer)',run:async()=>{const r=await boardImage();if(!r.dataURL)throw new Error('img');const doc=await pdfDoc(true);const y=pdfHead(doc,'Tafelbild: '+curBoard().n,`${S.school} · ${new Date().toLocaleDateString('de-DE')}`);const w=269,h=w*BH/BW;doc.addImage(r.dataURL,'PNG',14,y,w,Math.min(h,170),undefined,'FAST');return doc.output('blob')},name:()=>`Tafelbild_${curBoard().n.replace(/[^A-Za-z0-9]+/g,'_')}.pdf`},
    {k:'json',l:'Tafelbild-Datei zum Weitergeben (JSON)',run:async()=>JSON.stringify({typ:'SchulApp-JPW-Tafelbild',version:1,board:curBoard()},null,1),name:()=>`Tafelbild_${curBoard().n.replace(/[^A-Za-z0-9]+/g,'_')}.json`}]},
- schueler:{t:'Schülerbeobachtung exportieren',opts:[{id:'obs',l:'Beobachtungen',chk:true},{id:'tal',l:'Gesprächsnotizen mit Handschrift und Fotos',chk:true}],
+ schueler:{t:'Frühere Schülerdaten exportieren',opts:[{id:'obs',l:'Beobachtungen',chk:true},{id:'tal',l:'Gesprächsnotizen mit Handschrift und Fotos',chk:true}],
   f:[{k:'pdf',l:'Ausgewählter Schüler (PDF)',run:async o=>pupilPDF(S.pupils.find(p=>p.id===pSel),o),name:()=>{const p=S.pupils.find(x=>x.id===pSel);return `Schuelerbeobachtung_${p.nn}_${p.vn}.pdf`}},
    {k:'csv',l:'Klassenliste mit Kontaktdaten (CSV)',run:async()=>{const ps=filt(S.pupils).sort((a,b)=>a.nn.localeCompare(b.nn));
      return csvOf([['Nachname','Vorname','Klasse','Kontaktdaten','Adresse'],...ps.map(p=>[p.nn,p.vn,p.k,p.eltern||'',p.adr||''])])},name:()=>`Klassenliste_${S.klasse==='alle'?'alle':S.klasse}.csv`},
@@ -3648,6 +3649,7 @@ const QL_DEF=[
  {id:'mail',n:'ByCS-Mail',s:'Dienst-E-Mail – eigenes Postfach (Outlook im Web)',i:'i-send',c:'#B25A5F',u:'https://mail.schule.bayern.de/owa/#path=/mail'},
  {id:'messenger',n:'ByCS-Messenger',s:'Chats mit Klasse und Kollegium',i:'i-chat',c:'#3b82c4',u:'https://messenger.bycs.de/#/home'},
  {id:'ais',n:'AIS.chat',s:'KI-Chatbot für Schulen',i:'i-star',c:'#7a6fb0',u:'https://app.ais-chat.schule/'},
+ {id:'edoop',n:'edoop',s:'Noten, Zeugnisse und Schülerbeobachtung',i:'i-award',c:'#1f7a8c',u:'https://app.edoop.de/#/home'},
  {id:'lernplattform',n:'ByCS-Lernplattform',s:'ByCS – meine Kurse',i:'i-book',c:'#c9a227',u:'https://lernplattform.bycs.de/my/courses.php'},
  {id:'pdf',n:'In PDF umwandeln',s:'Word, Excel, Bilder, Text → PDF',i:'i-doc',c:'#d0453a',u:new URL('pdf.html',location.href).href},
  {id:'lernaufgaben',off:1,n:'ByCS-Lernaufgaben',s:'Aufgabensammlung des ISB',i:'i-book',c:'#c9a227',u:'https://lernaufgaben.mebis.bycs.de/'}];
@@ -3810,7 +3812,7 @@ let ohpT=null;function ohpMode(){if(document.body.classList.contains('ohp'))retu
 let verN=0,verT=0;function eggVer(){const t=Date.now();verN=t-verT<1500?verN+1:1;verT=t;if(verN>=7){verN=0;eggPop('🛠️','Systembetreuer-Modus aktiviert','Haben Sie es schon mit Aus- und Einschalten versucht?')}else if(verN>=4)toast(`Noch ${7-verN}× tippen …`)}
 function eggExport(){S.xpN=(S.xpN||0)+1;save();if(S.xpN===100){confetti(150);eggPop('🖨️','100 Exporte!','Glückwunsch! Du hast mehr exportiert, als der Kopierer je gedruckt hat. Und das ganz ohne Papierstau.')}}
 
-function render(){{const fr=document.getElementById('eggFrame');if(fr&&view!=='heute')fr.remove()}{const cm=MODULES.find(m=>m.id===view);if(cm&&!modOn(cm))view='heute'}renderNav();if(view!=='whiteboard'&&wbPresent){wbPresent=false;document.body.classList.remove('present')}view==='heute'?renderHeute():view==='ordner'?renderOrdner():view==='schueler'?renderSchueler():view==='stunden'?renderStunden():view==='belehrung'?renderBel():view==='whiteboard'?renderWB():view==='sitzplan'?renderSitz():view==='noten'?renderSmSoon():view==='hausaufgaben'?renderHA():view==='proben'?renderProben():view==='kalender'?renderKalender():view==='listen'?renderListen():view==='zeugnis'?renderSmSoon():renderPlaceholder()}
+function render(){{const fr=document.getElementById('eggFrame');if(fr&&view!=='heute')fr.remove()}{const cm=MODULES.find(m=>m.id===view);if(cm&&!modOn(cm))view='heute'}renderNav();if(view!=='whiteboard'&&wbPresent){wbPresent=false;document.body.classList.remove('present')}view==='heute'?renderHeute():view==='ordner'?renderOrdner():view==='schueler'?renderEdoop():view==='stunden'?renderStunden():view==='belehrung'?renderBel():view==='whiteboard'?renderWB():view==='sitzplan'?renderSitz():view==='noten'?renderEdoop():view==='hausaufgaben'?renderHA():view==='proben'?renderProben():view==='kalender'?renderKalender():view==='listen'?renderListen():view==='zeugnis'?renderEdoop():renderPlaceholder()}
 
 /* Sheet */
 let sheetMode=null,newType='hw',editId=null,sheetType=null;
@@ -4145,7 +4147,7 @@ document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='\\')
 document.addEventListener('click',e=>{
   if(e.target.closest('[data-qlmenu]')){navPost({menu:1});return}
   const qn=e.target.closest('[data-ql]');
-  if(qn){if(sheetMode==='more')closeSheet();if(!navPost(qn.dataset.sec?{ql:qn.dataset.ql,sec:qn.dataset.sec,key:qn.dataset.key}:{ql:qn.dataset.ql})){const u=qlUrl(qn.dataset.ql);if(u)window.open(u,'_blank')}return}
+  if(qn){if(qn.dataset.ql==='edoop')edoopKey=qn.dataset.edoopkey||null;if(sheetMode==='more')closeSheet();if(!navPost(qn.dataset.sec?{ql:qn.dataset.ql,sec:qn.dataset.sec,key:qn.dataset.key}:{ql:qn.dataset.ql})){const u=qlUrl(qn.dataset.ql);if(u)window.open(u,'_blank')}return}
   const v=e.target.closest('[data-view]');
   if(v&&navQLActive())navPost({app:1});
   if(v){if(sheetMode==='more')closeSheet();view=v.dataset.view;try{history.replaceState(null,'','#'+view)}catch(_){location.hash=view}render();document.getElementById('main').scrollTop=0;return}
