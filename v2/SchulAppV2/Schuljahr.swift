@@ -27,7 +27,7 @@ enum Schuljahr {
     /// Beginn und Ende der Stunden 1–8 (Minuten seit Mitternacht).
     static let stunden: [(beginn: Int, ende: Int)] = [
         ("07:45", "08:30"), ("08:30", "09:15"), ("09:30", "10:15"), ("10:15", "11:00"),
-        ("11:15", "12:00"), ("12:00", "12:45"), ("13:30", "14:15"), ("14:15", "15:00")
+        ("11:15", "12:00"), ("12:00", "12:45"), ("14:00", "14:45"), ("14:45", "15:30")
     ].map { (minuten($0.0), minuten($0.1)) }
 
     static func minuten(_ t: String) -> Int {
