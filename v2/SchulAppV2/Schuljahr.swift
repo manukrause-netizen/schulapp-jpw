@@ -20,6 +20,10 @@ enum Schuljahr {
         ("Sommerferien", "2027-08-02", "2027-09-13")
     ].map { Ferien(name: $0.0, von: Tag.parse($0.1), bis: Tag.parse($0.2)) }
 
+    /// Erster Schultag des Schuljahres 2026/27 (nach den Sommerferien 3.8.–14.9.2026).
+    static let beginn = Tag.parse("2026-09-15")
+    static var ende: Date { ferien.last?.von ?? Tag.plus(beginn, 330) }
+
     /// Beginn und Ende der Stunden 1–8 (Minuten seit Mitternacht).
     static let stunden: [(beginn: Int, ende: Int)] = [
         ("07:45", "08:30"), ("08:30", "09:15"), ("09:30", "10:15"), ("10:15", "11:00"),

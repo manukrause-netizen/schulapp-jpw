@@ -43,7 +43,7 @@ struct SchulAppV2App: App {
     }
 }
 
-/// Seitenleiste wie in Apples Apps. Stundenplanung, Listen und Belehrungen folgen in Phase 4.
+/// Seitenleiste wie in Apples Apps. Belehrungen und Direktlinks folgen.
 struct RootView: View {
     enum Item: String, CaseIterable, Identifiable {
         case heute = "Heute", stundenplan = "Stundenplan", stundenplanung = "Stundenplanung", hausaufgaben = "Hausaufgaben",
@@ -88,6 +88,8 @@ struct RootView: View {
                 switch selection ?? .heute {
                 case .heute: HeuteView()
                 case .stundenplan: StundenplanView()
+                case .stundenplanung: StundenplanungView()
+                case .listen: ListenView()
                 case .hausaufgaben: HausaufgabenView()
                 case .proben: ProbenView()
                 case .kalender: KalenderView()

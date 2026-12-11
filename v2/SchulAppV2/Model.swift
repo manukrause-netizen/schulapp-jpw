@@ -12,6 +12,94 @@ struct Klasse: SyncRecord {
     var id = UUID()
     var name: String
     var faecher: [String] = []
+    /// Schülerinnen und Schüler der Klasse (nur Namen; liegt verschlüsselt in der Sync-Datei).
+    var schueler: [Schueler]? = nil
+    var geaendert = Date()
+    var geloescht = false
+
+    var schuelerSortiert: [Schueler] {
+        (schueler ?? []).sorted {
+            let n = $0.nachname.localizedStandardCompare($1.nachname)
+            return n == .orderedSame ? $0.vorname.localizedStandardCompare($1.vorname) == .orderedAscending : n == .orderedAscending
+        }
+    }
+}
+
+struct Schueler: Codable, Equatable, Hashable, Identifiable {
+    var id = UUID()
+    var vorname: String
+    var nachname: String
+    var name: String { "\(nachname), \(vorname)" }
+
+    /// Liest eingefügte Namen: eine Person pro Zeile, „Nachname, Vorname“ oder „Vorname Nachname“
+    /// (auch durch Tabulator getrennt, z. B. aus einer Tabelle kopiert).
+    static func ausText(_ text: String) -> [Schueler] {
+        text.components(separatedBy: .newlines).compactMap { roh in
+            let z = roh.trimmingCharacters(in: .whitespaces)
+            guard !z.isEmpty else { return nil }
+            if z.contains(",") || z.contains("\t") {
+                let t = z.components(separatedBy: z.contains(",") ? "," : "\t").map { $0.trimmingCharacters(in: .whitespaces) }
+                return Schueler(vorname: t.count > 1 ? t[1] : "", nachname: t[0])
+            }
+            var teile = z.split(separator: " ").map(String.init)
+            let nach = teile.count > 1 ? teile.removeLast() : ""
+            return Schueler(vorname: teile.joined(separator: " "), nachname: nach.isEmpty ? z : nach)
+        }
+    }
+}
+
+/// Abhakliste einer Klasse, z. B. „Elternbrief Skilager zurück“ oder „Geld Wandertag“.
+struct Liste: SyncRecord {
+    var id = UUID()
+    var klasse: UUID
+    var titel: String
+    var erstellt = Date()
+    /// Schüler-ID → abgehakt
+    var haken: [String: Bool] = [:]
+    /// Schüler-ID → kurze Notiz (z. B. Betrag)
+    var notizen: [String: String]? = nil
+    var archiviert: Bool? = nil
+    var geaendert = Date()
+    var geloescht = false
+}
+
+/// Lernbereich der Stoffverteilung (LehrplanPLUS) für eine Klasse und ein Fach.
+struct Lernbereich: SyncRecord {
+    var id = UUID()
+    var klasse: UUID
+    var fach: String
+    var nr: Int
+    var titel: String
+    var stunden: Int? = nil
+    var vonKW: Int? = nil
+    var bisKW: Int? = nil
+    var erledigtAm: Date? = nil
+    var notiz: String = ""
+    var geaendert = Date()
+    var geloescht = false
+}
+
+/// Planung (und Nachweis) einer einzelnen Unterrichtsstunde.
+struct StundenPlanung: SyncRecord {
+    struct Phase: Codable, Equatable, Hashable, Identifiable {
+        var id = UUID()
+        var name: String
+        var minuten: Int
+        var text: String
+    }
+    var id = UUID()
+    var klasse: UUID
+    var fach: String
+    var datum: Date
+    var stunde: Int
+    var thema: String = ""
+    var ziel: String = ""
+    var lernbereich: UUID? = nil
+    var verlauf: [Phase] = []
+    var material: String = ""
+    var notiz: String = ""
+    var gehalten: Bool = false
+    var ausgefallen: Bool = false
     var geaendert = Date()
     var geloescht = false
 }
@@ -199,11 +287,14 @@ struct SyncDocument: Codable, Equatable {
     var planStunden: [PlanStunde] = []
     var termine: [Termin] = []
     var aufgaben: [Aufgabe] = []
+    var listen: [Liste] = []
+    var lernbereiche: [Lernbereich] = []
+    var planungen: [StundenPlanung] = []
     var einstellungen = Einstellungen()
 
     init() {}
 
-    enum CodingKeys: String, CodingKey { case format, version, klassen, hausaufgaben, proben, planStunden, termine, aufgaben, einstellungen }
+    enum CodingKeys: String, CodingKey { case format, version, klassen, hausaufgaben, proben, planStunden, termine, aufgaben, listen, lernbereiche, planungen, einstellungen }
 
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -215,6 +306,9 @@ struct SyncDocument: Codable, Equatable {
         planStunden = try c.decodeIfPresent([PlanStunde].self, forKey: .planStunden) ?? []
         termine = try c.decodeIfPresent([Termin].self, forKey: .termine) ?? []
         aufgaben = try c.decodeIfPresent([Aufgabe].self, forKey: .aufgaben) ?? []
+        listen = try c.decodeIfPresent([Liste].self, forKey: .listen) ?? []
+        lernbereiche = try c.decodeIfPresent([Lernbereich].self, forKey: .lernbereiche) ?? []
+        planungen = try c.decodeIfPresent([StundenPlanung].self, forKey: .planungen) ?? []
         einstellungen = try c.decodeIfPresent(Einstellungen.self, forKey: .einstellungen) ?? Einstellungen()
     }
 
@@ -228,6 +322,9 @@ struct SyncDocument: Codable, Equatable {
         m.planStunden = mergeRecords(a.planStunden, b.planStunden)
         m.termine = mergeRecords(a.termine, b.termine)
         m.aufgaben = mergeRecords(a.aufgaben, b.aufgaben)
+        m.listen = mergeRecords(a.listen, b.listen)
+        m.lernbereiche = mergeRecords(a.lernbereiche, b.lernbereiche)
+        m.planungen = mergeRecords(a.planungen, b.planungen)
         m.einstellungen = b.einstellungen.geaendert > a.einstellungen.geaendert ? b.einstellungen : a.einstellungen
         return m
     }

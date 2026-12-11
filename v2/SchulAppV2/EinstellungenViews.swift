@@ -20,7 +20,7 @@ struct KlassenView: View {
                 Button { bearbeiten = k } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(k.name).font(.headline)
-                        Text(k.faecher.isEmpty ? "Keine Fächer" : k.faecher.joined(separator: ", "))
+                        Text("\(k.schueler?.count ?? 0) Schüler · " + (k.faecher.isEmpty ? "keine Fächer" : k.faecher.joined(separator: ", ")))
                             .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                     }
                     .contentShape(Rectangle())
@@ -48,11 +48,60 @@ struct KlasseBearbeitenView: View {
     @Environment(\.dismiss) private var dismiss
     @State var klasse: Klasse
     let fertig: (Klasse) -> Void
+    @State private var vorname = ""
+    @State private var nachname = ""
+    @State private var einfuegen = false
+    @State private var text = ""
+
+    private func hinzufuegen() {
+        let v = vorname.trimmingCharacters(in: .whitespaces), n = nachname.trimmingCharacters(in: .whitespaces)
+        guard !v.isEmpty || !n.isEmpty else { return }
+        klasse.schueler = (klasse.schueler ?? []) + [Schueler(vorname: v, nachname: n)]
+        vorname = ""; nachname = ""
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 TextField("Name, z. B. 7a", text: $klasse.name)
+                Section {
+                    ForEach(klasse.schuelerSortiert) { s in
+                        Text(s.name)
+                            .swipeActions {
+                                Button("Entfernen", systemImage: "trash", role: .destructive) {
+                                    klasse.schueler?.removeAll { $0.id == s.id }
+                                }
+                            }
+                            .contextMenu {
+                                Button("Entfernen", systemImage: "trash", role: .destructive) {
+                                    klasse.schueler?.removeAll { $0.id == s.id }
+                                }
+                            }
+                    }
+                    HStack {
+                        TextField("Vorname", text: $vorname)
+                        TextField("Nachname", text: $nachname).onSubmit(hinzufuegen)
+                        Button { hinzufuegen() } label: { Image(systemName: "plus.circle.fill") }
+                            .buttonStyle(.borderless)
+                            .disabled(vorname.isEmpty && nachname.isEmpty)
+                    }
+                    if einfuegen {
+                        TextEditor(text: $text).frame(minHeight: 120).font(.callout)
+                        Button("Namen übernehmen") {
+                            klasse.schueler = (klasse.schueler ?? []) + Schueler.ausText(text)
+                            text = ""; einfuegen = false
+                        }
+                        .disabled(text.isEmpty)
+                    } else {
+                        Button("Liste einfügen …") { einfuegen = true }
+                    }
+                } header: {
+                    Text("Schülerinnen und Schüler (\(klasse.schueler?.count ?? 0))")
+                } footer: {
+                    Text(einfuegen
+                         ? "Eine Person pro Zeile, „Nachname, Vorname“ oder „Vorname Nachname“. Du kannst die Namen z. B. aus einer Tabelle kopieren."
+                         : "Nur die Namen. Sie liegen verschlüsselt in deiner Sync-Datei und werden für Listen und Belehrungen gebraucht.")
+                }
                 Section("Fächer, die du hier unterrichtest") {
                     ForEach(Faecher.alle, id: \.self) { f in
                         Toggle(f, isOn: Binding(
@@ -79,7 +128,7 @@ struct KlasseBearbeitenView: View {
             }
         }
         #if os(macOS)
-        .frame(minWidth: 420, minHeight: 520)
+        .frame(minWidth: 480, minHeight: 640)
         #endif
     }
 }
