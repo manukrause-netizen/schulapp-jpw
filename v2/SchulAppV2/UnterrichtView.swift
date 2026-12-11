@@ -31,7 +31,7 @@ struct UnterrichtView: View {
             if store.klassen.isEmpty {
                 KeineKlassenHinweis()
             } else {
-                ScrollView([.vertical, .horizontal]) {
+                ScrollView(.vertical) {
                     VStack(alignment: .leading, spacing: 12) {
                         kopf
                         if store.doc.planStunden.aktiv.isEmpty {
@@ -120,7 +120,7 @@ struct UnterrichtView: View {
             }
         }
         .foregroundStyle(heute ? Color.accentColor : .primary)
-        .frame(minWidth: 130, maxWidth: .infinity)
+        .frame(minWidth: 90, maxWidth: .infinity)
         .padding(.vertical, 4)
         .background(RoundedRectangle(cornerRadius: 8).fill(heute ? Color.accentColor.opacity(0.12) : .clear))
     }
@@ -128,7 +128,7 @@ struct UnterrichtView: View {
     @ViewBuilder private func zelle(_ tag: Date, _ st: Int, _ u: Unterricht?) -> some View {
         if !Schuljahr.istSchultag(tag) {
             RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.secondary.opacity(0.04))
-                .frame(minWidth: 130, maxWidth: .infinity, minHeight: 64)
+                .frame(minWidth: 90, maxWidth: .infinity, minHeight: 64)
         } else {
             Button {
                 blatt = .stunde(StundeAuswahl(datum: tag, stunde: st, unterricht: u))
@@ -158,7 +158,7 @@ struct UnterrichtView: View {
                         Image(systemName: "plus").foregroundStyle(.tertiary).frame(maxWidth: .infinity)
                     }
                 }
-                .frame(minWidth: 130, maxWidth: .infinity, minHeight: 64, alignment: u == nil ? .center : .topLeading)
+                .frame(minWidth: 90, maxWidth: .infinity, minHeight: 64, alignment: u == nil ? .center : .topLeading)
                 .padding(.horizontal, 8)
                 .padding(.vertical, u == nil ? 0 : 6)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -197,7 +197,7 @@ struct UnterrichtView: View {
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
         }
-        .frame(minWidth: 130, maxWidth: .infinity, minHeight: 40, alignment: .top)
+        .frame(minWidth: 90, maxWidth: .infinity, minHeight: 40, alignment: .top)
         .padding(6)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.secondary.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [4])))
     }

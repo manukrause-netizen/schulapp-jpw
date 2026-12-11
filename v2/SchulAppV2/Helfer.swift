@@ -53,35 +53,18 @@ struct KlassePicker: View {
     }
 }
 
+/// Fachauswahl: immer alle Fächer als eine Liste (Entscheidung 11.12.2026).
 struct FachPicker: View {
-    @EnvironmentObject private var store: SyncStore
     let klasse: UUID?
     @Binding var fach: String
-
-    /// Fächer, die bei der Klasse angehakt sind (stehen oben).
-    private var klassenFaecher: [String] { klasse.flatMap { store.klasse($0)?.faecher } ?? [] }
-    /// Alle übrigen Fächer (für Vertretungen, Förderunterricht usw. immer wählbar).
-    private var weitere: [String] { Faecher.alle.filter { !klassenFaecher.contains($0) } }
 
     var body: some View {
         Picker("Fach", selection: $fach) {
             if fach.isEmpty { Text("Bitte wählen").tag("") }
-            if klassenFaecher.isEmpty {
-                ForEach(Faecher.alle, id: \.self) { Text($0).tag($0) }
-            } else {
-                Section("Fächer der Klasse") {
-                    ForEach(klassenFaecher, id: \.self) { Text($0).tag($0) }
-                }
-                Section("Weitere Fächer") {
-                    ForEach(weitere, id: \.self) { Text($0).tag($0) }
-                }
-            }
-            if !fach.isEmpty && !Faecher.alle.contains(fach) && !klassenFaecher.contains(fach) { Text(fach).tag(fach) }
+            ForEach(Faecher.alle, id: \.self) { Text($0).tag($0) }
+            if !fach.isEmpty && !Faecher.alle.contains(fach) { Text(fach).tag(fach) }
         }
         .pickerStyle(.menu)
-        .onChange(of: klasse) { _, _ in
-            if klassenFaecher.count == 1 { fach = klassenFaecher[0] }
-        }
     }
 }
 

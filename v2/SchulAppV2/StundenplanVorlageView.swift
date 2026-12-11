@@ -18,7 +18,7 @@ struct StundenplanVorlageView: View {
             if store.klassen.isEmpty {
                 KeineKlassenHinweis()
             } else {
-                ScrollView([.vertical, .horizontal]) {
+                ScrollView(.vertical) {
                   VStack(alignment: .leading, spacing: 0) {
                     Text("Dein Stundenplan gilt jede Woche, bis du ihn hier änderst. Einzelne Stunden änderst du in der Wochenansicht, ohne dass sich dieser Plan ändert.")
                         .font(.callout).foregroundStyle(.secondary)
@@ -34,7 +34,7 @@ struct StundenplanVorlageView: View {
                             Text("").frame(width: 64)
                             ForEach(0..<5, id: \.self) { i in
                                 Text(Tag.wochentage[i]).font(.subheadline.weight(.semibold))
-                                    .frame(minWidth: 120, maxWidth: .infinity)
+                                    .frame(minWidth: 90, maxWidth: .infinity)
                             }
                         }
                         ForEach(0..<Schuljahr.stunden.count, id: \.self) { st in
@@ -88,7 +88,7 @@ struct StundenplanVorlageView: View {
                     Image(systemName: "plus").foregroundStyle(.tertiary)
                 }
             }
-            .frame(minWidth: 120, maxWidth: .infinity, minHeight: 58, alignment: e == nil ? .center : .leading)
+            .frame(minWidth: 90, maxWidth: .infinity, minHeight: 58, alignment: e == nil ? .center : .leading)
             .padding(.horizontal, 8)
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(e.map { FachFarbe.farbe($0.fach).opacity(0.18) } ?? Color.secondary.opacity(0.06)))
