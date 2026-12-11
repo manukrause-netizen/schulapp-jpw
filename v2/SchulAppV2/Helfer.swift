@@ -70,7 +70,15 @@ struct FachPicker: View {
 
 /// Farbe je Fach, damit Stundenplan und Listen schnell lesbar sind.
 enum FachFarbe {
+    /// Eigene Farben aus den Einstellungen (Fach → Schlüssel aus KalenderFarbe).
+    static var eigene: [String: String] = [:]
+
     static func farbe(_ fach: String) -> Color {
+        if let k = eigene[fach] { return KalenderFarbe.farbe(k) }
+        return standard(fach)
+    }
+
+    static func standard(_ fach: String) -> Color {
         let palette: [Color] = [.blue, .orange, .green, .purple, .pink, .teal, .indigo, .brown, .mint, .cyan, .red, .yellow]
         let i = Faecher.alle.firstIndex(of: fach) ?? fach.unicodeScalars.reduce(0) { $0 + Int($1.value) }
         return palette[i % palette.count]
@@ -138,5 +146,52 @@ struct FarbMenu: View {
             .padding(14)
             .presentationCompactAdaptation(.popover)
         }
+    }
+}
+
+/// Eigene Farben für die Schulfächer (gilt auf allen Geräten, liegt in der Sync-Datei).
+struct FachFarbenView: View {
+    @EnvironmentObject private var store: SyncStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var farben: [String: String] = [:]
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    ForEach(Faecher.alle, id: \.self) { f in
+                        HStack {
+                            Text(f)
+                            Spacer()
+                            FarbMenu(schluessel: Binding(get: { farben[f] }, set: { farben[f] = $0 }),
+                                     standard: FachFarbe.standard(f))
+                        }
+                    }
+                } footer: {
+                    Text("Tippe auf den Farbpunkt, um einem Fach eine eigene Farbe zu geben.")
+                }
+                Section {
+                    Button("Standardfarben wiederherstellen") { farben = [:] }
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Fächerfarben")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig") {
+                        store.aendern { d in
+                            d.einstellungen.fachFarben = farben.isEmpty ? nil : farben
+                            d.einstellungen.geaendert = Date()
+                        }
+                        dismiss()
+                    }
+                }
+            }
+            .onAppear { farben = store.doc.einstellungen.fachFarben ?? [:] }
+        }
+        #if os(macOS)
+        .frame(minWidth: 420, idealWidth: 460, minHeight: 600, idealHeight: 700)
+        #endif
     }
 }

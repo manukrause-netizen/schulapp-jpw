@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 // MARK: - Klassen
 
@@ -14,13 +15,13 @@ struct KlassenView: View {
         List {
             if klassen.isEmpty {
                 ContentUnavailableView("Noch keine Klassen", systemImage: "person.3",
-                                       description: Text("Lege deine Klassen mit ihren Fächern an. Sie werden in allen Modulen verwendet."))
+                                       description: Text("Lege deine Klassen mit ihren Schülerinnen und Schülern an. Sie werden in allen Modulen verwendet."))
             }
             ForEach(klassen) { k in
                 Button { bearbeiten = k } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(k.name).font(.headline)
-                        Text("\(k.schueler?.count ?? 0) Schüler · " + (k.faecher.isEmpty ? "keine Fächer" : k.faecher.joined(separator: ", ")))
+                        Text("\(k.schueler?.count ?? 0) Schülerinnen und Schüler")
                             .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                     }
                     .contentShape(Rectangle())
@@ -52,6 +53,28 @@ struct KlasseBearbeitenView: View {
     @State private var nachname = ""
     @State private var einfuegen = false
     @State private var text = ""
+    @State private var dateiWaehlen = false
+    @State private var meldung: String?
+
+    /// Fügt Namen hinzu und überspringt Personen, die schon in der Klasse sind.
+    private func uebernehmen(_ neu: [Schueler]) -> Int {
+        var liste = klasse.schueler ?? []
+        var n = 0
+        for s in neu where !liste.contains(where: { $0.vorname == s.vorname && $0.nachname == s.nachname }) {
+            liste.append(s); n += 1
+        }
+        klasse.schueler = liste
+        return n
+    }
+
+    private func einlesen(_ url: URL) {
+        let zugriff = url.startAccessingSecurityScopedResource()
+        defer { if zugriff { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url) else { meldung = "Die Datei konnte nicht gelesen werden."; return }
+        let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252) ?? ""
+        let n = uebernehmen(Schueler.ausText(text))
+        meldung = n == 0 ? "In der Datei wurden keine neuen Namen gefunden." : "\(n) Schüler eingelesen."
+    }
 
     private func hinzufuegen() {
         let v = vorname.trimmingCharacters(in: .whitespaces), n = nachname.trimmingCharacters(in: .whitespaces)
@@ -88,32 +111,27 @@ struct KlasseBearbeitenView: View {
                     if einfuegen {
                         TextEditor(text: $text).frame(minHeight: 120).font(.callout)
                         Button("Namen übernehmen") {
-                            klasse.schueler = (klasse.schueler ?? []) + Schueler.ausText(text)
+                            _ = uebernehmen(Schueler.ausText(text))
                             text = ""; einfuegen = false
                         }
                         .disabled(text.isEmpty)
                     } else {
                         Button("Liste einfügen …") { einfuegen = true }
+                        Button("Aus Datei einlesen …") { dateiWaehlen = true }
                     }
+                    if let meldung { Text(meldung).font(.callout).foregroundStyle(.secondary) }
                 } header: {
                     Text("Schülerinnen und Schüler (\(klasse.schueler?.count ?? 0))")
                 } footer: {
                     Text(einfuegen
                          ? "Eine Person pro Zeile, „Nachname, Vorname“ oder „Vorname Nachname“. Du kannst die Namen z. B. aus einer Tabelle kopieren."
-                         : "Nur die Namen. Sie liegen verschlüsselt in deiner Sync-Datei und werden für Listen und Belehrungen gebraucht.")
-                }
-                Section("Fächer, die du hier unterrichtest") {
-                    ForEach(Faecher.alle, id: \.self) { f in
-                        Toggle(f, isOn: Binding(
-                            get: { klasse.faecher.contains(f) },
-                            set: { an in
-                                if an { klasse.faecher.append(f) } else { klasse.faecher.removeAll { $0 == f } }
-                                klasse.faecher.sort { (Faecher.alle.firstIndex(of: $0) ?? 99) < (Faecher.alle.firstIndex(of: $1) ?? 99) }
-                            }))
-                    }
+                         : "Einzeln eintragen, eine Liste einfügen oder eine Datei einlesen (Text oder CSV aus Excel/Numbers, eine Person pro Zeile, „Nachname;Vorname“). Nur die Namen, sie liegen verschlüsselt in deiner Sync-Datei.")
                 }
             }
             .formStyle(.grouped)
+            .fileImporter(isPresented: $dateiWaehlen, allowedContentTypes: [.plainText, .commaSeparatedText, .tabSeparatedText, .text]) { r in
+                if case .success(let url) = r { einlesen(url) }
+            }
             .navigationTitle(klasse.name.isEmpty ? "Neue Klasse" : klasse.name)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }

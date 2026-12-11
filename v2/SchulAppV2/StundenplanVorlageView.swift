@@ -7,6 +7,7 @@ struct StundenplanVorlageView: View {
     @EnvironmentObject private var store: SyncStore
     @State private var bearbeiten: PlanStunde?
     @State private var zeitenBearbeiten = false
+    @State private var farbenBearbeiten = false
 
     private func eintrag(_ wd: Int, _ st: Int) -> PlanStunde? {
         store.doc.planStunden.aktiv.first { $0.wochentag == wd && $0.stunde == st }
@@ -24,8 +25,13 @@ struct StundenplanVorlageView: View {
                         .font(.callout).foregroundStyle(.secondary)
                         .frame(maxWidth: 640, alignment: .leading)
                         .padding([.horizontal, .top])
-                    Button { zeitenBearbeiten = true } label: {
-                        Label("Stunden und Pausen anpassen …", systemImage: "clock")
+                    HStack {
+                        Button { zeitenBearbeiten = true } label: {
+                            Label("Stunden und Pausen anpassen …", systemImage: "clock")
+                        }
+                        Button { farbenBearbeiten = true } label: {
+                            Label("Fächerfarben …", systemImage: "paintpalette")
+                        }
                     }
                     .buttonStyle(.bordered)
                     .padding([.horizontal, .top])
@@ -78,6 +84,7 @@ struct StundenplanVorlageView: View {
                 PlanStundeBearbeiten(stunde: s, istNeu: eintrag(s.wochentag, s.stunde) == nil)
             }
             .sheet(isPresented: $zeitenBearbeiten) { StundenzeitenView() }
+            .sheet(isPresented: $farbenBearbeiten) { FachFarbenView() }
         }
         #if os(macOS)
         .frame(minWidth: 820, idealWidth: 900, minHeight: 620, idealHeight: 700)

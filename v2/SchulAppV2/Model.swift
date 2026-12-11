@@ -35,11 +35,15 @@ struct Schueler: Codable, Equatable, Hashable, Identifiable {
     /// (auch durch Tabulator getrennt, z. B. aus einer Tabelle kopiert).
     static func ausText(_ text: String) -> [Schueler] {
         text.components(separatedBy: .newlines).compactMap { roh in
-            let z = roh.trimmingCharacters(in: .whitespaces)
+            let z = roh.replacingOccurrences(of: "\"", with: "").trimmingCharacters(in: .whitespaces)
             guard !z.isEmpty else { return nil }
-            if z.contains(",") || z.contains("\t") {
-                let t = z.components(separatedBy: z.contains(",") ? "," : "\t").map { $0.trimmingCharacters(in: .whitespaces) }
-                return Schueler(vorname: t.count > 1 ? t[1] : "", nachname: t[0])
+            // Kopfzeile einer Tabelle (z. B. „Nachname;Vorname“) überspringen.
+            let klein = z.lowercased()
+            if klein.contains("nachname") || klein.contains("vorname") || klein == "name" { return nil }
+            if let trenner = [";", "\t", ","].first(where: { z.contains($0) }) {
+                let t = z.components(separatedBy: trenner).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+                guard let erstes = t.first else { return nil }
+                return Schueler(vorname: t.count > 1 ? t[1] : "", nachname: erstes)
             }
             var teile = z.split(separator: " ").map(String.init)
             let nach = teile.count > 1 ? teile.removeLast() : ""
@@ -253,6 +257,8 @@ struct Einstellungen: Codable, Equatable {
     var stundenzeiten: [StundenZeit]?
     /// Eigene Pausen (nil = Standard aus Schuljahr.standardPausen).
     var pausen: [Pause]?
+    /// Eigene Farben je Fach (Fach → Schlüssel aus KalenderFarbe).
+    var fachFarben: [String: String]?
     var geaendert = Date(timeIntervalSince1970: 0)
 
     /// Die Abos, die tatsächlich geladen werden.

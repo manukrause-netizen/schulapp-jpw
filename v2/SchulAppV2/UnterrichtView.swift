@@ -14,12 +14,14 @@ struct UnterrichtView: View {
         case taetigkeit(Taetigkeit, neu: Bool)
         case nachweis
         case vorlage
+        case farben
         var id: String {
             switch self {
             case .stunde(let s): return "s" + s.id
             case .taetigkeit(let t, _): return "t" + t.id.uuidString
             case .nachweis: return "nachweis"
             case .vorlage: return "vorlage"
+            case .farben: return "farben"
             }
         }
     }
@@ -52,6 +54,7 @@ struct UnterrichtView: View {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button("Stundenplan festlegen …", systemImage: "tablecells") { blatt = .vorlage }
+                    Button("Fächerfarben …", systemImage: "paintpalette") { blatt = .farben }
                     Button("Lehrnachweis …", systemImage: "doc.richtext") { blatt = .nachweis }
                 } label: {
                     Label("Mehr", systemImage: "ellipsis.circle")
@@ -64,6 +67,7 @@ struct UnterrichtView: View {
             case .taetigkeit(let t, let neu): TaetigkeitBearbeiten(t: t, istNeu: neu)
             case .nachweis: LehrnachweisView()
             case .vorlage: StundenplanVorlageView()
+            case .farben: FachFarbenView()
             }
         }
     }
@@ -159,8 +163,11 @@ struct UnterrichtView: View {
                         }
                         if u.ausgefallen {
                             Text("fällt aus").font(.caption).foregroundStyle(.orange)
-                        } else if !u.thema.isEmpty {
-                            Text(u.thema).font(.caption).lineLimit(2)
+                        } else if !u.thema.isEmpty || !u.inhalt.isEmpty {
+                            if !u.thema.isEmpty { Text(u.thema).font(.caption.weight(.medium)).lineLimit(2) }
+                            if !u.inhalt.isEmpty {
+                                Text(u.inhalt).font(.caption2).foregroundStyle(.secondary).lineLimit(3)
+                            }
                         } else {
                             Text("Thema eintragen").font(.caption).foregroundStyle(.tertiary)
                         }
