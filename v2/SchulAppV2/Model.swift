@@ -216,6 +216,62 @@ struct Taetigkeit: SyncRecord {
     }
 }
 
+/// Note einer Schülerin / eines Schülers (Gewichtung: Probe 2- oder 3-fach, Kurzprobe und Mündlich 1-fach, Sonstiges 0,5-fach).
+struct Note: SyncRecord {
+    enum Art: String, Codable, CaseIterable {
+        case probe = "Probe", kurzprobe = "Kurzprobe", muendlich = "Mündlich", sonstiges = "Sonstiges"
+        init(from d: Decoder) throws {
+            self = Art(rawValue: try d.singleValueContainer().decode(String.self)) ?? .sonstiges
+        }
+        func gewicht(probe: Int) -> Double {
+            switch self {
+            case .probe: return Double(probe)
+            case .kurzprobe, .muendlich: return 1
+            case .sonstiges: return 0.5
+            }
+        }
+    }
+    var id = UUID()
+    var klasse: UUID
+    var schueler: UUID
+    var fach: String
+    var art: Art
+    var note: Int
+    var datum: Date
+    var thema: String = ""
+    var geaendert = Date()
+    var geloescht = false
+}
+
+/// Beobachtung, Notiz, Elterngespräch oder vergessene Hausaufgabe zu einer Schülerin / einem Schüler.
+struct SchuelerEintrag: SyncRecord {
+    enum Art: String, Codable, CaseIterable {
+        case hausaufgabe = "Hausaufgabe vergessen", arbeitsverhalten = "Arbeitsverhalten",
+             sozialverhalten = "Sozialverhalten", elterngespraech = "Elterngespräch", notiz = "Notiz"
+        init(from d: Decoder) throws {
+            self = Art(rawValue: try d.singleValueContainer().decode(String.self)) ?? .notiz
+        }
+        var symbol: String {
+            switch self {
+            case .hausaufgabe: return "pencil.slash"
+            case .arbeitsverhalten: return "brain.head.profile"
+            case .sozialverhalten: return "person.2"
+            case .elterngespraech: return "bubble.left.and.bubble.right"
+            case .notiz: return "note.text"
+            }
+        }
+    }
+    var id = UUID()
+    var klasse: UUID
+    var schueler: UUID
+    var art: Art
+    var datum: Date
+    var fach: String = ""
+    var text: String = ""
+    var geaendert = Date()
+    var geloescht = false
+}
+
 struct Hausaufgabe: SyncRecord {
     var id = UUID()
     var klasse: UUID
@@ -311,6 +367,8 @@ struct Einstellungen: Codable, Equatable {
     var pausen: [Pause]?
     /// Eigene Farben je Fach (Fach → Schlüssel aus KalenderFarbe).
     var fachFarben: [String: String]?
+    /// Gewicht einer Probe (2- oder 3-fach), nil = 2.
+    var probenGewicht: Int?
     var geaendert = Date(timeIntervalSince1970: 0)
 
     /// Die Abos, die tatsächlich geladen werden.
@@ -428,11 +486,13 @@ struct SyncDocument: Codable, Equatable {
     var lernbereiche: [Lernbereich] = []
     var planungen: [StundenPlanung] = []
     var taetigkeiten: [Taetigkeit] = []
+    var noten: [Note] = []
+    var schuelerEintraege: [SchuelerEintrag] = []
     var einstellungen = Einstellungen()
 
     init() {}
 
-    enum CodingKeys: String, CodingKey { case format, version, klassen, hausaufgaben, proben, planStunden, termine, aufgaben, listen, lernbereiche, planungen, taetigkeiten, einstellungen }
+    enum CodingKeys: String, CodingKey { case format, version, klassen, hausaufgaben, proben, planStunden, termine, aufgaben, listen, lernbereiche, planungen, taetigkeiten, noten, schuelerEintraege, einstellungen }
 
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -448,6 +508,8 @@ struct SyncDocument: Codable, Equatable {
         lernbereiche = try c.decodeIfPresent([Lernbereich].self, forKey: .lernbereiche) ?? []
         planungen = try c.decodeIfPresent([StundenPlanung].self, forKey: .planungen) ?? []
         taetigkeiten = try c.decodeIfPresent([Taetigkeit].self, forKey: .taetigkeiten) ?? []
+        noten = try c.decodeIfPresent([Note].self, forKey: .noten) ?? []
+        schuelerEintraege = try c.decodeIfPresent([SchuelerEintrag].self, forKey: .schuelerEintraege) ?? []
         einstellungen = try c.decodeIfPresent(Einstellungen.self, forKey: .einstellungen) ?? Einstellungen()
     }
 
@@ -465,6 +527,8 @@ struct SyncDocument: Codable, Equatable {
         m.lernbereiche = mergeRecords(a.lernbereiche, b.lernbereiche)
         m.planungen = mergeRecords(a.planungen, b.planungen)
         m.taetigkeiten = mergeRecords(a.taetigkeiten, b.taetigkeiten)
+        m.noten = mergeRecords(a.noten, b.noten)
+        m.schuelerEintraege = mergeRecords(a.schuelerEintraege, b.schuelerEintraege)
         m.einstellungen = b.einstellungen.geaendert > a.einstellungen.geaendert ? b.einstellungen : a.einstellungen
         return m
     }

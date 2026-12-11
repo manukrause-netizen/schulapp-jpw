@@ -254,6 +254,10 @@ struct SchuelerUebersicht: View {
                     if let x = s.sonstiges {
                         Section("Sonstiges") { Text(x) }
                     }
+                    EintraegeAbschnitt(titel: "Hausaufgaben vergessen", arten: [.hausaufgabe], klasse: klasse, schueler: schuelerID)
+                    NotenAbschnitt(klasse: klasse, schueler: schuelerID)
+                    EintraegeAbschnitt(titel: "Beobachtungen", arten: [.arbeitsverhalten, .sozialverhalten], klasse: klasse, schueler: schuelerID)
+                    EintraegeAbschnitt(titel: "Notizen und Elterngespräche", arten: [.elterngespraech, .notiz], klasse: klasse, schueler: schuelerID)
                 } else {
                     Text("Diese Person gibt es nicht mehr.").foregroundStyle(.secondary)
                 }
@@ -275,7 +279,7 @@ struct SchuelerUebersicht: View {
             }
         }
         #if os(macOS)
-        .frame(minWidth: 460, idealWidth: 520, minHeight: 520, idealHeight: 640)
+        .frame(minWidth: 520, idealWidth: 600, minHeight: 640, idealHeight: 800)
         #endif
     }
 
