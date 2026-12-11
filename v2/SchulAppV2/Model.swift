@@ -147,8 +147,17 @@ struct Taetigkeit: SyncRecord {
     var text: String = ""
     /// Stunde (0 = 1. Stunde), z. B. bei Vertretungen; nil = ohne Stunde.
     var stunde: Int? = nil
+    /// Letzte Stunde (z. B. Vertretung 3.–4. Stunde); nil = nur eine Stunde.
+    var bisStunde: Int? = nil
     var geaendert = Date()
     var geloescht = false
+
+    /// „3. Std.“ oder „3.–4. Std.“
+    var stundenText: String? {
+        guard let s = stunde else { return nil }
+        if let b = bisStunde, b > s { return "\(s + 1).–\(b + 1). Std." }
+        return "\(s + 1). Std."
+    }
 }
 
 struct Hausaufgabe: SyncRecord {

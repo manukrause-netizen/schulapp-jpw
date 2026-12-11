@@ -6,6 +6,8 @@ struct HeuteView: View {
     @EnvironmentObject private var abo: KalenderAbo
     @State private var neuesTodo = ""
     @State private var jetzt = Date()
+    /// Jahrgangsstufe aus dem Modul Probentermine (0 = alle abonnierten).
+    @AppStorage("v2.probenJahrgang") private var probenJahrgang = 0
 
     private var heute: Date { Tag.start(jetzt) }
 
@@ -22,8 +24,8 @@ struct HeuteView: View {
             .padding()
         }
         .navigationTitle("Heute")
+        .task(id: store.doc.einstellungen.aktiveAbos) { await abo.laden(store.doc.einstellungen.aktiveAbos) }
         .task {
-            await abo.laden(store.doc.einstellungen.aktiveAbos)
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
                 jetzt = Date()
@@ -95,8 +97,8 @@ struct HeuteView: View {
 
     private var probenKarte: some View {
         let bis = Tag.plus(heute, 15)
-        let p = store.probenZeilen(abo: abo).filter { $0.datum >= heute && $0.datum < bis }
-        return Karte(titel: "Proben in den nächsten 2 Wochen", symbol: "doc.text.magnifyingglass") {
+        let p = store.probenZeilen(abo: abo, jahrgang: probenJahrgang == 0 ? nil : probenJahrgang).filter { $0.datum >= heute && $0.datum < bis }
+        return Karte(titel: "Proben in den nächsten 2 Wochen" + (probenJahrgang == 0 ? "" : " · Jgst. \(probenJahrgang)"), symbol: "doc.text.magnifyingglass") {
             if p.isEmpty { Text("Keine Proben geplant.").foregroundStyle(.secondary) }
             ForEach(p) { x in
                 HStack {
@@ -111,7 +113,9 @@ struct HeuteView: View {
 
     private var termineKarte: some View {
         let eigene = store.doc.termine.aktiv.filter { $0.findetStatt(am: heute) }
-        let sm = abo.ereignisse(am: heute).filter { !$0.istProbe }
+        // Nur Kategorien, die im Kalender unter „Einstellungen“ eingeschaltet sind.
+        let aktiv = Set(store.doc.einstellungen.aktiveAbos.filter { !$0.istProbe }.map(\.name))
+        let sm = abo.ereignisse(am: heute).filter { !$0.istProbe && aktiv.contains($0.kategorie) }
         return Karte(titel: "Termine heute", symbol: "calendar") {
             if eigene.isEmpty && sm.isEmpty { Text("Keine Termine.").foregroundStyle(.secondary) }
             ForEach(eigene) { t in

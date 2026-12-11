@@ -6,7 +6,9 @@ struct ProbenView: View {
 
     @EnvironmentObject private var store: SyncStore
     @EnvironmentObject private var abo: KalenderAbo
-    @State private var filter: Int?   // Jahrgangsstufe
+    /// Gewählte Jahrgangsstufe (0 = alle abonnierten); gilt auch für die Karte auf „Heute“.
+    @AppStorage("v2.probenJahrgang") private var filterWert = 0
+    private var filter: Int? { filterWert == 0 ? nil : filterWert }
     @Environment(\.openURL) private var openURL
     @State private var vergangeneZeigen = false
     @State private var aboZeigen = false
@@ -44,9 +46,9 @@ struct ProbenView: View {
         .toolbar {
             ToolbarItem {
                 Menu {
-                    Picker("Jahrgangsstufe", selection: $filter) {
-                        Text("Alle abonnierten").tag(Int?.none)
-                        ForEach(jahrgaenge, id: \.self) { Text("Jahrgangsstufe \($0)").tag(Int?.some($0)) }
+                    Picker("Jahrgangsstufe", selection: $filterWert) {
+                        Text("Alle abonnierten").tag(0)
+                        ForEach(jahrgaenge, id: \.self) { Text("Jahrgangsstufe \($0)").tag($0) }
                     }
                     .pickerStyle(.menu)
                     Toggle("Ganzes Schuljahr anzeigen", isOn: $vergangeneZeigen)

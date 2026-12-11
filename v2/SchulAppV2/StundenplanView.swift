@@ -142,6 +142,10 @@ struct StundenplanView: View {
                                 Image(systemName: "arrow.triangle.swap").font(.caption2).foregroundStyle(.orange)
                                     .help("Nur an diesem Tag geändert")
                             }
+                            if store.doc.hausaufgaben.aktiv.contains(where: { $0.klasse == u.klasse && $0.fach == u.fach && Tag.gleich($0.gestellt, tag) }) {
+                                Image(systemName: "pencil.and.list.clipboard").font(.caption2).foregroundStyle(.secondary)
+                                    .help("Hausaufgabe gestellt")
+                            }
                         }
                         if u.ausgefallen {
                             Text("fällt aus").font(.caption).foregroundStyle(.orange)
@@ -174,7 +178,7 @@ struct StundenplanView: View {
                 Button { blatt = .taetigkeit(t, neu: false) } label: {
                     HStack(alignment: .top, spacing: 4) {
                         Image(systemName: t.art.symbol).font(.caption2)
-                        Text((t.stunde.map { "\($0 + 1). Std. · " } ?? "") + (t.text.isEmpty ? t.art.rawValue : t.text))
+                        Text((t.stundenText.map { $0 + " · " } ?? "") + (t.text.isEmpty ? t.art.rawValue : t.text))
                             .font(.caption).lineLimit(3).multilineTextAlignment(.leading)
                         Spacer(minLength: 0)
                     }
@@ -216,6 +220,8 @@ struct StundeBearbeiten: View {
     @State private var klasse: UUID?
     @State private var fragen = false
     @State private var meldung: String?
+    @State private var neueHA = ""
+    @State private var haFaellig: Date
 
     init(auswahl: StundeAuswahl) {
         self.auswahl = auswahl
@@ -224,6 +230,16 @@ struct StundeBearbeiten: View {
         if u == nil { p.abweichend = true }
         _p = State(initialValue: p)
         _klasse = State(initialValue: u?.klasse)
+        _haFaellig = State(initialValue: Schuljahr.naechsterSchultag(nach: auswahl.datum))
+    }
+
+    /// Klasse und Fach, die an diesem Tag tatsächlich gelten.
+    private var effKlasse: UUID? { abweichend ? klasse : (vorlage?.klasse ?? auswahl.unterricht?.klasse) }
+    private var effFach: String { abweichend ? p.fach : (vorlage?.fach ?? p.fach) }
+
+    /// Hausaufgaben, die in dieser Stunde gestellt wurden.
+    private var hausaufgaben: [Hausaufgabe] {
+        store.doc.hausaufgaben.aktiv.filter { $0.klasse == effKlasse && $0.fach == effFach && Tag.gleich($0.gestellt, auswahl.datum) }
     }
 
     /// Stunde laut festem Stundenplan an diesem Wochentag.
@@ -265,6 +281,28 @@ struct StundeBearbeiten: View {
                         .lineLimit(4...12)
                         .labelsHidden()
                 }
+                Section("Hausaufgabe") {
+                    ForEach(hausaufgaben) { h in
+                        HStack(alignment: .top) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(h.text)
+                                Text("bis \(Tag.relativ(h.faellig))").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button(role: .destructive) { store.loesche(h, in: \.hausaufgaben) } label: {
+                                Image(systemName: "trash")
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Hausaufgabe löschen")
+                        }
+                    }
+                    TextField("Neue Hausaufgabe, z. B. Buch S. 42 Nr. 3", text: $neueHA, axis: .vertical)
+                        .lineLimit(1...5)
+                    if !neueHA.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        DatePicker("Fällig am", selection: $haFaellig, in: auswahl.datum..., displayedComponents: .date)
+                    }
+                }
+                .disabled(effKlasse == nil || effFach.isEmpty)
                 Section {
                     Toggle("Stunde fällt aus", isOn: $p.ausgefallen)
                     Button {
@@ -295,6 +333,8 @@ struct StundeBearbeiten: View {
             } message: {
                 Text("Diese Stunde wird leer, alle folgenden \(p.fach)-Stunden rutschen eins nach hinten.")
             }
+            .onAppear { faelligVorschlagen() }
+            .onChange(of: effFach) { _, _ in faelligVorschlagen() }
             .alert("Übertragen", isPresented: Binding(get: { meldung != nil }, set: { if !$0 { meldung = nil; dismiss() } })) {
                 Button("OK") {}
             } message: {
@@ -306,7 +346,19 @@ struct StundeBearbeiten: View {
         #endif
     }
 
+    private func faelligVorschlagen() {
+        guard let k = effKlasse, !effFach.isEmpty,
+              let n = store.naechsteStunde(klasse: k, fach: effFach, nach: auswahl.datum) else { return }
+        haFaellig = n
+    }
+
     private func sichern() {
+        let text = neueHA.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.isEmpty, let k = effKlasse, !effFach.isEmpty {
+            store.speichere(Hausaufgabe(klasse: k, fach: effFach, text: text, gestellt: Tag.start(auswahl.datum),
+                                        faellig: Tag.start(haFaellig)), in: \.hausaufgaben)
+            neueHA = ""
+        }
         if abweichend {
             if let klasse { p.klasse = klasse }
         } else if let v = vorlage {
@@ -345,11 +397,17 @@ struct TaetigkeitBearbeiten: View {
                         ForEach(Taetigkeit.Art.allCases, id: \.self) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
                     }
                     .pickerStyle(.menu)
-                    Picker("Stunde", selection: $t.stunde) {
+                    Picker(t.art == .vertretung ? "Von" : "Stunde", selection: $t.stunde) {
                         Text("Ohne").tag(Int?.none)
                         ForEach(0..<Schuljahr.stunden.count, id: \.self) { Text("\($0 + 1). Stunde").tag(Int?.some($0)) }
                     }
                     .pickerStyle(.menu)
+                    if t.art == .vertretung, let von = t.stunde {
+                        Picker("Bis", selection: Binding(get: { max(t.bisStunde ?? von, von) }, set: { t.bisStunde = $0 })) {
+                            ForEach(von..<Schuljahr.stunden.count, id: \.self) { Text("\($0 + 1). Stunde").tag($0) }
+                        }
+                        .pickerStyle(.menu)
+                    }
                     DatePicker("Tag", selection: $t.datum, displayedComponents: .date)
                 }
                 Section("Beschreibung") {
@@ -373,6 +431,7 @@ struct TaetigkeitBearbeiten: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") {
                         t.datum = Tag.start(t.datum)
+                        if t.art != .vertretung || t.stunde == nil || (t.bisStunde ?? 0) <= (t.stunde ?? 0) { t.bisStunde = nil }
                         store.speichere(t, in: \.taetigkeiten)
                         dismiss()
                     }
