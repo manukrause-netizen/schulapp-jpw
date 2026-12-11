@@ -120,3 +120,188 @@ struct SchuelerBearbeiten: View {
             #endif
     }
 }
+
+/// Modul Schüler: alle Schülerinnen und Schüler einer Klasse als kleine Kacheln.
+struct SchuelerModulView: View {
+    @EnvironmentObject private var store: SyncStore
+    @AppStorage("v2.schuelerKlasse") private var klasseText = ""
+    @State private var auswahl: Schueler?
+
+    private var klasse: Klasse? {
+        store.klassen.first { $0.id.uuidString == klasseText } ?? store.klassen.first
+    }
+
+    var body: some View {
+        Group {
+            if store.klassen.isEmpty {
+                KeineKlassenHinweis()
+            } else if let k = klasse {
+                ScrollView {
+                    if k.schuelerSortiert.isEmpty {
+                        ContentUnavailableView("Noch keine Schüler", systemImage: "person.crop.circle.badge.plus",
+                                               description: Text("Trage die Schülerinnen und Schüler unter Klassen → \(k.name) ein (einzeln, als Liste oder aus einer Datei)."))
+                            .padding(.top, 40)
+                    }
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 10)], spacing: 10) {
+                        ForEach(k.schuelerSortiert) { s in
+                            Button { auswahl = s } label: { SchuelerKachel(s: s) }
+                                .buttonStyle(.plain)
+                        }
+                    }
+                    .padding()
+                }
+                .sheet(item: $auswahl) { s in
+                    SchuelerUebersicht(klasse: k.id, schuelerID: s.id)
+                }
+            }
+        }
+        .navigationTitle(klasse.map { "Schüler \($0.name)" } ?? "Schüler")
+        .toolbar {
+            if store.klassen.count > 1 {
+                ToolbarItem {
+                    Picker("Klasse", selection: Binding(get: { klasse?.id.uuidString ?? "" }, set: { klasseText = $0 })) {
+                        ForEach(store.klassen) { Text($0.name).tag($0.id.uuidString) }
+                    }
+                    .pickerStyle(.menu)
+                }
+            }
+        }
+    }
+}
+
+/// Kleine Kachel mit Initialen, Name und Hinweisen.
+struct SchuelerKachel: View {
+    let s: Schueler
+
+    private var initialen: String {
+        (s.vorname.prefix(1) + s.nachname.prefix(1)).uppercased()
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(initialen)
+                .font(.subheadline.bold())
+                .foregroundStyle(.white)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(Color.accentColor.opacity(0.85)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(s.vorname).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(s.nachname).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            if !s.kurzinfo.isEmpty {
+                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
+                    .help(s.kurzinfo.joined(separator: " · "))
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, minHeight: 56)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.background.secondary))
+        .contentShape(Rectangle())
+    }
+}
+
+/// Übersicht einer Schülerin / eines Schülers (Stammdaten und Besonderheiten).
+struct SchuelerUebersicht: View {
+    @EnvironmentObject private var store: SyncStore
+    @Environment(\.dismiss) private var dismiss
+    let klasse: UUID
+    let schuelerID: UUID
+    @State private var bearbeiten = false
+
+    private var s: Schueler? { store.klasse(klasse)?.schueler?.first { $0.id == schuelerID } }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let s {
+                    Section {
+                        HStack(spacing: 14) {
+                            SchuelerKachel(s: s).frame(maxWidth: 260)
+                            Spacer()
+                        }
+                        .listRowBackground(Color.clear)
+                        if let g = s.geschlecht { LabeledContent("Geschlecht", value: g) }
+                        if let d = s.geburtsdatum {
+                            LabeledContent("Geburtsdatum", value: "\(d.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year())) (\(alter(d)) Jahre)")
+                        }
+                        LabeledContent("Klasse", value: store.klassenName(klasse))
+                    }
+                    if s.telefon1 != nil || s.telefon2 != nil {
+                        Section("Kontakt") {
+                            if let t = s.telefon1 { telefon("Telefon 1", t) }
+                            if let t = s.telefon2 { telefon("Telefon 2", t) }
+                        }
+                    }
+                    let adresse = [[s.strasse, s.hausnummer].compactMap { $0 }.joined(separator: " "),
+                                   [s.plz, s.ort].compactMap { $0 }.joined(separator: " ")].filter { !$0.isEmpty }
+                    if !adresse.isEmpty {
+                        Section("Adresse") { Text(adresse.joined(separator: "\n")) }
+                    }
+                    if let m = s.medikamente {
+                        Section("Medikamente") { Label(m, systemImage: "cross.case").foregroundStyle(.red) }
+                    }
+                    let besonders = besonderheiten(s)
+                    if !besonders.isEmpty {
+                        Section("Besonderheiten") {
+                            ForEach(besonders, id: \.self) { Text($0) }
+                            if s.notenaussetzung == true {
+                                Label("Förderplan nicht vergessen!", systemImage: "exclamationmark.triangle.fill")
+                                    .foregroundStyle(.orange).fontWeight(.semibold)
+                            }
+                        }
+                    }
+                    if let x = s.sonstiges {
+                        Section("Sonstiges") { Text(x) }
+                    }
+                } else {
+                    Text("Diese Person gibt es nicht mehr.").foregroundStyle(.secondary)
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle(s.map { "\($0.vorname) \($0.nachname)" } ?? "Schüler")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Bearbeiten") { bearbeiten = true }.disabled(s == nil) }
+                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+            }
+            .sheet(isPresented: $bearbeiten) {
+                if let s {
+                    SchuelerBearbeiten(s: s) { neu in
+                        guard var k = store.klasse(klasse), let i = k.schueler?.firstIndex(where: { $0.id == neu.id }) else { return }
+                        k.schueler?[i] = neu
+                        store.speichere(k, in: \.klassen)
+                    }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 460, idealWidth: 520, minHeight: 520, idealHeight: 640)
+        #endif
+    }
+
+    private func alter(_ d: Date) -> Int {
+        Tag.cal.dateComponents([.year], from: d, to: Date()).year ?? 0
+    }
+
+    @ViewBuilder private func telefon(_ titel: String, _ nummer: String) -> some View {
+        let nur = nummer.filter { $0.isNumber || $0 == "+" }
+        if let url = URL(string: "tel:\(nur)") {
+            LabeledContent(titel) { Link(nummer, destination: url) }
+        } else {
+            LabeledContent(titel, value: nummer)
+        }
+    }
+
+    private func besonderheiten(_ s: Schueler) -> [String] {
+        var t: [String] = []
+        if let tl = s.teilleistung, tl != .keine {
+            t.append(tl.langname + (s.notenaussetzung == true ? ", mit Notenaussetzung" : ", ohne Notenaussetzung"))
+        }
+        if s.dyskalkulie == true { t.append("Dyskalkulie") }
+        if s.foerderbedarf == true {
+            let b = s.foerderbereiche ?? []
+            t.append("Sonderpädagogischer Förderbedarf" + (b.isEmpty ? "" : ": " + b.joined(separator: ", ")))
+        }
+        return t
+    }
+}
