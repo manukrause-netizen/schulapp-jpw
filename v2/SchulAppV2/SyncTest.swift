@@ -135,12 +135,12 @@ final class SyncTest: ObservableObject {
         return s
     }
 
-    static func snippet(_ d: Data) -> String {
+    nonisolated static func snippet(_ d: Data) -> String {
         String(decoding: d.prefix(200), as: UTF8.self).replacingOccurrences(of: "\n", with: " ")
     }
 
     /// Erfundene Testdaten, keine echten Schülerdaten.
-    static func sampleJSON() -> Data {
+    nonisolated static func sampleJSON() -> Data {
         let obj: [String: Any] = [
             "format": "schulapp-v2-test",
             "erstellt": ISO8601DateFormatter().string(from: Date()),
