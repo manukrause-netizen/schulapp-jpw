@@ -10,7 +10,13 @@ struct KalenderView: View {
     @AppStorage("v2.kalenderAnsicht") private var ansicht: Ansicht = .monat
     @Environment(\.openURL) private var openURL
     @State private var datum = Tag.start(Date())
-    @State private var bearbeiten: Termin?
+    @State private var bearbeiten: TerminAuswahl?
+
+    struct TerminAuswahl: Identifiable {
+        var termin: Termin
+        var am: Date?
+        var id: UUID { termin.id }
+    }
     @State private var aboZeigen = false
 
     struct Eintrag: Identifiable {
@@ -21,6 +27,8 @@ struct KalenderView: View {
         var beginn: Date?
         var ende: Date?
         var termin: Termin?
+        /// Tag, an dem dieser (evtl. wiederholte) Termin hier angezeigt wird.
+        var am: Date?
         var ganztags: Bool { beginn == nil }
         var zeit: String { beginn.map { $0.formatted(date: .omitted, time: .shortened) } ?? "" }
     }
@@ -59,20 +67,20 @@ struct KalenderView: View {
                 .help("Termine für das ganze Kollegium im Schulmanager-Kalender eintragen")
             }
             ToolbarItem {
-                Button { bearbeiten = Termin(titel: "", datum: datum) } label: {
+                Button { bearbeiten = TerminAuswahl(termin: Termin(titel: "", datum: datum)) } label: {
                     Label("Mein Termin", systemImage: "plus")
                 }
                 .help("Eigener Termin, nur in deiner SchulApp sichtbar")
             }
         }
-        .sheet(item: $bearbeiten) { t in
-            TerminBearbeiten(termin: t, istNeu: !store.doc.termine.contains { $0.id == t.id })
+        .sheet(item: $bearbeiten) { a in
+            TerminBearbeiten(termin: a.termin, am: a.am, istNeu: !store.doc.termine.contains { $0.id == a.termin.id })
         }
         .sheet(isPresented: $aboZeigen) { KalenderAboView() }
         .task(id: store.doc.einstellungen.aktiveAbos) { await abo.laden(store.doc.einstellungen.aktiveAbos) }
     }
 
-    private func tippen(_ e: Eintrag) { if let t = e.termin { bearbeiten = t } }
+    private func tippen(_ e: Eintrag) { if let t = e.termin { bearbeiten = TerminAuswahl(termin: t, am: e.am) } }
 
     private var titel: String {
         switch ansicht {
@@ -149,7 +157,7 @@ struct KalenderQuelle {
                 b = Tag.cal.date(bySettingHour: c.hour ?? 0, minute: c.minute ?? 0, second: 0, of: tag)
             }
             z.append(KalenderView.Eintrag(id: t.id.uuidString, titel: t.titel, detail: t.notiz, farbe: terminFarbe,
-                             beginn: b, ende: b.map { $0.addingTimeInterval(45 * 60) }, termin: t))
+                             beginn: b, ende: b.map { $0.addingTimeInterval(45 * 60) }, termin: t, am: tag))
         }
         for e in abo.ereignisse(am: tag) {
             var teile = ["Schulmanager"]
@@ -220,7 +228,7 @@ struct ListenAnsicht: View {
                             }
                             .buttonStyle(.plain)
                             .swipeActions {
-                                if let t = e.termin {
+                                if let t = e.termin, t.wiederholung == nil {
                                     Button("Löschen", systemImage: "trash", role: .destructive) { store.loesche(t, in: \.termine) }
                                 }
                             }
@@ -385,11 +393,24 @@ struct TerminBearbeiten: View {
     @EnvironmentObject private var store: SyncStore
     @Environment(\.dismiss) private var dismiss
     @State var termin: Termin
+    /// Angetippter Tag, wenn ein Termin einer Reihe bearbeitet wird.
+    let am: Date?
     let istNeu: Bool
+    @State private var frage: Frage?
+
+    enum Frage: Identifiable { case speichern, loeschen; var id: Self { self } }
+
+    private var original: Termin? { store.doc.termine.first { $0.id == termin.id } }
+    private var istSerie: Bool { !istNeu && am != nil && original?.wiederholung != nil }
 
     var body: some View {
         NavigationStack {
             Form {
+                if istSerie, let am {
+                    Label("Termin am \(am.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "de_DE")))), Teil einer Reihe",
+                          systemImage: "repeat")
+                        .foregroundStyle(.secondary)
+                }
                 TextField("Titel", text: $termin.titel)
                 DatePicker("Datum", selection: $termin.datum, displayedComponents: .date)
                 Toggle("Mit Uhrzeit", isOn: Binding(get: { termin.uhrzeit != nil },
@@ -421,7 +442,9 @@ struct TerminBearbeiten: View {
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 if !istNeu {
-                    Button("Termin löschen", role: .destructive) { store.loesche(termin, in: \.termine); dismiss() }
+                    Button("Termin löschen", role: .destructive) {
+                        if istSerie { frage = .loeschen } else { store.loesche(termin, in: \.termine); dismiss() }
+                    }
                 }
             }
             .formStyle(.grouped)
@@ -431,16 +454,46 @@ struct TerminBearbeiten: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") {
                         termin.datum = Tag.start(termin.datum)
-                        store.speichere(termin, in: \.termine)
-                        dismiss()
+                        if istSerie { frage = .speichern } else { store.speichere(termin, in: \.termine); dismiss() }
                     }
                     .disabled(termin.titel.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
+            }
+            .confirmationDialog(frage == .loeschen ? "Wiederholten Termin löschen?" : "Wiederholten Termin ändern?",
+                                isPresented: Binding(get: { frage != nil }, set: { if !$0 { frage = nil } }),
+                                titleVisibility: .visible) {
+                if frage == .loeschen {
+                    Button("Nur diesen Termin löschen", role: .destructive) { nurDieser(loeschen: true) }
+                    Button("Ganze Reihe löschen", role: .destructive) { store.loesche(termin, in: \.termine); dismiss() }
+                } else {
+                    Button("Nur diesen Termin") { nurDieser(loeschen: false) }
+                    Button("Ganze Reihe") { store.speichere(termin, in: \.termine); dismiss() }
+                }
+                Button("Abbrechen", role: .cancel) { frage = nil }
             }
         }
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 600)
         #endif
+    }
+}
+
+extension TerminBearbeiten {
+    /// Lässt den angetippten Tag in der Reihe aus und legt (beim Ändern) dafür einen einzelnen Termin an.
+    fileprivate func nurDieser(loeschen: Bool) {
+        guard let am, var serie = original else { return }
+        serie.ausnahmen = (serie.ausnahmen ?? []) + [Tag.start(am)]
+        store.speichere(serie, in: \.termine)
+        if !loeschen {
+            var einzel = termin
+            einzel.id = UUID()
+            if Tag.gleich(termin.datum, serie.datum) { einzel.datum = Tag.start(am) }
+            einzel.wiederholung = nil
+            einzel.wiederholungBis = nil
+            einzel.ausnahmen = nil
+            store.speichere(einzel, in: \.termine)
+        }
+        dismiss()
     }
 }
 

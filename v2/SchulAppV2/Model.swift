@@ -58,6 +58,8 @@ struct Termin: SyncRecord {
     var wiederholung: Wiederholung? = nil
     var wiederholungBis: Date? = nil
     var ferienAuslassen: Bool? = nil
+    /// Einzelne Tage einer Reihe, die ausgelassen (oder als eigener Termin geändert) wurden.
+    var ausnahmen: [Date]? = nil
     var geaendert = Date()
     var geloescht = false
 
@@ -66,6 +68,7 @@ struct Termin: SyncRecord {
         let t = Tag.start(tag), start = Tag.start(datum)
         guard t >= start else { return false }
         if let bis = wiederholungBis, t > Tag.start(bis) { return false }
+        if let a = ausnahmen, a.contains(where: { Tag.gleich($0, t) }) { return false }
         let w = wiederholung ?? .keine
         if w == .keine { return t == start }
         if t != start, ferienAuslassen ?? true, Schuljahr.ferien(am: t) != nil { return false }
