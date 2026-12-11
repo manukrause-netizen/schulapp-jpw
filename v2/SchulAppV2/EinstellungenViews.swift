@@ -55,6 +55,7 @@ struct KlasseBearbeitenView: View {
     @State private var text = ""
     @State private var dateiWaehlen = false
     @State private var meldung: String?
+    @State private var listeLoeschen = false
 
     /// Fügt Namen hinzu und überspringt Personen, die schon in der Klasse sind.
     private func uebernehmen(_ neu: [Schueler]) -> Int {
@@ -89,7 +90,15 @@ struct KlasseBearbeitenView: View {
                 TextField("Name, z. B. 7a", text: $klasse.name)
                 Section {
                     ForEach(klasse.schuelerSortiert) { s in
-                        Text(s.name)
+                        HStack {
+                            Text(s.name)
+                            Spacer()
+                            Button(role: .destructive) { klasse.schueler?.removeAll { $0.id == s.id } } label: {
+                                Image(systemName: "minus.circle.fill").foregroundStyle(.red)
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("\(s.name) entfernen")
+                        }
                             .swipeActions {
                                 Button("Entfernen", systemImage: "trash", role: .destructive) {
                                     klasse.schueler?.removeAll { $0.id == s.id }
@@ -120,6 +129,9 @@ struct KlasseBearbeitenView: View {
                         Button("Aus Datei einlesen …") { dateiWaehlen = true }
                     }
                     if let meldung { Text(meldung).font(.callout).foregroundStyle(.secondary) }
+                    if !(klasse.schueler ?? []).isEmpty {
+                        Button("Ganze Schülerliste löschen …", role: .destructive) { listeLoeschen = true }
+                    }
                 } header: {
                     Text("Schülerinnen und Schüler (\(klasse.schueler?.count ?? 0))")
                 } footer: {
@@ -129,6 +141,14 @@ struct KlasseBearbeitenView: View {
                 }
             }
             .formStyle(.grouped)
+            .confirmationDialog("Ganze Schülerliste löschen?", isPresented: $listeLoeschen, titleVisibility: .visible) {
+                Button("Alle \(klasse.schueler?.count ?? 0) Namen löschen", role: .destructive) {
+                    klasse.schueler = []
+                    meldung = nil
+                }
+            } message: {
+                Text("Mit „Abbrechen“ oben links kannst du das noch rückgängig machen, solange du nicht auf „Fertig“ tippst.")
+            }
             .fileImporter(isPresented: $dateiWaehlen, allowedContentTypes: [.plainText, .commaSeparatedText, .tabSeparatedText, .text]) { r in
                 if case .success(let url) = r { einlesen(url) }
             }
