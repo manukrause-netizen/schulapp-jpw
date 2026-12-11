@@ -129,29 +129,42 @@ enum KalenderFarbe {
     }
 }
 
-/// Dropdown zur Farbauswahl mit farbigem Punkt.
+/// Farbauswahl: farbiger Punkt, ein Tipp öffnet die Farbpalette (iPad und Mac gleich).
 struct FarbMenu: View {
     @Binding var schluessel: String?
     var standard: Color = .orange
+    @State private var offen = false
 
     var body: some View {
-        Menu {
-            ForEach(KalenderFarbe.alle, id: \.schluessel) { f in
-                Button { schluessel = f.schluessel } label: {
-                    Label {
-                        Text(f.name)
-                    } icon: {
-                        Image(systemName: schluessel == f.schluessel ? "checkmark.circle.fill" : "circle.fill")
-                    }
-                }
-                .tint(f.farbe)
-            }
-        } label: {
-            Circle().fill(KalenderFarbe.farbe(schluessel, standard: standard)).frame(width: 18, height: 18)
-                .overlay(Circle().stroke(.secondary.opacity(0.3)))
+        Button { offen = true } label: {
+            Circle().fill(KalenderFarbe.farbe(schluessel, standard: standard))
+                .frame(width: 22, height: 22)
+                .overlay(Circle().stroke(Color.primary.opacity(0.15)))
+                .contentShape(Circle())
         }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-        .accessibilityLabel("Farbe")
+        .buttonStyle(.plain)
+        .accessibilityLabel("Farbe wählen")
+        .popover(isPresented: $offen) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(36), spacing: 10), count: 5), spacing: 10) {
+                ForEach(KalenderFarbe.alle, id: \.schluessel) { f in
+                    Button {
+                        schluessel = f.schluessel
+                        offen = false
+                    } label: {
+                        Circle().fill(f.farbe).frame(width: 32, height: 32)
+                            .overlay {
+                                if schluessel == f.schluessel {
+                                    Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(.white)
+                                }
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .help(f.name)
+                    .accessibilityLabel(f.name)
+                }
+            }
+            .padding(14)
+            .presentationCompactAdaptation(.popover)
+        }
     }
 }
