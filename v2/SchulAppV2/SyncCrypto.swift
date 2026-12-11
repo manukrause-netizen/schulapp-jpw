@@ -14,14 +14,29 @@ enum SyncCrypto {
         var errorDescription: String? {
             switch self {
             case .notASyncFile: return "Das ist keine SchulApp-Sync-Datei."
-            case .unsupportedVersion: return "Die Sync-Datei stammt aus einer neueren App-Version."
+            case .unsupportedVersion: return "Die Sync-Datei stammt aus einer neueren App-Version. Bitte die App aktualisieren."
             case .wrongPassword: return "Sync-Passwort falsch oder Datei beschädigt."
             case .keyDerivation: return "Schlüssel konnte nicht erzeugt werden."
             }
         }
     }
 
-    static func deriveKey(password: String, salt: Data, rounds: UInt32) throws -> SymmetricKey {
+    /// Ein abgeleiteter Schlüssel mit seinem Salz. Das Ableiten dauert bewusst lange,
+    /// deshalb merkt sich die App den Schlüssel, solange sie läuft.
+    struct Key {
+        let salt: Data
+        let rounds: UInt32
+        let key: SymmetricKey
+    }
+
+    static func newKey(password: String, rounds: UInt32 = defaultRounds) throws -> Key {
+        var salt = Data(count: 16)
+        let st = salt.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 16, $0.baseAddress!) }
+        guard st == errSecSuccess else { throw Failure.keyDerivation }
+        return Key(salt: salt, rounds: rounds, key: try derive(password: password, salt: salt, rounds: rounds))
+    }
+
+    static func derive(password: String, salt: Data, rounds: UInt32) throws -> SymmetricKey {
         var key = Data(count: 32)
         let pw = Array(password.utf8)
         let status = key.withUnsafeMutableBytes { keyPtr in
@@ -37,30 +52,38 @@ enum SyncCrypto {
         return SymmetricKey(data: key)
     }
 
-    static func encrypt(_ plain: Data, password: String, rounds: UInt32 = defaultRounds) throws -> Data {
-        var salt = Data(count: 16)
-        _ = salt.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 16, $0.baseAddress!) }
-        let key = try deriveKey(password: password, salt: salt, rounds: rounds)
-        let box = try AES.GCM.seal(plain, using: key, authenticating: magic)
+    static func encrypt(_ plain: Data, with k: Key) throws -> Data {
+        let box = try AES.GCM.seal(plain, using: k.key, authenticating: magic)
         var out = magic
         out.append(version)
-        withUnsafeBytes(of: rounds.bigEndian) { out.append(contentsOf: $0) }
-        out.append(salt)
+        withUnsafeBytes(of: k.rounds.bigEndian) { out.append(contentsOf: $0) }
+        out.append(k.salt)
         out.append(box.combined!)
         return out
     }
 
-    static func decrypt(_ file: Data, password: String) throws -> Data {
+    /// Liest Salz und Runden aus dem Dateikopf.
+    static func header(_ file: Data) throws -> (salt: Data, rounds: UInt32, sealed: Data) {
         let d = Data(file)
         guard d.count > 4 + 1 + 4 + 16 + 28, d.prefix(4) == magic else { throw Failure.notASyncFile }
         guard d[d.startIndex + 4] == version else { throw Failure.unsupportedVersion }
         let r = d.subdata(in: d.startIndex + 5 ..< d.startIndex + 9)
         let rounds = r.reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
         let salt = d.subdata(in: d.startIndex + 9 ..< d.startIndex + 25)
-        let sealed = d.subdata(in: d.startIndex + 25 ..< d.endIndex)
-        let key = try deriveKey(password: password, salt: salt, rounds: rounds)
+        return (salt, rounds, d.subdata(in: d.startIndex + 25 ..< d.endIndex))
+    }
+
+    static func decrypt(_ file: Data, password: String, known: Key?) throws -> (plain: Data, key: Key) {
+        let h = try header(file)
+        let k: Key
+        if let known, known.salt == h.salt, known.rounds == h.rounds {
+            k = known
+        } else {
+            k = Key(salt: h.salt, rounds: h.rounds, key: try derive(password: password, salt: h.salt, rounds: h.rounds))
+        }
         do {
-            return try AES.GCM.open(try AES.GCM.SealedBox(combined: sealed), using: key, authenticating: magic)
+            let plain = try AES.GCM.open(try AES.GCM.SealedBox(combined: h.sealed), using: k.key, authenticating: magic)
+            return (plain, k)
         } catch {
             throw Failure.wrongPassword
         }

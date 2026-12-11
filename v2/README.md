@@ -4,15 +4,24 @@ Version 2 ist eine reine SwiftUI-App ohne eingebettete Web-App. Ihre Daten liege
 
 Plan: Claude Doc „SchulApp Version 2 – Plan native App“.
 
-## Stand: Phase 1 – Sync-Test
+## Speicherort: Ordner im ByCS-Drive
 
-Die App enthält bisher nur die Seitenleiste mit den geplanten Modulen und den **Sync-Test**:
+ByCS-Drive läuft mit ownCloud Infinite Scale und erlaubt WebDAV nur mit Anmeldung über die ByCS-Seite (Test vom 11.12.2026: App-Passwort → 401). Die App schreibt die Sync-Datei deshalb in einen **Ordner, den die Lehrkraft einmal auswählt**:
 
-1. **Server erkennen:** fragt ohne Anmeldung ab, welche Software hinter ByCS-Drive läuft und welche Anmeldewege es gibt.
-2. **WebDAV mit App-Passwort:** meldet sich an, legt den Ordner `SchulApp-Test` an, lädt eine verschlüsselte Testdatei hoch, liest sie wieder, prüft das falsche Passwort und den Konfliktschutz (ETag/If-Match) und löscht alles wieder.
-3. **Ersatzweg Dateien-App:** schreibt die Testdatei in einen gewählten Ordner, z. B. den Speicherort der ByCS-Drive-App.
+- **Mac:** im Ordner des ownCloud-Desktop-Programms, z. B. `~/bycsdrive/Persönlich/SchulApp`
+- **iPad:** in der Dateien-App unter „ByCS Drive“ (App „ByCS Drive“ muss installiert und angemeldet sein)
 
-Alle Testdaten sind erfunden. Das Ergebnis lässt sich über „Ergebnis teilen“ kopieren.
+Die App merkt sich den Ordner als Lesezeichen und braucht kein Passwort fürs ByCS-Drive.
+
+## Stand: Phase 2 – Grundgerüst
+
+- **Einrichtung:** Ordner wählen, Sync-Passwort festlegen (bzw. das vorhandene eingeben, wenn im Ordner schon eine Sync-Datei liegt)
+- **Sync-Datei** `SchulApp.sync`: wird gelesen, entschlüsselt, Eintrag für Eintrag mit dem lokalen Stand zusammengeführt (neuester gewinnt, Löschvermerke) und nur bei Unterschieden zurückgeschrieben. Abgleich beim Start, beim Wechsel in den Hintergrund, 3 Sekunden nach jeder Änderung und alle 5 Minuten; am Mac auch mit ⌘S.
+- **Lokale Kopie** (ebenfalls verschlüsselt) im App-Container, damit die App offline läuft
+- **Einstellungen:** Klassen mit ihren Fächern (LehrplanPLUS Mittelschule), Sync-Status
+- Seitenleiste mit den geplanten Modulen (ab Phase 3)
+
+Datenmodell: `Model.swift` (`SyncDocument`, `Klasse`, `Hausaufgabe`, `Probe`). Neue Felder immer optional lesen, damit ältere App-Versionen die Datei weiter öffnen können.
 
 ## Bauen
 
@@ -22,4 +31,4 @@ Das Projekt nutzt synchronisierte Ordner: Neue Swift-Dateien im Ordner `SchulApp
 
 ## Verschlüsselung
 
-AES-256-GCM (CryptoKit), Schlüssel per PBKDF2-SHA256 mit 600.000 Runden aus dem Sync-Passwort. Dateikopf: `SAJ2`, Version, Runden, 16 Byte Salz. Das App-Passwort fürs ByCS-Drive liegt im Schlüsselbund nur auf diesem Gerät.
+AES-256-GCM (CryptoKit), Schlüssel per PBKDF2-SHA256 mit 600.000 Runden aus dem Sync-Passwort. Dateikopf: `SAJ2`, Version, Runden, 16 Byte Salz. Das Sync-Passwort liegt im Schlüsselbund nur auf diesem Gerät; der abgeleitete Schlüssel wird während der Laufzeit zwischengespeichert.

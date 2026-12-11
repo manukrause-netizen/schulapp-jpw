@@ -2,23 +2,51 @@ import SwiftUI
 
 @main
 struct SchulAppV2App: App {
+    @StateObject private var store = SyncStore()
+    @Environment(\.scenePhase) private var phase
+
     var body: some Scene {
         WindowGroup {
-            RootView()
+            Group {
+                switch store.zustand {
+                case .startet: ProgressView()
+                case .einrichten: EinrichtungView()
+                case .bereit: RootView()
+                }
+            }
+            .environmentObject(store)
+            .task { await store.start() }
+            .task {
+                // Alle 5 Minuten abgleichen, solange die App offen ist.
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 300_000_000_000)
+                    if store.zustand == .bereit { await store.sync() }
+                }
+            }
+        }
+        .onChange(of: phase) { _, neu in
+            if neu == .background || neu == .active, store.zustand == .bereit {
+                Task { await store.sync() }
+            }
         }
         #if os(macOS)
-        .defaultSize(width: 1000, height: 700)
+        .defaultSize(width: 1100, height: 720)
+        .commands {
+            CommandGroup(after: .saveItem) {
+                Button("Jetzt abgleichen") { Task { await store.sync() } }
+                    .keyboardShortcut("s", modifiers: [.command])
+            }
+        }
         #endif
     }
 }
 
-/// Grundgerüst der Seitenleiste. In Phase 1 ist nur der Sync-Test aktiv,
-/// die Module folgen ab Phase 2.
+/// Seitenleiste wie in Apples Apps. Die Module folgen ab Phase 3.
 struct RootView: View {
     enum Item: String, CaseIterable, Identifiable {
         case heute = "Heute", stundenplanung = "Stundenplanung", hausaufgaben = "Hausaufgaben",
              proben = "Probentermine", listen = "Listen", kalender = "Kalender",
-             belehrungen = "Belehrungen", synctest = "Sync-Test"
+             belehrungen = "Belehrungen", klassen = "Klassen", sync = "Sync"
         var id: String { rawValue }
         var symbol: String {
             switch self {
@@ -29,36 +57,65 @@ struct RootView: View {
             case .listen: return "checklist"
             case .kalender: return "calendar"
             case .belehrungen: return "exclamationmark.shield"
-            case .synctest: return "arrow.triangle.2.circlepath.icloud"
+            case .klassen: return "person.3"
+            case .sync: return "arrow.triangle.2.circlepath.icloud"
             }
         }
+        static let module: [Item] = [.heute, .stundenplanung, .hausaufgaben, .proben, .listen, .kalender, .belehrungen]
+        static let einstellungen: [Item] = [.klassen, .sync]
     }
 
-    @State private var selection: Item? = .synctest
+    @EnvironmentObject private var store: SyncStore
+    @State private var selection: Item? = .heute
 
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
                 Section("Module") {
-                    ForEach(Item.allCases.filter { $0 != .synctest }) { item in
-                        Label(item.rawValue, systemImage: item.symbol).tag(item)
-                    }
+                    ForEach(Item.module) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
                 }
-                Section("Entwicklung") {
-                    Label(Item.synctest.rawValue, systemImage: Item.synctest.symbol).tag(Item.synctest)
+                Section("Einstellungen") {
+                    ForEach(Item.einstellungen) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
                 }
             }
             .navigationTitle("SchulApp")
+            .safeAreaInset(edge: .bottom) { SyncStatusLeiste().padding(10) }
         } detail: {
             NavigationStack {
-                switch selection {
-                case .synctest, .none:
-                    SyncTestView()
-                case .some(let item):
+                switch selection ?? .heute {
+                case .klassen: KlassenView()
+                case .sync: SyncEinstellungenView()
+                case let item:
                     ContentUnavailableView(item.rawValue, systemImage: item.symbol,
                                            description: Text("Kommt in einer der nächsten Phasen."))
                 }
             }
         }
+    }
+}
+
+/// Kleine Anzeige unten in der Seitenleiste: abgeglichen, läuft oder Fehler.
+struct SyncStatusLeiste: View {
+    @EnvironmentObject private var store: SyncStore
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if store.syncLaeuft {
+                ProgressView().controlSize(.mini)
+                Text("Wird abgeglichen …")
+            } else if store.syncFehler != nil {
+                Image(systemName: "exclamationmark.icloud").foregroundStyle(.red)
+                Text("Abgleich fehlgeschlagen")
+            } else if let d = store.letzterSync {
+                Image(systemName: "checkmark.icloud").foregroundStyle(.green)
+                Text("Abgeglichen \(d, format: .dateTime.hour().minute())")
+            } else {
+                Image(systemName: "icloud.slash").foregroundStyle(.secondary)
+                Text("Noch nicht abgeglichen")
+            }
+            Spacer()
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
     }
 }
