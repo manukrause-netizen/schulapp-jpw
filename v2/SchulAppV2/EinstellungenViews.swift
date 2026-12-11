@@ -56,6 +56,7 @@ struct KlasseBearbeitenView: View {
     @State private var dateiWaehlen = false
     @State private var meldung: String?
     @State private var listeLoeschen = false
+    @State private var schuelerBearbeiten: Schueler?
 
     /// Fügt Namen hinzu und überspringt Personen, die schon in der Klasse sind.
     private func uebernehmen(_ neu: [Schueler]) -> Int {
@@ -91,8 +92,17 @@ struct KlasseBearbeitenView: View {
                 Section {
                     ForEach(klasse.schuelerSortiert) { s in
                         HStack {
-                            Text(s.name)
-                            Spacer()
+                            Button { schuelerBearbeiten = s } label: {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(s.name)
+                                    if !s.kurzinfo.isEmpty {
+                                        Text(s.kurzinfo.joined(separator: " · ")).font(.caption).foregroundStyle(.orange)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
                             Button(role: .destructive) { klasse.schueler?.removeAll { $0.id == s.id } } label: {
                                 Image(systemName: "minus.circle.fill").foregroundStyle(.red)
                             }
@@ -137,10 +147,15 @@ struct KlasseBearbeitenView: View {
                 } footer: {
                     Text(einfuegen
                          ? "Eine Person pro Zeile, „Nachname, Vorname“ oder „Vorname Nachname“. Du kannst die Namen z. B. aus einer Tabelle kopieren."
-                         : "Einzeln eintragen, eine Liste einfügen oder eine Datei einlesen (Text oder CSV aus Excel/Numbers, eine Person pro Zeile, „Nachname;Vorname“). Nur die Namen, sie liegen verschlüsselt in deiner Sync-Datei.")
+                         : "Einzeln eintragen, eine Liste einfügen oder eine Datei einlesen (Text oder CSV aus Excel/Numbers, eine Person pro Zeile, „Nachname;Vorname“). Tippe auf einen Namen für Geburtsdatum, Kontakt, Adresse und Besonderheiten. Alles liegt verschlüsselt in deiner Sync-Datei.")
                 }
             }
             .formStyle(.grouped)
+            .sheet(item: $schuelerBearbeiten) { sch in
+                SchuelerBearbeiten(s: sch) { neu in
+                    if let i = klasse.schueler?.firstIndex(where: { $0.id == neu.id }) { klasse.schueler?[i] = neu }
+                }
+            }
             .confirmationDialog("Ganze Schülerliste löschen?", isPresented: $listeLoeschen, titleVisibility: .visible) {
                 Button("Alle \(klasse.schueler?.count ?? 0) Namen löschen", role: .destructive) {
                     klasse.schueler = []

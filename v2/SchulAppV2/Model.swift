@@ -26,10 +26,58 @@ struct Klasse: SyncRecord {
 }
 
 struct Schueler: Codable, Equatable, Hashable, Identifiable {
+    /// Lese-Rechtschreib-Störung (LRS), isolierte Rechtschreibstörung (RS) oder Lesestörung (LS).
+    enum Teilleistung: String, Codable, CaseIterable {
+        case keine = "Keine", lrs = "LRS", rs = "RS", ls = "LS"
+        init(from d: Decoder) throws {
+            self = Teilleistung(rawValue: try d.singleValueContainer().decode(String.self)) ?? .keine
+        }
+        var langname: String {
+            switch self {
+            case .keine: return "Keine"
+            case .lrs: return "LRS (Lese-Rechtschreib-Störung)"
+            case .rs: return "RS (Rechtschreibstörung)"
+            case .ls: return "LS (Lesestörung)"
+            }
+        }
+    }
+
+    /// Förderschwerpunkte (Bayern) für den Förderbedarf.
+    static let foerderBereiche = [
+        "Lernen", "Sprache", "Emotionale und soziale Entwicklung", "Geistige Entwicklung",
+        "Körperliche und motorische Entwicklung", "Hören", "Sehen", "Autismus"
+    ]
+
     var id = UUID()
     var vorname: String
     var nachname: String
+    // Alle weiteren Angaben optional, damit ältere Sync-Dateien lesbar bleiben.
+    var geburtsdatum: Date? = nil
+    var telefon1: String? = nil
+    var telefon2: String? = nil
+    var strasse: String? = nil
+    var hausnummer: String? = nil
+    var plz: String? = nil
+    var ort: String? = nil
+    var medikamente: String? = nil
+    var teilleistung: Teilleistung? = nil
+    var notenaussetzung: Bool? = nil
+    var foerderbedarf: Bool? = nil
+    var foerderbereiche: [String]? = nil
+    var dyskalkulie: Bool? = nil
+    var sonstiges: String? = nil
+
     var name: String { "\(nachname), \(vorname)" }
+
+    /// Kurze Hinweise für die Liste, z. B. „LRS · Notenaussetzung · Medikamente“.
+    var kurzinfo: [String] {
+        var t: [String] = []
+        if let tl = teilleistung, tl != .keine { t.append(tl.rawValue + (notenaussetzung == true ? " mit Notenaussetzung" : "")) }
+        if dyskalkulie == true { t.append("Dyskalkulie") }
+        if foerderbedarf == true { t.append("Förderbedarf") }
+        if !(medikamente ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { t.append("Medikamente") }
+        return t
+    }
 
     /// Liest eingefügte Namen: eine Person pro Zeile, „Nachname, Vorname“ oder „Vorname Nachname“
     /// (auch durch Tabulator getrennt, z. B. aus einer Tabelle kopiert).
