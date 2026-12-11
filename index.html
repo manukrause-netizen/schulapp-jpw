@@ -1295,9 +1295,9 @@ const MODULES=[
   {id:'proben',name:'Proben',icon:'i-doc',ready:true},
   {id:'listen',name:'Listen',icon:'i-list',ready:true},
   {id:'whiteboard',name:'Whiteboard',icon:'i-pen',ready:true},
-  {id:'noten',name:'Notenlisten',icon:'i-chart',ready:true,edoop:'Noten'},
-  {id:'zeugnis',name:'Zeugnis',icon:'i-award',ready:true,edoop:'Zeugnisse'},
-  {id:'schueler',name:'Schülerbeobachtung',icon:'i-users',ready:true,edoop:'Schülerbeobachtungen'},
+  {id:'noten',name:'Notenlisten',icon:'i-chart',ready:true,edoop:'Noten',eu:'https://app.edoop.de/#/my-students/grades'},
+  {id:'zeugnis',name:'Zeugnis',icon:'i-award',ready:true,edoop:'Zeugnisse',eu:'https://app.edoop.de/#/my-students/reports'},
+  {id:'schueler',name:'Schülerbeobachtung',icon:'i-users',ready:true,edoop:'Schülerbeobachtungen',eu:'https://app.edoop.de/#/my-students/observations'},
   {id:'belehrung',name:'Belehrungen',icon:'i-shield',ready:true},
   {id:'ordner',name:'Lehrerordner',icon:'i-folder',ready:true}
 ];
@@ -1503,7 +1503,7 @@ function navBadge(id){const b=((window.SCHULAPP_NAV||{}).badge||{})[id];return b
 // Noten, Zeugnis und Schülerbeobachtung werden in edoop geführt: In der App öffnen diese Module direkt edoop (markiert wird das zuletzt gewählte).
 let edoopKey=null;
 function navEdoopItem(m,cls){const cur=navQLActive()==='edoop'&&edoopKey===m.id;
-  return `<li><button data-ql="edoop" data-edoopkey="${m.id}" ${cur?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg><span class="qlnn">${m.name}</span>${cls||''}</button></li>`}
+  return `<li><button data-ql="edoop" data-edoopkey="${m.id}" data-url="${m.eu}" ${cur?'aria-current="page"':''}><svg><use href="#${m.icon}"/></svg><span class="qlnn">${m.name}</span>${cls||''}</button></li>`}
 function navQLItem(q,cls){
   return `<li><button data-ql="${q.id}" ${navQLActive()===q.id&&!(q.id==='edoop'&&edoopKey)?'aria-current="page"':''}><svg><use href="#${q.i}"/></svg><span class="qlnn">${esc(q.n)}</span>${navBadge(q.id)}${cls||''}</button></li>`}
 function navSmItem(m,cls){const a=navQLActive();
@@ -1764,7 +1764,7 @@ function renderEdoop(){const m=MODULES.find(x=>x.id===view);const sch=m.id==='sc
   if(sch&&(!pSel||!S.pupils.some(p=>p.id===pSel)))pSel=(filt(S.pupils).sort((a,b)=>a.nn.localeCompare(b.nn))[0]||S.pupils[0]).id;
   document.getElementById('main').innerHTML=`<div class="toolbar"><span class="mlogo"><img alt="Schullogo" src="${S.logo||LOGO}"></span>${sch?'<button class="link" data-act="xp" data-m="schueler">Frühere Daten exportieren</button>':''}</div>
   <div class="large"><div><h1>${m.name}</h1><p>Wird in edoop geführt</p></div></div>
-  <div class="card placeholder"><svg><use href="#${m.icon}"/></svg><h2>${m.edoop} führst du in edoop</h2><p class="muted">So gibt es keine Doppelverwaltung: ${m.edoop} werden nur noch in edoop eingetragen. Was früher in dieser App gespeichert wurde, bleibt auf diesem Gerät erhalten.</p><button class="primary" data-ql="edoop" style="margin-top:12px"><svg><use href="#i-ext"/></svg>In edoop öffnen</button></div>`}
+  <div class="card placeholder"><svg><use href="#${m.icon}"/></svg><h2>${m.edoop} führst du in edoop</h2><p class="muted">So gibt es keine Doppelverwaltung: ${m.edoop} werden nur noch in edoop eingetragen. Was früher in dieser App gespeichert wurde, bleibt auf diesem Gerät erhalten.</p><button class="primary" data-ql="edoop" data-edoopkey="${m.id}" data-url="${m.eu}" style="margin-top:12px"><svg><use href="#i-ext"/></svg>In edoop öffnen</button></div>`}
 function renderPlaceholder(){
   const m=MODULES.find(x=>x.id===view);
   document.getElementById('main').innerHTML=`<div class="toolbar"></div><div class="large"><div><h1>${m.name}</h1><p>Modul in Arbeit</p></div></div>
@@ -4147,7 +4147,7 @@ document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='\\')
 document.addEventListener('click',e=>{
   if(e.target.closest('[data-qlmenu]')){navPost({menu:1});return}
   const qn=e.target.closest('[data-ql]');
-  if(qn){if(qn.dataset.ql==='edoop')edoopKey=qn.dataset.edoopkey||null;if(sheetMode==='more')closeSheet();if(!navPost(qn.dataset.sec?{ql:qn.dataset.ql,sec:qn.dataset.sec,key:qn.dataset.key}:{ql:qn.dataset.ql})){const u=qlUrl(qn.dataset.ql);if(u)window.open(u,'_blank')}return}
+  if(qn){if(qn.dataset.ql==='edoop')edoopKey=qn.dataset.edoopkey||null;if(sheetMode==='more')closeSheet();if(!navPost(qn.dataset.sec?{ql:qn.dataset.ql,sec:qn.dataset.sec,key:qn.dataset.key}:qn.dataset.url?{ql:qn.dataset.ql,url:qn.dataset.url}:{ql:qn.dataset.ql})){const u=qn.dataset.url||qlUrl(qn.dataset.ql);if(u)window.open(u,'_blank')}return}
   const v=e.target.closest('[data-view]');
   if(v&&navQLActive())navPost({app:1});
   if(v){if(sheetMode==='more')closeSheet();view=v.dataset.view;try{history.replaceState(null,'','#'+view)}catch(_){location.hash=view}render();document.getElementById('main').scrollTop=0;return}

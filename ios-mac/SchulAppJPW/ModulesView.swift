@@ -44,7 +44,7 @@ struct ModulesView: View {
 }
 
 /// Nachrichten der Lehrer-App an die native App (nur im Design „Module“ genutzt):
-/// {ql: "<id>"} Direktlink öffnen, {app: 1} zurück zur Lehrer-App, {side: <Breite>} Seitenleiste.
+/// {ql: "<id>"} Direktlink öffnen, {ql, url} Unterseite des Dienstes öffnen, {app: 1} zurück zur Lehrer-App, {side: <Breite>} Seitenleiste.
 final class NavBridge: NSObject, WKScriptMessageHandler {
     static let shared = NavBridge()
     static let handlerName = "schulappNav"
@@ -56,6 +56,9 @@ final class NavBridge: NSObject, WKScriptMessageHandler {
             if let id = body["ql"] as? String {
                 if id == "sm", let section = body["sec"] as? String, let key = body["key"] as? String {
                     app.openSchulmanager(section: section, key: key)
+                } else if let u = body["url"] as? String, let url = URL(string: u) {
+                    // Unterseite eines Dienstes (z. B. edoop: Noten, Zeugnisse, Beobachtungen) im Tab des Dienstes.
+                    app.openInApp(url)
                 } else {
                     app.open(linkID: id)
                 }
