@@ -42,6 +42,16 @@ struct Schueler: Codable, Equatable, Hashable, Identifiable {
         }
     }
 
+    enum Geschlecht: String, Codable, CaseIterable {
+        case maennlich = "männlich", weiblich = "weiblich", divers = "divers"
+        init(from d: Decoder) throws {
+            guard let g = Geschlecht(rawValue: try d.singleValueContainer().decode(String.self)) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "unbekannt"))
+            }
+            self = g
+        }
+    }
+
     /// Förderschwerpunkte (Bayern) für den Förderbedarf.
     static let foerderBereiche = [
         "Lernen", "Sprache", "Emotionale und soziale Entwicklung", "Geistige Entwicklung",
@@ -52,6 +62,7 @@ struct Schueler: Codable, Equatable, Hashable, Identifiable {
     var vorname: String
     var nachname: String
     // Alle weiteren Angaben optional, damit ältere Sync-Dateien lesbar bleiben.
+    var geschlecht: Geschlecht? = nil
     var geburtsdatum: Date? = nil
     var telefon1: String? = nil
     var telefon2: String? = nil

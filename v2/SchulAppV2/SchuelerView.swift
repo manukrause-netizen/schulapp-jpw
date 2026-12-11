@@ -20,6 +20,11 @@ struct SchuelerBearbeiten: View {
                 Section("Name") {
                     TextField("Vorname", text: $s.vorname)
                     TextField("Nachname", text: $s.nachname)
+                    Picker("Geschlecht", selection: $s.geschlecht) {
+                        Text("Keine Angabe").tag(Schueler.Geschlecht?.none)
+                        ForEach(Schueler.Geschlecht.allCases, id: \.self) { Text($0.rawValue).tag(Schueler.Geschlecht?.some($0)) }
+                    }
+                    .pickerStyle(.menu)
                     Toggle("Geburtsdatum angeben", isOn: Binding(
                         get: { s.geburtsdatum != nil },
                         set: { s.geburtsdatum = $0 ? (s.geburtsdatum ?? Tag.plus(Date(), -12 * 365)) : nil }))
