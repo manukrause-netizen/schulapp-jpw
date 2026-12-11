@@ -99,8 +99,19 @@ enum KalenderFarbe {
         ("rot", "Rot", .red), ("orange", "Orange", .orange), ("gelb", "Gelb", .yellow),
         ("gruen", "Grün", .green), ("mint", "Mint", .mint), ("tuerkis", "Türkis", .teal),
         ("cyan", "Hellblau", .cyan), ("blau", "Blau", .blue), ("indigo", "Indigo", .indigo),
-        ("lila", "Lila", .purple), ("pink", "Pink", .pink), ("braun", "Braun", .brown), ("grau", "Grau", .gray)
+        ("lila", "Lila", .purple), ("pink", "Pink", .pink), ("braun", "Braun", .brown), ("grau", "Grau", .gray),
+        ("dunkelrot", "Dunkelrot", rgb(0.62, 0.11, 0.13)), ("koralle", "Koralle", rgb(1.0, 0.45, 0.38)),
+        ("rosa", "Rosa", rgb(1.0, 0.68, 0.78)), ("pfirsich", "Pfirsich", rgb(1.0, 0.72, 0.52)),
+        ("sand", "Sand", rgb(0.86, 0.76, 0.55)), ("senf", "Senf", rgb(0.80, 0.63, 0.10)),
+        ("oliv", "Oliv", rgb(0.50, 0.55, 0.18)), ("hellgruen", "Hellgrün", rgb(0.62, 0.85, 0.35)),
+        ("dunkelgruen", "Dunkelgrün", rgb(0.10, 0.45, 0.25)), ("salbei", "Salbei", rgb(0.55, 0.70, 0.58)),
+        ("petrol", "Petrol", rgb(0.0, 0.42, 0.47)), ("himmel", "Himmelblau", rgb(0.45, 0.72, 0.95)),
+        ("marine", "Marine", rgb(0.10, 0.20, 0.45)), ("lavendel", "Lavendel", rgb(0.70, 0.62, 0.90)),
+        ("violett", "Violett", rgb(0.42, 0.18, 0.60)), ("magenta", "Magenta", rgb(0.85, 0.15, 0.60)),
+        ("schoko", "Schokobraun", rgb(0.40, 0.25, 0.15)), ("anthrazit", "Anthrazit", rgb(0.25, 0.27, 0.30))
     ]
+
+    private static func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r, green: g, blue: b) }
     /// Reihenfolge für neue Kategorien (ohne Rot, das ist für Klassenarbeiten).
     static let reihe = ["orange", "blau", "lila", "tuerkis", "pink", "gelb", "indigo", "braun", "mint", "cyan", "grau", "gruen"]
 
@@ -125,7 +136,7 @@ struct FarbMenu: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Farbe wählen")
         .popover(isPresented: $offen) {
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(36), spacing: 10), count: 5), spacing: 10) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(36), spacing: 10), count: 7), spacing: 10) {
                 ForEach(KalenderFarbe.alle, id: \.schluessel) { f in
                     Button {
                         schluessel = f.schluessel
