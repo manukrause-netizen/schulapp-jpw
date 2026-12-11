@@ -109,7 +109,7 @@ struct HeuteView: View {
     }
 
     private var termineKarte: some View {
-        let eigene = store.doc.termine.aktiv.filter { Tag.gleich($0.datum, heute) }
+        let eigene = store.doc.termine.aktiv.filter { $0.findetStatt(am: heute) }
         let sm = abo.ereignisse(am: heute).filter { !$0.istProbe }
         return Karte(titel: "Termine heute", symbol: "calendar") {
             if eigene.isEmpty && sm.isEmpty { Text("Keine Termine.").foregroundStyle(.secondary) }

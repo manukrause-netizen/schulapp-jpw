@@ -40,15 +40,48 @@ struct PlanStunde: SyncRecord {
     var geloescht = false
 }
 
-/// Eigener Termin im Kalender.
+/// Eigener Termin im Kalender. Nur in der eigenen SchulApp sichtbar, Termine für alle stehen im Schulmanager.
 struct Termin: SyncRecord {
+    enum Wiederholung: String, Codable, CaseIterable {
+        case keine = "Nie", schultaeglich = "Jeden Schultag", woechentlich = "Jede Woche",
+             zweiwoechentlich = "Alle 2 Wochen", monatlich = "Jeden Monat", jaehrlich = "Jedes Jahr"
+        init(from d: Decoder) throws {
+            self = Wiederholung(rawValue: try d.singleValueContainer().decode(String.self)) ?? .keine
+        }
+    }
+
     var id = UUID()
     var titel: String
     var datum: Date
     var uhrzeit: Date?
     var notiz: String = ""
+    var wiederholung: Wiederholung? = nil
+    var wiederholungBis: Date? = nil
+    var ferienAuslassen: Bool? = nil
     var geaendert = Date()
     var geloescht = false
+
+    /// Findet der Termin (oder eine Wiederholung davon) an diesem Tag statt?
+    func findetStatt(am tag: Date) -> Bool {
+        let t = Tag.start(tag), start = Tag.start(datum)
+        guard t >= start else { return false }
+        if let bis = wiederholungBis, t > Tag.start(bis) { return false }
+        let w = wiederholung ?? .keine
+        if w == .keine { return t == start }
+        if t != start, ferienAuslassen ?? true, Schuljahr.ferien(am: t) != nil { return false }
+        let cal = Tag.cal
+        switch w {
+        case .keine: return t == start
+        case .schultaeglich: return t == start || Schuljahr.istSchultag(t)
+        case .woechentlich, .zweiwoechentlich:
+            let tage = cal.dateComponents([.day], from: start, to: t).day ?? 0
+            return tage % (w == .woechentlich ? 7 : 14) == 0
+        case .monatlich: return cal.component(.day, from: t) == cal.component(.day, from: start)
+        case .jaehrlich:
+            return cal.component(.day, from: t) == cal.component(.day, from: start)
+                && cal.component(.month, from: t) == cal.component(.month, from: start)
+        }
+    }
 }
 
 /// To-do der Lehrkraft.

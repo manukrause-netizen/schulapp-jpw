@@ -8,6 +8,7 @@ struct KalenderView: View {
     @EnvironmentObject private var store: SyncStore
     @EnvironmentObject private var abo: KalenderAbo
     @AppStorage("v2.kalenderAnsicht") private var ansicht: Ansicht = .monat
+    @Environment(\.openURL) private var openURL
     @State private var datum = Tag.start(Date())
     @State private var bearbeiten: Termin?
     @State private var aboZeigen = false
@@ -52,7 +53,16 @@ struct KalenderView: View {
                 } label: { Label("Optionen", systemImage: "ellipsis.circle") }
             }
             ToolbarItem {
-                Button { bearbeiten = Termin(titel: "", datum: datum) } label: { Label("Termin eintragen", systemImage: "plus") }
+                Button { openURL(ProbenView.smKalender) } label: {
+                    Label("Termin für alle (Schulmanager)", systemImage: "person.3")
+                }
+                .help("Termine für das ganze Kollegium im Schulmanager-Kalender eintragen")
+            }
+            ToolbarItem {
+                Button { bearbeiten = Termin(titel: "", datum: datum) } label: {
+                    Label("Mein Termin", systemImage: "plus")
+                }
+                .help("Eigener Termin, nur in deiner SchulApp sichtbar")
             }
         }
         .sheet(item: $bearbeiten) { t in
@@ -132,7 +142,7 @@ struct KalenderQuelle {
             z.append(KalenderView.Eintrag(id: "f" + f.id + Tag.iso(tag), titel: f.name, detail: "bis \(Tag.relativ(f.bis))", farbe: .green))
         }
         let terminFarbe = KalenderFarbe.farbe(store.doc.einstellungen.eigeneTerminFarbe, standard: .blue)
-        for t in store.doc.termine.aktiv where Tag.gleich(t.datum, tag) {
+        for t in store.doc.termine.aktiv where t.findetStatt(am: tag) {
             var b: Date?
             if let u = t.uhrzeit {
                 let c = Tag.cal.dateComponents([.hour, .minute], from: u)
@@ -389,12 +399,33 @@ struct TerminBearbeiten: View {
                                displayedComponents: .hourAndMinute)
                 }
                 TextField("Notiz", text: $termin.notiz, axis: .vertical).lineLimit(1...5)
+                Section {
+                    Picker("Wiederholen", selection: Binding(get: { termin.wiederholung ?? .keine },
+                                                             set: { termin.wiederholung = $0 == .keine ? nil : $0 })) {
+                        ForEach(Termin.Wiederholung.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                    if (termin.wiederholung ?? .keine) != .keine {
+                        Toggle("Endet", isOn: Binding(get: { termin.wiederholungBis != nil },
+                                                      set: { termin.wiederholungBis = $0 ? (termin.wiederholungBis ?? Schuljahr.ferien.last?.von ?? termin.datum) : nil }))
+                        if termin.wiederholungBis != nil {
+                            DatePicker("Am", selection: Binding(get: { termin.wiederholungBis ?? termin.datum }, set: { termin.wiederholungBis = $0 }),
+                                       in: termin.datum..., displayedComponents: .date)
+                        }
+                        Toggle("In den Ferien auslassen", isOn: Binding(get: { termin.ferienAuslassen ?? true }, set: { termin.ferienAuslassen = $0 }))
+                    }
+                }
+                Section {
+                    Label("Dieser Termin ist nur für dich sichtbar, in deiner SchulApp auf deinen Geräten. Termine für alle trägst du im Schulmanager-Kalender ein.",
+                          systemImage: "lock")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
                 if !istNeu {
                     Button("Termin löschen", role: .destructive) { store.loesche(termin, in: \.termine); dismiss() }
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle(istNeu ? "Neuer Termin" : "Termin")
+            .navigationTitle(istNeu ? "Mein Termin" : "Termin")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -408,7 +439,7 @@ struct TerminBearbeiten: View {
             }
         }
         #if os(macOS)
-        .frame(minWidth: 460, minHeight: 440)
+        .frame(minWidth: 480, minHeight: 600)
         #endif
     }
 }
