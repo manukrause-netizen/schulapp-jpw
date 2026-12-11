@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct ProbenView: View {
+    /// Monatsansicht des Schulmanager-Kalenders, dort werden Klassenarbeiten eingetragen.
+    static let smKalender = URL(string: "https://login.schulmanager-online.de/#/modules/calendar/overview?view=dayGridMonth")!
+
     @EnvironmentObject private var store: SyncStore
     @EnvironmentObject private var abo: KalenderAbo
     @State private var filter: UUID?
@@ -49,8 +52,8 @@ struct ProbenView: View {
             }
             ToolbarItem {
                 Button {
-                    openURL(URL(string: "https://login.schulmanager-online.de/")!)
-                } label: { Label("Im Schulmanager eintragen", systemImage: "square.and.pencil") }
+                    openURL(Self.smKalender)
+                } label: { Label("Im Schulmanager-Kalender eintragen", systemImage: "square.and.pencil") }
                 .help("Klassenarbeiten werden nur im Schulmanager eingetragen.")
             }
         }
@@ -59,7 +62,7 @@ struct ProbenView: View {
     }
 
     private func zeile(_ z: ProbenZeile) -> some View {
-        Button { openURL(URL(string: "https://login.schulmanager-online.de/")!) } label: {
+        Button { openURL(Self.smKalender) } label: {
             HStack(spacing: 12) {
                 VStack {
                     Text(z.datum.formatted(.dateTime.day())).font(.title2.bold())
