@@ -50,6 +50,12 @@ enum Keychain {
         return ""
     }
 
+    /// Löscht den Eintrag in beiden Schlüsselbünden.
+    static func entfernen(_ account: String) {
+        SecItemDelete(basis(account) as CFDictionary)
+        SecItemDelete(basis(account, modern: false) as CFDictionary)
+    }
+
     private static func lesen(_ basis: [String: Any]) -> String? {
         var q = basis
         q[kSecReturnData as String] = true

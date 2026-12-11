@@ -33,7 +33,7 @@ final class SyncStore: ObservableObject {
 
     func start() async {
         guard zustand == .startet else { return }
-        Keychain.set("", for: "webdav")   // Eintrag aus dem ersten WebDAV-Test entfernen
+        Keychain.entfernen("webdav")   // Eintrag aus dem ersten WebDAV-Test entfernen
         passwort = Keychain.get(Self.passwortKey)
         guard !passwort.isEmpty, let url = Self.ordnerAusLesezeichen() else {
             zustand = .einrichten
