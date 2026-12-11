@@ -8,25 +8,6 @@ extension SyncStore {
     func klasse(_ id: UUID) -> Klasse? { doc.klassen.first { $0.id == id } }
     func klassenName(_ id: UUID) -> String { klasse(id)?.name ?? "?" }
 
-    /// Stunden laut Stundenplan an einem Tag (leer an Wochenenden und in den Ferien).
-    func stunden(am tag: Date) -> [PlanStunde] {
-        guard Schuljahr.istSchultag(tag) else { return [] }
-        let wd = Tag.wochentag(tag)
-        return doc.planStunden.aktiv.filter { $0.wochentag == wd }.sorted { $0.stunde < $1.stunde }
-    }
-
-    /// Nächster Tag nach `tag`, an dem die Klasse dieses Fach laut Stundenplan hat.
-    func naechsteStunde(klasse: UUID, fach: String, nach tag: Date) -> Date? {
-        let tage = Set(doc.planStunden.aktiv.filter { $0.klasse == klasse && $0.fach == fach }.map(\.wochentag))
-        guard !tage.isEmpty else { return nil }
-        var d = Tag.plus(tag, 1)
-        for _ in 0..<70 {
-            if Schuljahr.istSchultag(d), tage.contains(Tag.wochentag(d)) { return d }
-            d = Tag.plus(d, 1)
-        }
-        return nil
-    }
-
 }
 
 /// Eine Klassenarbeit aus dem Schulmanager. Proben werden nur im Schulmanager eingetragen

@@ -51,7 +51,7 @@ struct HeuteView: View {
     }
 
     private var stundenKarte: some View {
-        let stunden = store.stunden(am: heute)
+        let stunden = store.unterricht(am: heute)
         let min = Tag.minutenSeitMitternacht(jetzt)
         return Karte(titel: "Stunden heute", symbol: "clock") {
             if stunden.isEmpty {
@@ -66,8 +66,9 @@ struct HeuteView: View {
                     RoundedRectangle(cornerRadius: 2).fill(FachFarbe.farbe(s.fach)).frame(width: 4, height: 30)
                     VStack(alignment: .leading, spacing: 0) {
                         Text("\(store.klassenName(s.klasse)) · \(s.fach)").fontWeight(laeuft ? .semibold : .regular)
-                        Text("\(Schuljahr.zeit(z.beginn))–\(Schuljahr.zeit(z.ende))\(s.raum.isEmpty ? "" : " · " + s.raum)")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .strikethrough(s.ausgefallen)
+                        Text("\(Schuljahr.zeit(z.beginn))–\(Schuljahr.zeit(z.ende))\(s.raum.isEmpty ? "" : " · " + s.raum)\(s.ausgefallen ? " · fällt aus" : (s.thema.isEmpty ? "" : " · " + s.thema))")
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer()
                     if laeuft { Text("jetzt").font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 3)

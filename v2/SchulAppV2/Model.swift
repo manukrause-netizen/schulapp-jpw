@@ -79,7 +79,8 @@ struct Lernbereich: SyncRecord {
     var geloescht = false
 }
 
-/// Planung (und Nachweis) einer einzelnen Unterrichtsstunde.
+/// Eintrag zu einer einzelnen Unterrichtsstunde an einem Datum (Thema, Inhalt, Ausfall).
+/// Mit `abweichend` gelten Klasse/Fach nur für diese Stunde, der feste Stundenplan bleibt unverändert.
 struct StundenPlanung: SyncRecord {
     struct Phase: Codable, Equatable, Hashable, Identifiable {
         var id = UUID()
@@ -100,6 +101,52 @@ struct StundenPlanung: SyncRecord {
     var notiz: String = ""
     var gehalten: Bool = false
     var ausgefallen: Bool = false
+    /// Stundeninhalt (seit dem Stundenplan-Umbau 11.12.2026).
+    var inhalt: String? = nil
+    /// true: Klasse/Fach weichen nur an diesem Tag vom festen Stundenplan ab (oder Zusatzstunde).
+    var abweichend: Bool? = nil
+    var geaendert = Date()
+    var geloescht = false
+
+    /// Was beim Übertragen auf die nächste Stunde mitwandert.
+    struct Inhalt: Equatable {
+        var thema = "", inhalt = "", ziel = "", material = "", notiz = ""
+        var verlauf: [Phase] = []
+        var lernbereich: UUID? = nil
+        var istLeer: Bool { self == Inhalt() }
+    }
+
+    var inhaltsTeil: Inhalt {
+        get { Inhalt(thema: thema, inhalt: inhalt ?? "", ziel: ziel, material: material, notiz: notiz, verlauf: verlauf, lernbereich: lernbereich) }
+        set {
+            thema = newValue.thema; inhalt = newValue.inhalt.isEmpty ? nil : newValue.inhalt
+            ziel = newValue.ziel; material = newValue.material; notiz = newValue.notiz
+            verlauf = newValue.verlauf; lernbereich = newValue.lernbereich
+        }
+    }
+}
+
+/// „Sonstige Tätigkeit“ an einem Tag: Elterngespräch, Vertretung oder andere Aufgabe.
+struct Taetigkeit: SyncRecord {
+    enum Art: String, Codable, CaseIterable {
+        case elterngespraech = "Elterngespräch", vertretung = "Vertretung", sonstiges = "Sonstiges"
+        init(from d: Decoder) throws {
+            self = Art(rawValue: try d.singleValueContainer().decode(String.self)) ?? .sonstiges
+        }
+        var symbol: String {
+            switch self {
+            case .elterngespraech: return "person.2"
+            case .vertretung: return "arrow.left.arrow.right"
+            case .sonstiges: return "ellipsis.circle"
+            }
+        }
+    }
+    var id = UUID()
+    var datum: Date
+    var art: Art
+    var text: String = ""
+    /// Stunde (0 = 1. Stunde), z. B. bei Vertretungen; nil = ohne Stunde.
+    var stunde: Int? = nil
     var geaendert = Date()
     var geloescht = false
 }
@@ -290,11 +337,12 @@ struct SyncDocument: Codable, Equatable {
     var listen: [Liste] = []
     var lernbereiche: [Lernbereich] = []
     var planungen: [StundenPlanung] = []
+    var taetigkeiten: [Taetigkeit] = []
     var einstellungen = Einstellungen()
 
     init() {}
 
-    enum CodingKeys: String, CodingKey { case format, version, klassen, hausaufgaben, proben, planStunden, termine, aufgaben, listen, lernbereiche, planungen, einstellungen }
+    enum CodingKeys: String, CodingKey { case format, version, klassen, hausaufgaben, proben, planStunden, termine, aufgaben, listen, lernbereiche, planungen, taetigkeiten, einstellungen }
 
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -309,6 +357,7 @@ struct SyncDocument: Codable, Equatable {
         listen = try c.decodeIfPresent([Liste].self, forKey: .listen) ?? []
         lernbereiche = try c.decodeIfPresent([Lernbereich].self, forKey: .lernbereiche) ?? []
         planungen = try c.decodeIfPresent([StundenPlanung].self, forKey: .planungen) ?? []
+        taetigkeiten = try c.decodeIfPresent([Taetigkeit].self, forKey: .taetigkeiten) ?? []
         einstellungen = try c.decodeIfPresent(Einstellungen.self, forKey: .einstellungen) ?? Einstellungen()
     }
 
@@ -325,6 +374,7 @@ struct SyncDocument: Codable, Equatable {
         m.listen = mergeRecords(a.listen, b.listen)
         m.lernbereiche = mergeRecords(a.lernbereiche, b.lernbereiche)
         m.planungen = mergeRecords(a.planungen, b.planungen)
+        m.taetigkeiten = mergeRecords(a.taetigkeiten, b.taetigkeiten)
         m.einstellungen = b.einstellungen.geaendert > a.einstellungen.geaendert ? b.einstellungen : a.einstellungen
         return m
     }
@@ -376,6 +426,6 @@ enum Faecher {
         "Geschichte/Politik/Geographie", "Natur und Technik",
         "Wirtschaft und Beruf", "Technik", "Wirtschaft und Kommunikation", "Ernährung und Soziales",
         "Katholische Religionslehre", "Evangelische Religionslehre", "Ethik",
-        "Sport", "Musik", "Kunst", "Deutsch als Zweitsprache"
+        "Sport", "Musik", "Kunst", "Deutsch als Zweitsprache", "Wochenplan"
     ]
 }

@@ -1,58 +1,73 @@
 import SwiftUI
 
-/// Lehrnachweis für eine Klasse und ein Fach: Stand der Stoffverteilung und alle gehaltenen Stunden,
+/// Lehrnachweis für eine Klasse und ein Fach: alle Stunden laut Stundenplan mit Thema und Inhalt,
 /// als Vorschau und als PDF (A4) zum Teilen, Drucken oder Ablegen im ByCS-Drive.
 struct LehrnachweisView: View {
     @EnvironmentObject private var store: SyncStore
+    @Environment(\.dismiss) private var dismiss
     @AppStorage("v2.lehrkraftName") private var lehrkraft = ""
-    let klasse: UUID
-    let fach: String
+    @State private var klasse: UUID?
+    @State private var fach = ""
     @State private var von = Schuljahr.beginn
     @State private var bis = Tag.start(Date())
     @State private var pdf: URL?
 
-    private var daten: LehrnachweisDaten {
-        LehrnachweisDaten(store: store, klasse: klasse, fach: fach, von: von, bis: bis, lehrkraft: lehrkraft)
-    }
-
     var body: some View {
-        let d = daten
-        Form {
-            Section {
-                DatePicker("Von", selection: $von, displayedComponents: .date)
-                DatePicker("Bis", selection: $bis, in: von..., displayedComponents: .date)
-                TextField("Lehrkraft (für die Kopfzeile, optional)", text: $lehrkraft)
-            }
-            Section {
-                LabeledContent("Gehaltene Stunden", value: "\(d.stunden.filter { !$0.ausgefallen }.count)")
-                LabeledContent("Ausgefallen", value: "\(d.stunden.filter(\.ausgefallen).count)")
-                LabeledContent("Lernbereiche erledigt", value: "\(d.bereiche.filter { $0.erledigtAm != nil }.count) von \(d.bereiche.count)")
-                if let pdf {
-                    ShareLink(item: pdf) { Label("PDF teilen oder sichern", systemImage: "square.and.arrow.up") }
-                } else {
-                    Button { pdf = d.pdf() } label: { Label("Lehrnachweis als PDF erstellen", systemImage: "doc.richtext") }
-                        .disabled(d.stunden.isEmpty && d.bereiche.isEmpty)
+        NavigationStack {
+            Form {
+                Section {
+                    KlassePicker(klasse: $klasse)
+                    FachPicker(klasse: klasse, fach: $fach)
+                    DatePicker("Von", selection: $von, displayedComponents: .date)
+                    DatePicker("Bis", selection: $bis, in: von..., displayedComponents: .date)
+                    TextField("Lehrkraft (für die Kopfzeile, optional)", text: $lehrkraft)
                 }
-            } footer: {
-                Text("Im Nachweis stehen nur Stunden, die du in der Planung als „gehalten“ oder „ausgefallen“ markiert hast.")
-            }
-            Section("Vorschau") {
-                ForEach(d.stunden) { p in
-                    HStack(alignment: .top) {
-                        Text("\(p.datum.formatted(.dateTime.day().month(.twoDigits).year(.twoDigits))), \(p.stunde + 1).")
-                            .font(.callout.monospacedDigit()).frame(width: 110, alignment: .leading)
-                        Text(p.ausgefallen ? "Ausfall" : (p.thema.isEmpty ? "–" : p.thema))
-                            .foregroundStyle(p.ausgefallen ? .orange : .primary)
-                        Spacer()
-                        if let lb = d.lernbereich(p) { Text("LB \(lb.nr)").font(.caption).foregroundStyle(.secondary) }
+                if let klasse, !fach.isEmpty {
+                    let d = LehrnachweisDaten(store: store, klasse: klasse, fach: fach, von: von, bis: bis, lehrkraft: lehrkraft)
+                    Section {
+                        LabeledContent("Gehaltene Stunden", value: "\(d.stunden.filter { !$0.ausgefallen }.count)")
+                        LabeledContent("Ausgefallen", value: "\(d.stunden.filter(\.ausgefallen).count)")
+                        LabeledContent("Ohne Thema", value: "\(d.stunden.filter { !$0.ausgefallen && $0.thema.isEmpty }.count)")
+                        if let pdf {
+                            ShareLink(item: pdf) { Label("PDF teilen oder sichern", systemImage: "square.and.arrow.up") }
+                        } else {
+                            Button { pdf = d.pdf() } label: { Label("Lehrnachweis als PDF erstellen", systemImage: "doc.richtext") }
+                                .disabled(d.stunden.isEmpty)
+                        }
+                    } footer: {
+                        Text("Der Nachweis enthält alle Stunden dieser Klasse in diesem Fach laut Stundenplan, mit dem Thema und Inhalt, die du in der Stunde eingetragen hast.")
+                    }
+                    Section("Vorschau") {
+                        if d.stunden.isEmpty { Text("Keine Stunden im Zeitraum.").foregroundStyle(.secondary) }
+                        ForEach(d.stunden) { u in
+                            HStack(alignment: .top) {
+                                Text("\(u.datum.formatted(.dateTime.day().month(.twoDigits).year(.twoDigits))), \(u.stunde + 1).")
+                                    .font(.callout.monospacedDigit()).frame(width: 110, alignment: .leading)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(u.ausgefallen ? "Ausfall" : (u.thema.isEmpty ? "–" : u.thema))
+                                        .foregroundStyle(u.ausgefallen ? .orange : .primary)
+                                    if !u.inhalt.isEmpty { Text(u.inhalt).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                                }
+                            }
+                        }
                     }
                 }
             }
+            .formStyle(.grouped)
+            .navigationTitle("Lehrnachweis")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+            }
+            .onChange(of: von) { _, _ in pdf = nil }
+            .onChange(of: bis) { _, _ in pdf = nil }
+            .onChange(of: klasse) { _, _ in pdf = nil }
+            .onChange(of: fach) { _, _ in pdf = nil }
+            .onChange(of: store.doc) { _, _ in pdf = nil }
+            .onAppear { if klasse == nil { klasse = store.klassen.first?.id } }
         }
-        .formStyle(.grouped)
-        .onChange(of: von) { _, _ in pdf = nil }
-        .onChange(of: bis) { _, _ in pdf = nil }
-        .onChange(of: store.doc) { _, _ in pdf = nil }
+        #if os(macOS)
+        .frame(minWidth: 560, idealWidth: 620, minHeight: 600, idealHeight: 720)
+        #endif
     }
 }
 
@@ -65,49 +80,32 @@ struct LehrnachweisDaten {
     let bis: Date
     let lehrkraft: String
 
-    var bereiche: [Lernbereich] {
-        store.doc.lernbereiche.aktiv.filter { $0.klasse == klasse && $0.fach == fach }.sorted { $0.nr < $1.nr }
-    }
-
-    var stunden: [StundenPlanung] {
-        store.doc.planungen.aktiv
-            .filter { $0.klasse == klasse && $0.fach == fach && ($0.gehalten || $0.ausgefallen) }
-            .filter { $0.datum >= Tag.start(von) && $0.datum <= Tag.start(bis) }
-            .sorted { ($0.datum, $0.stunde) < ($1.datum, $1.stunde) }
-    }
-
-    func lernbereich(_ p: StundenPlanung) -> Lernbereich? {
-        p.lernbereich.flatMap { id in store.doc.lernbereiche.first { $0.id == id } }
+    /// Alle Stunden der Klasse in diesem Fach im Zeitraum (höchstens bis heute).
+    var stunden: [Unterricht] {
+        let idx = store.planungsIndex()
+        var out: [Unterricht] = []
+        var d = Tag.start(von)
+        let ende = min(Tag.start(bis), Tag.start(Date()))
+        while d <= ende {
+            out += store.unterricht(am: d, index: idx).filter { $0.klasse == klasse && $0.fach == fach }
+            d = Tag.plus(d, 1)
+        }
+        return out
     }
 
     // MARK: PDF
 
     enum Zeile: Hashable {
-        case ueberschrift(String)
-        case bereich(nr: Int, titel: String, kw: String, stunden: String, erledigt: String)
-        case stunde(datum: String, std: String, thema: String, lb: String)
+        case stunde(datum: String, std: String, thema: String, inhalt: String)
     }
 
     private var zeilen: [Zeile] {
         let df = Date.FormatStyle().day(.twoDigits).month(.twoDigits).year()
-        var z: [Zeile] = []
-        if !bereiche.isEmpty {
-            z.append(.ueberschrift("Stoffverteilung"))
-            for lb in bereiche {
-                let g = store.doc.planungen.aktiv.filter { $0.lernbereich == lb.id && $0.gehalten }.count
-                let kw = lb.vonKW.map { v in lb.bisKW.map { $0 == v ? "KW \(v)" : "KW \(v)–\($0)" } ?? "ab KW \(v)" } ?? ""
-                z.append(.bereich(nr: lb.nr, titel: lb.titel, kw: kw,
-                                  stunden: lb.stunden.map { "\(g)/\($0)" } ?? "\(g)",
-                                  erledigt: lb.erledigtAm.map { $0.formatted(df) } ?? "offen"))
-            }
+        return stunden.map { u in
+            .stunde(datum: u.datum.formatted(df), std: "\(u.stunde + 1).",
+                    thema: u.ausgefallen ? "Ausfall" : (u.thema.isEmpty ? "–" : u.thema),
+                    inhalt: u.ausgefallen ? "" : u.inhalt.replacingOccurrences(of: "\n", with: " "))
         }
-        z.append(.ueberschrift("Gehaltene Stunden"))
-        for p in stunden {
-            z.append(.stunde(datum: p.datum.formatted(df), std: "\(p.stunde + 1).",
-                             thema: p.ausgefallen ? "Ausfall" : (p.thema.isEmpty ? "–" : p.thema),
-                             lb: lernbereich(p).map { "LB \($0.nr)" } ?? ""))
-        }
-        return z
     }
 
     func pdf() -> URL? {
@@ -160,25 +158,21 @@ struct LehrnachweisSeite: View {
             }
             .padding(.bottom, 10)
             Divider()
+            HStack(spacing: 6) {
+                Text("Datum").frame(width: 62, alignment: .leading)
+                Text("Std.").frame(width: 24, alignment: .leading)
+                Text("Thema").frame(width: 170, alignment: .leading)
+                Text("Inhalt").frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .font(.system(size: 9, weight: .bold)).frame(height: 20)
             ForEach(Array(zeilen.enumerated()), id: \.offset) { _, z in
                 switch z {
-                case .ueberschrift(let t):
-                    Text(t).font(.system(size: 11, weight: .bold)).padding(.top, 10).padding(.bottom, 4)
-                case let .bereich(nr, t, kw, st, erl):
-                    HStack(spacing: 6) {
-                        Text("LB \(nr)").frame(width: 34, alignment: .leading)
-                        Text(t).frame(maxWidth: .infinity, alignment: .leading).lineLimit(1)
-                        Text(kw).frame(width: 70, alignment: .leading)
-                        Text(st).frame(width: 40, alignment: .trailing)
-                        Text(erl).frame(width: 64, alignment: .trailing)
-                    }
-                    .font(.system(size: 9)).frame(height: 17)
-                case let .stunde(d, std, t, lb):
+                case let .stunde(d, std, t, inh):
                     HStack(spacing: 6) {
                         Text(d).frame(width: 62, alignment: .leading)
-                        Text(std).frame(width: 20, alignment: .leading)
-                        Text(t).frame(maxWidth: .infinity, alignment: .leading).lineLimit(1)
-                        Text(lb).frame(width: 40, alignment: .trailing)
+                        Text(std).frame(width: 24, alignment: .leading)
+                        Text(t).frame(width: 170, alignment: .leading).lineLimit(1)
+                        Text(inh).frame(maxWidth: .infinity, alignment: .leading).lineLimit(1)
                     }
                     .font(.system(size: 9)).frame(height: 17)
                     .overlay(alignment: .bottom) { Rectangle().fill(Color.gray.opacity(0.25)).frame(height: 0.5) }
