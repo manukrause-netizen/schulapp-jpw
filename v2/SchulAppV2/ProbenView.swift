@@ -34,7 +34,7 @@ struct ProbenView: View {
                     }
                     if liste.isEmpty {
                         ContentUnavailableView("Keine Probentermine", systemImage: "doc.text.magnifyingglass",
-                                               description: Text("Klassenarbeiten trägst du im Schulmanager ein. Sie erscheinen dann hier automatisch, und zwar für die Jahrgangsstufen, die unter „Schulmanager-Kategorien“ eingeschaltet sind."))
+                                               description: Text("Klassenarbeiten trägst du im Schulmanager ein. Sie erscheinen dann hier automatisch, und zwar für die Jahrgangsstufen, die im Kalender unter „Einstellungen“ eingeschaltet sind."))
                     }
                     ForEach(liste) { z in zeile(z) }
                 }
@@ -47,7 +47,6 @@ struct ProbenView: View {
                 Menu {
                     KlassePicker(klasse: $filter, mitAlle: true)
                     Toggle("Ganzes Schuljahr anzeigen", isOn: $vergangeneZeigen)
-                    Button("Schulmanager-Kategorien …") { aboZeigen = true }
                 } label: { Label("Optionen", systemImage: "ellipsis.circle") }
             }
             ToolbarItem {
