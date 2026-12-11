@@ -36,7 +36,7 @@ struct UnterrichtView: View {
                         kopf
                         if store.doc.planStunden.aktiv.isEmpty {
                             Label {
-                                Text("Lege zuerst deinen festen Stundenplan an (auch per Foto eines gedruckten Plans). Er läuft dann jede Woche weiter.")
+                                Text("Lege zuerst deinen festen Stundenplan an. Er läuft dann jede Woche weiter.")
                             } icon: { Image(systemName: "info.circle") }
                             .foregroundStyle(.secondary)
                             Button("Stundenplan festlegen …") { blatt = .vorlage }.buttonStyle(.borderedProminent)

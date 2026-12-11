@@ -13,7 +13,13 @@ extension SyncCrypto.Key: @unchecked Sendable {}
 final class SyncStore: ObservableObject {
     enum Zustand: Equatable { case startet, einrichten, bereit }
 
-    @Published private(set) var doc = SyncDocument()
+    @Published private(set) var doc = SyncDocument() {
+        didSet {
+            // Eigene Stundenzeiten aus der Sync-Datei übernehmen.
+            let z = doc.einstellungen.stundenzeiten.map { $0.map { (beginn: $0.beginn, ende: $0.ende) } }
+            Schuljahr.stunden = (z?.isEmpty == false ? z : nil) ?? Schuljahr.standardStunden
+        }
+    }
     @Published private(set) var zustand: Zustand = .startet
     @Published private(set) var syncLaeuft = false
     @Published private(set) var letzterSync: Date?

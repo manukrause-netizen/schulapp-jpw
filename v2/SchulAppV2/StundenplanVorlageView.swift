@@ -1,12 +1,12 @@
 import SwiftUI
 
 /// Fester Stundenplan Mo–Fr, Stunden 1–8 als Tabelle (im Modul Unterricht über „Stundenplan festlegen“).
-/// Wird einmal angelegt (auch per Foto eines gedruckten Plans) und gilt jede Woche.
+/// Wird einmal angelegt und gilt jede Woche.
 struct StundenplanVorlageView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: SyncStore
     @State private var bearbeiten: PlanStunde?
-    @State private var fotoImport = false
+    @State private var zeitenBearbeiten = false
 
     private func eintrag(_ wd: Int, _ st: Int) -> PlanStunde? {
         store.doc.planStunden.aktiv.first { $0.wochentag == wd && $0.stunde == st }
@@ -34,11 +34,16 @@ struct StundenplanVorlageView: View {
                         }
                         ForEach(0..<Schuljahr.stunden.count, id: \.self) { st in
                             GridRow {
-                                VStack(spacing: 0) {
-                                    Text("\(st + 1).").font(.headline)
-                                    Text(Schuljahr.zeit(Schuljahr.stunden[st].beginn)).font(.caption2).foregroundStyle(.secondary)
+                                Button { zeitenBearbeiten = true } label: {
+                                    VStack(spacing: 0) {
+                                        Text("\(st + 1).").font(.headline)
+                                        Text(Schuljahr.zeit(Schuljahr.stunden[st].beginn)).font(.caption2).foregroundStyle(.secondary)
+                                    }
+                                    .frame(width: 64)
+                                    .contentShape(Rectangle())
                                 }
-                                .frame(width: 64)
+                                .buttonStyle(.plain)
+                                .help("Stundenzeiten anpassen")
                                 ForEach(1...5, id: \.self) { wd in
                                     zelle(wd, st)
                                 }
@@ -54,15 +59,14 @@ struct StundenplanVorlageView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
-                    Button { fotoImport = true } label: { Label("Aus Foto erstellen …", systemImage: "camera.viewfinder") }
-                        .help("Stundenplan aus dem Foto eines gedruckten Plans erstellen")
-                        .disabled(store.klassen.isEmpty)
+                    Button { zeitenBearbeiten = true } label: { Label("Stundenzeiten …", systemImage: "clock") }
+                        .help("Beginn und Ende der Stunden anpassen")
                 }
             }
             .sheet(item: $bearbeiten) { s in
                 PlanStundeBearbeiten(stunde: s, istNeu: eintrag(s.wochentag, s.stunde) == nil)
             }
-            .sheet(isPresented: $fotoImport) { StundenplanFotoImport() }
+            .sheet(isPresented: $zeitenBearbeiten) { StundenzeitenView() }
         }
         #if os(macOS)
         .frame(minWidth: 820, idealWidth: 900, minHeight: 620, idealHeight: 700)
@@ -138,6 +142,82 @@ struct PlanStundeBearbeiten: View {
         }
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 320)
+        #endif
+    }
+}
+
+/// Beginn und Ende der Stunden anpassen (gilt auf allen Geräten, liegt in der Sync-Datei).
+struct StundenzeitenView: View {
+    @EnvironmentObject private var store: SyncStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var zeiten: [StundenZeit] = []
+
+    private func datum(_ min: Int) -> Date {
+        Tag.cal.date(bySettingHour: min / 60, minute: min % 60, second: 0, of: Date()) ?? Date()
+    }
+    private func minuten(_ d: Date) -> Int {
+        Tag.cal.component(.hour, from: d) * 60 + Tag.cal.component(.minute, from: d)
+    }
+    private func binding(_ i: Int, ende: Bool) -> Binding<Date> {
+        Binding(get: { datum(ende ? zeiten[i].ende : zeiten[i].beginn) },
+                set: { d in
+                    let m = minuten(d)
+                    if ende { zeiten[i].ende = m }
+                    else {
+                        let dauer = zeiten[i].ende - zeiten[i].beginn
+                        zeiten[i].beginn = m
+                        zeiten[i].ende = m + max(dauer, 5)
+                    }
+                })
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    ForEach(zeiten.indices, id: \.self) { i in
+                        HStack {
+                            Text("\(i + 1). Stunde").frame(width: 90, alignment: .leading)
+                            DatePicker("Beginn", selection: binding(i, ende: false), displayedComponents: .hourAndMinute).labelsHidden()
+                            Text("–")
+                            DatePicker("Ende", selection: binding(i, ende: true), displayedComponents: .hourAndMinute).labelsHidden()
+                        }
+                    }
+                } footer: {
+                    Text("Ändert Beginn, ändert sich das Ende mit (gleiche Länge). Die Zeiten gelten auf allen deinen Geräten.")
+                }
+                Section {
+                    Button("Stunde hinzufügen", systemImage: "plus") {
+                        let letzte = zeiten.last ?? StundenZeit(beginn: 7 * 60 + 15, ende: 8 * 60)
+                        zeiten.append(StundenZeit(beginn: letzte.ende, ende: letzte.ende + 45))
+                    }
+                    .disabled(zeiten.count >= 12)
+                    Button("Letzte Stunde entfernen", systemImage: "minus", role: .destructive) { zeiten.removeLast() }
+                        .disabled(zeiten.count <= 1)
+                    Button("Standardzeiten wiederherstellen") {
+                        zeiten = Schuljahr.standardStunden.map { StundenZeit(beginn: $0.beginn, ende: $0.ende) }
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Stundenzeiten")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig") {
+                        let standard = Schuljahr.standardStunden.map { StundenZeit(beginn: $0.beginn, ende: $0.ende) }
+                        store.aendern { d in
+                            d.einstellungen.stundenzeiten = zeiten == standard ? nil : zeiten
+                            d.einstellungen.geaendert = Date()
+                        }
+                        dismiss()
+                    }
+                }
+            }
+            .onAppear { zeiten = Schuljahr.stunden.map { StundenZeit(beginn: $0.beginn, ende: $0.ende) } }
+        }
+        #if os(macOS)
+        .frame(minWidth: 420, idealWidth: 460, minHeight: 520, idealHeight: 600)
         #endif
     }
 }

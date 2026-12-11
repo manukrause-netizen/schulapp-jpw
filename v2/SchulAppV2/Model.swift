@@ -249,6 +249,8 @@ struct Einstellungen: Codable, Equatable {
     var kalenderKategorien: [KalenderKategorie]?
     /// Farbe der eigenen Termine im Kalender (Schlüssel aus KalenderFarbe).
     var eigeneTerminFarbe: String?
+    /// Eigene Stundenzeiten (nil = Standard aus Schuljahr.standardStunden).
+    var stundenzeiten: [StundenZeit]?
     var geaendert = Date(timeIntervalSince1970: 0)
 
     /// Die Abos, die tatsächlich geladen werden.
@@ -257,6 +259,12 @@ struct Einstellungen: Codable, Equatable {
         if let a = kalenderAbo, !a.isEmpty { return [KalenderKategorie(name: "Schulmanager", url: a, aktiv: true)] }
         return []
     }
+}
+
+/// Beginn und Ende einer Unterrichtsstunde in Minuten seit Mitternacht.
+struct StundenZeit: Codable, Equatable, Hashable {
+    var beginn: Int
+    var ende: Int
 }
 
 /// Eine Kategorie des Schulmanager-Kalenders, z. B. „7 Klassenarbeiten“ oder „Veranstaltungen“.

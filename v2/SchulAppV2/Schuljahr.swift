@@ -24,12 +24,13 @@ enum Schuljahr {
     static let beginn = Tag.parse("2026-09-15")
     static var ende: Date { ferien.last?.von ?? Tag.plus(beginn, 330) }
 
-    /// Beginn und Ende der Stunden 1–8 (Minuten seit Mitternacht).
-    static let stunden: [(beginn: Int, ende: Int)] = [
-        ("07:45", "08:30"), ("08:30", "09:15"), ("09:30", "10:15"), ("10:15", "11:00"),
-        ("11:15", "12:00"), ("12:00", "12:45"), ("14:00", "14:45"), ("14:45", "15:30")
-    ].map { (minuten($0.0), minuten($0.1)) }
+    /// Standard-Stundenzeiten (je 45 Minuten), Beginn 8:00, 8:45, 9:45, 10:30, 11:30, 12:15, 13:00, 14:00, 14:45.
+    static let standardStunden: [(beginn: Int, ende: Int)] =
+        ["08:00", "08:45", "09:45", "10:30", "11:30", "12:15", "13:00", "14:00", "14:45"].map { (minuten($0), minuten($0) + 45) }
 
+    /// Beginn und Ende der Stunden (Minuten seit Mitternacht). Die Lehrkraft kann sie beim Festlegen
+    /// des Stundenplans anpassen; SyncStore übernimmt sie aus den Einstellungen der Sync-Datei.
+    static var stunden: [(beginn: Int, ende: Int)] = standardStunden
     static func minuten(_ t: String) -> Int {
         let p = t.split(separator: ":").compactMap { Int($0) }
         return p[0] * 60 + p[1]
