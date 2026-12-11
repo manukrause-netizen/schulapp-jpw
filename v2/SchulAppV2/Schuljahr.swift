@@ -24,9 +24,26 @@ enum Schuljahr {
     static let beginn = Tag.parse("2026-09-15")
     static var ende: Date { ferien.last?.von ?? Tag.plus(beginn, 330) }
 
-    /// Standard-Stundenzeiten (je 45 Minuten), Beginn 8:00, 8:45, 9:45, 10:30, 11:30, 12:15, 13:00, 14:00, 14:45.
+    /// Standard-Stundenzeiten (je 45 Minuten), Beginn 8:00, 8:45, 9:45, 10:30, 11:30, 12:15, 14:00, 14:45
+    /// (13:00–14:00 Mittagspause).
     static let standardStunden: [(beginn: Int, ende: Int)] =
-        ["08:00", "08:45", "09:45", "10:30", "11:30", "12:15", "13:00", "14:00", "14:45"].map { (minuten($0), minuten($0) + 45) }
+        ["08:00", "08:45", "09:45", "10:30", "11:30", "12:15", "14:00", "14:45"].map { (minuten($0), minuten($0) + 45) }
+
+    /// Standard-Pausen.
+    static let standardPausen: [Pause] = [
+        Pause(name: "Pause", beginn: minuten("09:30"), ende: minuten("09:45")),
+        Pause(name: "Pause", beginn: minuten("11:15"), ende: minuten("11:30")),
+        Pause(name: "Mittagspause", beginn: minuten("13:00"), ende: minuten("14:00"))
+    ]
+    static var pausen: [Pause] = standardPausen
+
+    /// Pausen, die nach Stunde `st` (vor der nächsten Stunde) liegen.
+    static func pausen(nachStunde st: Int) -> [Pause] {
+        guard st < stunden.count else { return [] }
+        let nach = stunden[st].ende
+        let vor = st + 1 < stunden.count ? stunden[st + 1].beginn : 24 * 60
+        return pausen.filter { $0.beginn >= nach && $0.beginn < vor }.sorted { $0.beginn < $1.beginn }
+    }
 
     /// Beginn und Ende der Stunden (Minuten seit Mitternacht). Die Lehrkraft kann sie beim Festlegen
     /// des Stundenplans anpassen; SyncStore übernimmt sie aus den Einstellungen der Sync-Datei.

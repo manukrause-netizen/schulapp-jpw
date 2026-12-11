@@ -25,7 +25,7 @@ struct StundenplanVorlageView: View {
                         .frame(maxWidth: 640, alignment: .leading)
                         .padding([.horizontal, .top])
                     Button { zeitenBearbeiten = true } label: {
-                        Label("Stundenzeiten anpassen …", systemImage: "clock")
+                        Label("Stunden und Pausen anpassen …", systemImage: "clock")
                     }
                     .buttonStyle(.bordered)
                     .padding([.horizontal, .top])
@@ -51,6 +51,16 @@ struct StundenplanVorlageView: View {
                                 .help("Stundenzeiten anpassen")
                                 ForEach(1...5, id: \.self) { wd in
                                     zelle(wd, st)
+                                }
+                            }
+                            ForEach(Array(Schuljahr.pausen(nachStunde: st).enumerated()), id: \.offset) { _, pa in
+                                GridRow {
+                                    Text(Schuljahr.zeit(pa.beginn)).font(.caption2).foregroundStyle(.secondary).frame(width: 64)
+                                    Text("\(pa.name) \(Schuljahr.zeit(pa.beginn))–\(Schuljahr.zeit(pa.ende))")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                        .frame(maxWidth: .infinity, minHeight: 22)
+                                        .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.08)))
+                                        .gridCellColumns(5)
                                 }
                             }
                         }
@@ -152,6 +162,7 @@ struct StundenzeitenView: View {
     @EnvironmentObject private var store: SyncStore
     @Environment(\.dismiss) private var dismiss
     @State private var zeiten: [StundenZeit] = []
+    @State private var pausen: [Pause] = []
 
     private func datum(_ min: Int) -> Date {
         Tag.cal.date(bySettingHour: min / 60, minute: min % 60, second: 0, of: Date()) ?? Date()
@@ -172,10 +183,23 @@ struct StundenzeitenView: View {
                 })
     }
 
+    private func pausenBinding(_ pa: Binding<Pause>, ende: Bool) -> Binding<Date> {
+        Binding(get: { datum(ende ? pa.wrappedValue.ende : pa.wrappedValue.beginn) },
+                set: { d in
+                    let m = minuten(d)
+                    if ende { pa.wrappedValue.ende = m }
+                    else {
+                        let dauer = pa.wrappedValue.ende - pa.wrappedValue.beginn
+                        pa.wrappedValue.beginn = m
+                        pa.wrappedValue.ende = m + max(dauer, 5)
+                    }
+                })
+    }
+
     var body: some View {
         NavigationStack {
             Form {
-                Section {
+                Section("Stunden") {
                     ForEach(zeiten.indices, id: \.self) { i in
                         HStack {
                             Text("\(i + 1). Stunde").frame(width: 90, alignment: .leading)
@@ -184,8 +208,28 @@ struct StundenzeitenView: View {
                             DatePicker("Ende", selection: binding(i, ende: true), displayedComponents: .hourAndMinute).labelsHidden()
                         }
                     }
+                }
+                Section {
+                    ForEach($pausen) { $pa in
+                        HStack {
+                            TextField("Name", text: $pa.name).frame(width: 120)
+                            DatePicker("Beginn", selection: pausenBinding($pa, ende: false), displayedComponents: .hourAndMinute).labelsHidden()
+                            Text("–")
+                            DatePicker("Ende", selection: pausenBinding($pa, ende: true), displayedComponents: .hourAndMinute).labelsHidden()
+                            Spacer()
+                            let pid = pa.id
+                            Button(role: .destructive) { pausen.removeAll { $0.id == pid } } label: { Image(systemName: "trash") }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Pause entfernen")
+                        }
+                    }
+                    Button("Pause hinzufügen", systemImage: "plus") {
+                        pausen.append(Pause(name: "Pause", beginn: 10 * 60, ende: 10 * 60 + 15))
+                    }
+                } header: {
+                    Text("Pausen")
                 } footer: {
-                    Text("Ändert Beginn, ändert sich das Ende mit (gleiche Länge). Die Zeiten gelten auf allen deinen Geräten.")
+                    Text("Ändert sich der Beginn, ändert sich das Ende mit (gleiche Länge). Stunden und Pausen gelten auf allen deinen Geräten.")
                 }
                 Section {
                     Button("Stunde hinzufügen", systemImage: "plus") {
@@ -197,11 +241,12 @@ struct StundenzeitenView: View {
                         .disabled(zeiten.count <= 1)
                     Button("Standardzeiten wiederherstellen") {
                         zeiten = Schuljahr.standardStunden.map { StundenZeit(beginn: $0.beginn, ende: $0.ende) }
+                        pausen = Schuljahr.standardPausen
                     }
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("Stundenzeiten")
+            .navigationTitle("Stunden und Pausen")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -209,16 +254,21 @@ struct StundenzeitenView: View {
                         let standard = Schuljahr.standardStunden.map { StundenZeit(beginn: $0.beginn, ende: $0.ende) }
                         store.aendern { d in
                             d.einstellungen.stundenzeiten = zeiten == standard ? nil : zeiten
+                            let p = pausen.sorted { $0.beginn < $1.beginn }
+                            d.einstellungen.pausen = p == Schuljahr.standardPausen ? nil : p
                             d.einstellungen.geaendert = Date()
                         }
                         dismiss()
                     }
                 }
             }
-            .onAppear { zeiten = Schuljahr.stunden.map { StundenZeit(beginn: $0.beginn, ende: $0.ende) } }
+            .onAppear {
+                zeiten = Schuljahr.stunden.map { StundenZeit(beginn: $0.beginn, ende: $0.ende) }
+                pausen = Schuljahr.pausen
+            }
         }
         #if os(macOS)
-        .frame(minWidth: 420, idealWidth: 460, minHeight: 520, idealHeight: 600)
+        .frame(minWidth: 480, idealWidth: 520, minHeight: 620, idealHeight: 720)
         #endif
     }
 }

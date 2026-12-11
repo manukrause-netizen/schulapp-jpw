@@ -101,6 +101,16 @@ struct UnterrichtView: View {
                         zelle(tage[i], st, woche[i].first { $0.stunde == st })
                     }
                 }
+                ForEach(Array(Schuljahr.pausen(nachStunde: st).enumerated()), id: \.offset) { _, pa in
+                    GridRow {
+                        Text(Schuljahr.zeit(pa.beginn)).font(.caption2).foregroundStyle(.secondary).frame(width: 64)
+                        Text("\(pa.name) \(Schuljahr.zeit(pa.beginn))–\(Schuljahr.zeit(pa.ende))")
+                            .font(.caption).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, minHeight: 22)
+                            .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.08)))
+                            .gridCellColumns(5)
+                    }
+                }
             }
             GridRow {
                 Text("Sonstige Tätigkeiten").font(.caption.weight(.semibold)).foregroundStyle(.secondary)

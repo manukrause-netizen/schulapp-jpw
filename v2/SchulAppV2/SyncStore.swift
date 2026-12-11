@@ -18,6 +18,7 @@ final class SyncStore: ObservableObject {
             // Eigene Stundenzeiten aus der Sync-Datei übernehmen.
             let z = doc.einstellungen.stundenzeiten.map { $0.map { (beginn: $0.beginn, ende: $0.ende) } }
             Schuljahr.stunden = (z?.isEmpty == false ? z : nil) ?? Schuljahr.standardStunden
+            Schuljahr.pausen = doc.einstellungen.pausen ?? Schuljahr.standardPausen
         }
     }
     @Published private(set) var zustand: Zustand = .startet

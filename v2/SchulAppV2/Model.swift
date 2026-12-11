@@ -251,6 +251,8 @@ struct Einstellungen: Codable, Equatable {
     var eigeneTerminFarbe: String?
     /// Eigene Stundenzeiten (nil = Standard aus Schuljahr.standardStunden).
     var stundenzeiten: [StundenZeit]?
+    /// Eigene Pausen (nil = Standard aus Schuljahr.standardPausen).
+    var pausen: [Pause]?
     var geaendert = Date(timeIntervalSince1970: 0)
 
     /// Die Abos, die tatsächlich geladen werden.
@@ -265,6 +267,19 @@ struct Einstellungen: Codable, Equatable {
 struct StundenZeit: Codable, Equatable, Hashable {
     var beginn: Int
     var ende: Int
+}
+
+/// Pause oder Mittagspause (Minuten seit Mitternacht).
+struct Pause: Codable, Hashable, Identifiable {
+    var id = UUID()   // nur für die Anzeige, wird nicht gespeichert
+    var name: String
+    var beginn: Int
+    var ende: Int
+
+    enum CodingKeys: String, CodingKey { case name, beginn, ende }
+    init(name: String, beginn: Int, ende: Int) { self.name = name; self.beginn = beginn; self.ende = ende }
+    static func == (a: Pause, b: Pause) -> Bool { a.name == b.name && a.beginn == b.beginn && a.ende == b.ende }
+    func hash(into h: inout Hasher) { h.combine(name); h.combine(beginn); h.combine(ende) }
 }
 
 /// Eine Kategorie des Schulmanager-Kalenders, z. B. „7 Klassenarbeiten“ oder „Veranstaltungen“.
