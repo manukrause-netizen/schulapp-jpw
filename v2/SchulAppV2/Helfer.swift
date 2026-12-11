@@ -27,17 +27,10 @@ extension SyncStore {
         return nil
     }
 
-    func proben(klasse: UUID, am tag: Date, ausser id: UUID? = nil) -> [Probe] {
-        doc.proben.aktiv.filter { $0.klasse == klasse && Tag.gleich($0.datum, tag) && $0.id != id }
-    }
-
-    func proben(klasse: UUID, inWocheVon tag: Date, ausser id: UUID? = nil) -> [Probe] {
-        let mo = Tag.montag(tag), sa = Tag.plus(mo, 5)
-        return doc.proben.aktiv.filter { $0.klasse == klasse && $0.datum >= mo && $0.datum < sa && $0.id != id }
-    }
 }
 
-/// Eine Zeile in Probenlisten: eigener Eintrag oder Klassenarbeit aus dem Schulmanager.
+/// Eine Klassenarbeit aus dem Schulmanager. Proben werden nur im Schulmanager eingetragen
+/// (Entscheidung 11.12.2026), damit kein Termin dort fehlt.
 struct ProbenZeile: Identifiable {
     let id: String
     let datum: Date
@@ -45,23 +38,22 @@ struct ProbenZeile: Identifiable {
     let klasse: String
     let detail: String
     let farbe: Color
-    let probe: Probe?
+    var mehrereAmTag = false
 }
 
 extension SyncStore {
-    /// Eigene Proben und Klassenarbeiten aus dem Schulmanager, nach Datum sortiert.
-    /// Mit `klasse` nur die Proben dieser Klasse bzw. die Klassenarbeiten ihres Jahrgangs.
+    /// Klassenarbeiten aus dem Schulmanager, nach Datum sortiert.
+    /// Mit `klasse` nur die Klassenarbeiten ihres Jahrgangs.
     func probenZeilen(abo: KalenderAbo, klasse: UUID? = nil) -> [ProbenZeile] {
-        let eigene = doc.proben.aktiv.filter { klasse == nil || $0.klasse == klasse }.map {
-            ProbenZeile(id: $0.id.uuidString, datum: $0.datum, titel: "\($0.art.rawValue) \($0.fach)",
-                        klasse: klassenName($0.klasse), detail: $0.thema, farbe: FachFarbe.farbe($0.fach), probe: $0)
-        }
         let jg = klasse.flatMap { self.klasse($0)?.jahrgang }
-        let sm = abo.klassenarbeiten(jahrgang: jg).map {
-            ProbenZeile(id: "sm" + $0.id, datum: Tag.start($0.beginn), titel: $0.titel,
-                        klasse: $0.jahrgang.map { "Jgst. \($0)" } ?? "", detail: "Schulmanager", farbe: .red, probe: nil)
-        }
-        return (eigene + sm).sorted { $0.datum < $1.datum }
+        let alle = abo.klassenarbeiten(jahrgang: jg)
+        return alle.map { e in
+            let gleich = alle.filter { $0.jahrgang == e.jahrgang && Tag.gleich($0.beginn, e.beginn) }.count
+            return ProbenZeile(id: "sm" + e.id, datum: Tag.start(e.beginn), titel: e.titel,
+                               klasse: e.jahrgang.map { "Jgst. \($0)" } ?? "",
+                               detail: e.ganztags ? "" : e.beginn.formatted(date: .omitted, time: .shortened),
+                               farbe: .red, mehrereAmTag: e.jahrgang != nil && gleich > 1)
+        }.sorted { $0.datum < $1.datum }
     }
 }
 

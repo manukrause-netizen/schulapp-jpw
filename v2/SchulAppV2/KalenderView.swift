@@ -35,10 +35,6 @@ struct KalenderView: View {
                            detail: teile.joined(separator: " · "),
                            farbe: e.istProbe ? .red : .orange, termin: nil))
         }
-        for p in store.doc.proben.aktiv where Tag.gleich(p.datum, tag) {
-            z.append(Zeile(id: "p" + p.id.uuidString, zeit: "", titel: "\(p.art.rawValue) \(p.fach)",
-                           detail: store.klassenName(p.klasse), farbe: FachFarbe.farbe(p.fach), termin: nil))
-        }
         return z.sorted { ($0.zeit.isEmpty ? "" : $0.zeit) < ($1.zeit.isEmpty ? "" : $1.zeit) }
     }
 
