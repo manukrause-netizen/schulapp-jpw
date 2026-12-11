@@ -13,11 +13,13 @@ struct UnterrichtView: View {
         case stunde(StundeAuswahl)
         case taetigkeit(Taetigkeit, neu: Bool)
         case nachweis
+        case vorlage
         var id: String {
             switch self {
             case .stunde(let s): return "s" + s.id
             case .taetigkeit(let t, _): return "t" + t.id.uuidString
             case .nachweis: return "nachweis"
+            case .vorlage: return "vorlage"
             }
         }
     }
@@ -34,9 +36,10 @@ struct UnterrichtView: View {
                         kopf
                         if store.doc.planStunden.aktiv.isEmpty {
                             Label {
-                                Text("Lege zuerst im Modul Stundenplan deinen festen Stundenplan an (auch per Foto). Er läuft dann hier jede Woche weiter.")
+                                Text("Lege zuerst deinen festen Stundenplan an (auch per Foto eines gedruckten Plans). Er läuft dann jede Woche weiter.")
                             } icon: { Image(systemName: "info.circle") }
                             .foregroundStyle(.secondary)
+                            Button("Stundenplan festlegen …") { blatt = .vorlage }.buttonStyle(.borderedProminent)
                         }
                         raster
                     }
@@ -47,8 +50,12 @@ struct UnterrichtView: View {
         .navigationTitle("Unterricht")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button { blatt = .nachweis } label: { Label("Lehrnachweis", systemImage: "doc.richtext") }
-                    .help("Lehrnachweis als PDF")
+                Menu {
+                    Button("Stundenplan festlegen …", systemImage: "tablecells") { blatt = .vorlage }
+                    Button("Lehrnachweis …", systemImage: "doc.richtext") { blatt = .nachweis }
+                } label: {
+                    Label("Mehr", systemImage: "ellipsis.circle")
+                }
             }
         }
         .sheet(item: $blatt) { b in
@@ -56,6 +63,7 @@ struct UnterrichtView: View {
             case .stunde(let s): StundeBearbeiten(auswahl: s)
             case .taetigkeit(let t, let neu): TaetigkeitBearbeiten(t: t, istNeu: neu)
             case .nachweis: LehrnachweisView()
+            case .vorlage: StundenplanVorlageView()
             }
         }
     }

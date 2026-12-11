@@ -285,6 +285,7 @@ enum StundenplanOCR {
             "hsu": "Heimat- und Sachunterricht", "wg": "Werken und Gestalten", "w&g": "Werken und Gestalten",
             "orth": "Orthodoxe Religionslehre", "or": "Orthodoxe Religionslehre",
             "iu": "Islamischer Unterricht", "isl": "Islamischer Unterricht",
+            "fö": "Förderunterricht", "fu": "Förderunterricht", "förder": "Förderunterricht", "förderunterricht": "Förderunterricht",
             "klr": "Klassenrat", "klassenrat": "Klassenrat", "spr": "Sprechstunde", "sprechstunde": "Sprechstunde"
         ]
         return karte[t]

@@ -429,7 +429,7 @@ extension Array where Element: SyncRecord {
 }
 
 /// Fächer der bayerischen Grund- und Mittelschule nach LehrplanPLUS (Auswahl für die Klassen),
-/// dazu Wochenplan, Klassenrat und Sprechstunde.
+/// dazu Förderunterricht, Wochenplan, Klassenrat und Sprechstunde.
 enum Faecher {
     static let alle = [
         "Deutsch", "Mathematik", "Englisch",
@@ -443,6 +443,6 @@ enum Faecher {
         "Islamischer Unterricht", "Ethik",
         "Sport", "Musik", "Kunst", "Deutsch als Zweitsprache",
         // zusätzlich
-        "Wochenplan", "Klassenrat", "Sprechstunde"
+        "Förderunterricht", "Wochenplan", "Klassenrat", "Sprechstunde"
     ]
 }
