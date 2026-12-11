@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct SchulAppV2App: App {
     @StateObject private var store = SyncStore()
+    @StateObject private var abo = KalenderAbo()
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
@@ -15,6 +16,7 @@ struct SchulAppV2App: App {
                 }
             }
             .environmentObject(store)
+            .environmentObject(abo)
             .task { await store.start() }
             .task {
                 // Alle 5 Minuten abgleichen, solange die App offen ist.
@@ -41,16 +43,17 @@ struct SchulAppV2App: App {
     }
 }
 
-/// Seitenleiste wie in Apples Apps. Die Module folgen ab Phase 3.
+/// Seitenleiste wie in Apples Apps. Stundenplanung, Listen und Belehrungen folgen in Phase 4.
 struct RootView: View {
     enum Item: String, CaseIterable, Identifiable {
-        case heute = "Heute", stundenplanung = "Stundenplanung", hausaufgaben = "Hausaufgaben",
+        case heute = "Heute", stundenplan = "Stundenplan", stundenplanung = "Stundenplanung", hausaufgaben = "Hausaufgaben",
              proben = "Probentermine", listen = "Listen", kalender = "Kalender",
              belehrungen = "Belehrungen", klassen = "Klassen", sync = "Sync"
         var id: String { rawValue }
         var symbol: String {
             switch self {
             case .heute: return "sun.max"
+            case .stundenplan: return "tablecells"
             case .stundenplanung: return "book.pages"
             case .hausaufgaben: return "pencil.and.list.clipboard"
             case .proben: return "doc.text.magnifyingglass"
@@ -61,7 +64,7 @@ struct RootView: View {
             case .sync: return "arrow.triangle.2.circlepath.icloud"
             }
         }
-        static let module: [Item] = [.heute, .stundenplanung, .hausaufgaben, .proben, .listen, .kalender, .belehrungen]
+        static let module: [Item] = [.heute, .stundenplan, .stundenplanung, .hausaufgaben, .proben, .listen, .kalender, .belehrungen]
         static let einstellungen: [Item] = [.klassen, .sync]
     }
 
@@ -83,6 +86,11 @@ struct RootView: View {
         } detail: {
             NavigationStack {
                 switch selection ?? .heute {
+                case .heute: HeuteView()
+                case .stundenplan: StundenplanView()
+                case .hausaufgaben: HausaufgabenView()
+                case .proben: ProbenView()
+                case .kalender: KalenderView()
                 case .klassen: KlassenView()
                 case .sync: SyncEinstellungenView()
                 case let item:

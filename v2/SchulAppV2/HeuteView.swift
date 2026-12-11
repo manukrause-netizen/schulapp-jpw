@@ -1,0 +1,183 @@
+import SwiftUI
+
+/// Startseite: Tag, Countdown bis zu den Ferien, Stunden, fällige Hausaufgaben, Proben, Termine und To-dos.
+struct HeuteView: View {
+    @EnvironmentObject private var store: SyncStore
+    @EnvironmentObject private var abo: KalenderAbo
+    @State private var neuesTodo = ""
+    @State private var jetzt = Date()
+
+    private var heute: Date { Tag.start(jetzt) }
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 16, alignment: .top)], spacing: 16) {
+                kopf
+                stundenKarte
+                hausaufgabenKarte
+                probenKarte
+                termineKarte
+                todoKarte
+            }
+            .padding()
+        }
+        .navigationTitle("Heute")
+        .task {
+            await abo.laden(store.doc.einstellungen.kalenderAbo)
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                jetzt = Date()
+            }
+        }
+    }
+
+    // MARK: Karten
+
+    private var kopf: some View {
+        Karte {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(jetzt.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(Locale(identifier: "de_DE"))))
+                    .font(.title2.bold())
+                if let f = Schuljahr.ferien(am: heute) {
+                    Label("\(f.name) bis \(Tag.relativ(f.bis))", systemImage: "sun.max.fill").foregroundStyle(.green)
+                } else if let f = Schuljahr.naechsteFerien(ab: heute) {
+                    let n = Schuljahr.schultage(bis: f.von, ab: heute)
+                    Label("Noch \(n) Schultag\(n == 1 ? "" : "e") bis \(f.name == "Buß- und Bettag" ? "zum Buß- und Bettag" : "zu den \(f.name)")",
+                          systemImage: "hourglass")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private var stundenKarte: some View {
+        let stunden = store.stunden(am: heute)
+        let min = Tag.minutenSeitMitternacht(jetzt)
+        return Karte(titel: "Stunden heute", symbol: "clock") {
+            if stunden.isEmpty {
+                Text(Schuljahr.istSchultag(heute) ? "Im Stundenplan steht heute nichts." : "Heute ist kein Unterricht.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(stunden) { s in
+                let z = Schuljahr.stunden[s.stunde]
+                let laeuft = z.beginn <= min && min < z.ende
+                HStack(spacing: 10) {
+                    Text("\(s.stunde + 1).").font(.headline).frame(width: 26)
+                    RoundedRectangle(cornerRadius: 2).fill(FachFarbe.farbe(s.fach)).frame(width: 4, height: 30)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("\(store.klassenName(s.klasse)) · \(s.fach)").fontWeight(laeuft ? .semibold : .regular)
+                        Text("\(Schuljahr.zeit(z.beginn))–\(Schuljahr.zeit(z.ende))\(s.raum.isEmpty ? "" : " · " + s.raum)")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if laeuft { Text("jetzt").font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Capsule().fill(Color.accentColor.opacity(0.15))) }
+                }
+                .opacity(min >= z.ende ? 0.5 : 1)
+            }
+        }
+    }
+
+    private var hausaufgabenKarte: some View {
+        let bis = Schuljahr.naechsterSchultag(nach: heute)
+        let ha = store.doc.hausaufgaben.aktiv.filter { $0.faellig >= heute && $0.faellig <= bis }.sorted { $0.faellig < $1.faellig }
+        return Karte(titel: "Hausaufgaben bis \(Tag.relativ(bis))", symbol: "pencil.and.list.clipboard") {
+            if ha.isEmpty { Text("Keine fälligen Hausaufgaben.").foregroundStyle(.secondary) }
+            ForEach(ha) { h in
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("\(store.klassenName(h.klasse)) · \(h.fach) · \(Tag.relativ(h.faellig))").font(.caption).foregroundStyle(.secondary)
+                    Text(h.text)
+                }
+            }
+        }
+    }
+
+    private var probenKarte: some View {
+        let p = store.doc.proben.aktiv.filter { $0.datum >= heute && $0.datum < Tag.plus(heute, 15) }.sorted { $0.datum < $1.datum }
+        return Karte(titel: "Proben in den nächsten 2 Wochen", symbol: "doc.text.magnifyingglass") {
+            if p.isEmpty { Text("Keine Proben geplant.").foregroundStyle(.secondary) }
+            ForEach(p) { x in
+                HStack {
+                    Text("\(x.art.rawValue) \(x.fach)").fontWeight(.medium)
+                    Text(store.klassenName(x.klasse)).foregroundStyle(.secondary)
+                    Spacer()
+                    Text(Tag.relativ(x.datum)).font(.callout).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private var termineKarte: some View {
+        let eigene = store.doc.termine.aktiv.filter { Tag.gleich($0.datum, heute) }
+        let sm = abo.ereignisse(am: heute)
+        return Karte(titel: "Termine heute", symbol: "calendar") {
+            if eigene.isEmpty && sm.isEmpty { Text("Keine Termine.").foregroundStyle(.secondary) }
+            ForEach(eigene) { t in
+                HStack {
+                    Text(t.uhrzeit.map { $0.formatted(date: .omitted, time: .shortened) } ?? "ganztags")
+                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 60, alignment: .leading)
+                    Text(t.titel)
+                }
+            }
+            ForEach(sm) { e in
+                HStack {
+                    Text(e.ganztags ? "ganztags" : e.beginn.formatted(date: .omitted, time: .shortened))
+                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 60, alignment: .leading)
+                    Text(e.titel)
+                    Spacer()
+                    Image(systemName: "building.columns").font(.caption).foregroundStyle(.orange).help("Schulmanager")
+                }
+            }
+        }
+    }
+
+    private var todoKarte: some View {
+        let offen = store.doc.aufgaben.aktiv.filter { !$0.erledigt }
+        let erledigt = store.doc.aufgaben.aktiv.filter { $0.erledigt }.sorted { $0.geaendert > $1.geaendert }.prefix(3)
+        return Karte(titel: "To-dos", symbol: "checklist") {
+            ForEach(offen + Array(erledigt)) { a in
+                HStack {
+                    Button {
+                        var n = a; n.erledigt.toggle(); store.speichere(n, in: \.aufgaben)
+                    } label: {
+                        Image(systemName: a.erledigt ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(a.erledigt ? Color.accentColor : .secondary)
+                            .font(.title3)
+                    }
+                    .buttonStyle(.plain)
+                    Text(a.text).strikethrough(a.erledigt).foregroundStyle(a.erledigt ? .secondary : .primary)
+                    Spacer()
+                }
+                .contextMenu {
+                    Button("Löschen", systemImage: "trash", role: .destructive) { store.loesche(a, in: \.aufgaben) }
+                }
+            }
+            TextField("Neues To-do", text: $neuesTodo)
+                .onSubmit {
+                    let t = neuesTodo.trimmingCharacters(in: .whitespaces)
+                    guard !t.isEmpty else { return }
+                    store.speichere(Aufgabe(text: t), in: \.aufgaben)
+                    neuesTodo = ""
+                }
+        }
+    }
+}
+
+/// Karte im Stil der Apple-Widgets.
+struct Karte<Inhalt: View>: View {
+    var titel: String?
+    var symbol: String?
+    @ViewBuilder var inhalt: Inhalt
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let titel {
+                Label(titel, systemImage: symbol ?? "circle").font(.headline).foregroundStyle(.secondary)
+            }
+            inhalt
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.background.secondary))
+    }
+}
