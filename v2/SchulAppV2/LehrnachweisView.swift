@@ -1,4 +1,5 @@
 import SwiftUI
+import QuickLook
 
 /// Lehrnachweis: alle Stunden aller Klassen und Fächer laut Stundenplan mit Thema und Inhalt
 /// sowie die sonstigen Tätigkeiten (Elterngespräche, Vertretungen …), als Vorschau und als PDF
@@ -10,6 +11,8 @@ struct LehrnachweisView: View {
     @State private var von = Schuljahr.beginn
     @State private var bis = Tag.start(Date())
     @State private var pdf: URL?
+    /// Nach dem Erstellen sofort in der Vorschau öffnen.
+    @State private var vorschau: URL?
 
     var body: some View {
         let d = LehrnachweisDaten(store: store, von: von, bis: bis, lehrkraft: lehrkraft)
@@ -27,11 +30,13 @@ struct LehrnachweisView: View {
                     LabeledContent("Ausgefallen", value: "\(stunden.filter(\.ausgefallen).count)")
                     LabeledContent("Ohne Thema", value: "\(stunden.filter { !$0.ausgefallen && $0.thema.isEmpty }.count)")
                     LabeledContent("Sonstige Tätigkeiten", value: "\(eintraege.filter(\.istTaetigkeit).count)")
+                    Button {
+                        if pdf == nil { pdf = d.pdf(eintraege) }
+                        vorschau = pdf
+                    } label: { Label(pdf == nil ? "Lehrnachweis als PDF erstellen" : "PDF öffnen", systemImage: "doc.richtext") }
+                        .disabled(eintraege.isEmpty)
                     if let pdf {
                         ShareLink(item: pdf) { Label("PDF teilen oder sichern", systemImage: "square.and.arrow.up") }
-                    } else {
-                        Button { pdf = d.pdf(eintraege) } label: { Label("Lehrnachweis als PDF erstellen", systemImage: "doc.richtext") }
-                            .disabled(eintraege.isEmpty)
                     }
                 } footer: {
                     Text("Der Nachweis enthält alle deine Stunden laut Stundenplan (mit Thema und Inhalt) und alle sonstigen Tätigkeiten im Zeitraum.")
@@ -59,6 +64,7 @@ struct LehrnachweisView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
             }
+            .quickLookPreview($vorschau)
             .onChange(of: von) { _, _ in pdf = nil }
             .onChange(of: bis) { _, _ in pdf = nil }
             .onChange(of: store.doc) { _, _ in pdf = nil }
@@ -173,9 +179,12 @@ struct LehrnachweisSeite: View {
                     Text(untertitel).font(.system(size: 9))
                 }
                 Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("Johann-Peter-Wagner-Mittelschule Theres").font(.system(size: 9, weight: .semibold))
-                    Text("Schuljahr 2026/27").font(.system(size: 9))
+                HStack(alignment: .bottom, spacing: 10) {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("Johann-Peter-Wagner-Mittelschule Theres").font(.system(size: 9, weight: .semibold))
+                        Text("Schuljahr 2026/27").font(.system(size: 9))
+                    }
+                    Image("SchulLogo").resizable().interpolation(.high).scaledToFit().frame(height: 44)
                 }
             }
             .padding(.bottom, 8)
