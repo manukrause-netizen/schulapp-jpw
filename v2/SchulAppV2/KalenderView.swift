@@ -1,77 +1,215 @@
 import SwiftUI
 
-/// Terminübersicht: eigene Termine, Schulmanager-Kalender (Abo), Proben und Ferien.
+/// Kalender mit eigenen Terminen, Schulmanager-Abos (je Kategorie eigene Farbe) und Ferien.
+/// Ansichten: Liste, Tag, Woche, Monat.
 struct KalenderView: View {
+    enum Ansicht: String, CaseIterable, Identifiable { case liste = "Liste", tag = "Tag", woche = "Woche", monat = "Monat"; var id: String { rawValue } }
+
     @EnvironmentObject private var store: SyncStore
     @EnvironmentObject private var abo: KalenderAbo
-    @State private var ab = Tag.start(Date())
+    @AppStorage("v2.kalenderAnsicht") private var ansicht: Ansicht = .monat
+    @State private var datum = Tag.start(Date())
     @State private var bearbeiten: Termin?
     @State private var aboZeigen = false
 
-    struct Zeile: Identifiable {
+    struct Eintrag: Identifiable {
         let id: String
-        let zeit: String
         let titel: String
         let detail: String
         let farbe: Color
-        let termin: Termin?
+        var beginn: Date?
+        var ende: Date?
+        var termin: Termin?
+        var ganztags: Bool { beginn == nil }
+        var zeit: String { beginn.map { $0.formatted(date: .omitted, time: .shortened) } ?? "" }
     }
 
-    private func zeilen(am tag: Date) -> [Zeile] {
-        var z: [Zeile] = []
-        if let f = Schuljahr.ferien(am: tag), Tag.gleich(f.von, tag) || Tag.gleich(tag, ab) {
-            z.append(Zeile(id: "f" + f.id, zeit: "", titel: f.name, detail: "bis \(Tag.relativ(f.bis))", farbe: .green, termin: nil))
+    private let de = Locale(identifier: "de_DE")
+
+    private var quelle: KalenderQuelle { KalenderQuelle(store: store, abo: abo, fokus: datum) }
+
+    // MARK: Gerüst
+
+    var body: some View {
+        VStack(spacing: 0) {
+            kopf
+            Divider()
+            switch ansicht {
+            case .liste: ListenAnsicht(kalender: quelle, ab: datum, tippen: tippen)
+            case .tag: TagAnsicht(kalender: quelle, tag: datum, tippen: tippen)
+            case .woche: WochenAnsicht(kalender: quelle, montag: Tag.montag(datum), tippen: tippen,
+                                       tagWaehlen: { datum = $0; ansicht = .tag })
+            case .monat: MonatsAnsicht(kalender: quelle, monat: datum, tippen: tippen,
+                                       tagWaehlen: { datum = $0; ansicht = .tag })
+            }
         }
+        .navigationTitle("Kalender")
+        .toolbar {
+            ToolbarItem {
+                Menu {
+                    Button("Schulmanager-Kalender …") { aboZeigen = true }
+                    Button("Neu laden") { Task { await abo.laden(store.doc.einstellungen.aktiveAbos, erzwingen: true) } }
+                } label: { Label("Optionen", systemImage: "ellipsis.circle") }
+            }
+            ToolbarItem {
+                Button { bearbeiten = Termin(titel: "", datum: datum) } label: { Label("Termin eintragen", systemImage: "plus") }
+            }
+        }
+        .sheet(item: $bearbeiten) { t in
+            TerminBearbeiten(termin: t, istNeu: !store.doc.termine.contains { $0.id == t.id })
+        }
+        .sheet(isPresented: $aboZeigen) { KalenderAboView() }
+        .task(id: store.doc.einstellungen.aktiveAbos) { await abo.laden(store.doc.einstellungen.aktiveAbos) }
+    }
+
+    private func tippen(_ e: Eintrag) { if let t = e.termin { bearbeiten = t } }
+
+    private var titel: String {
+        switch ansicht {
+        case .liste: return "ab " + datum.formatted(.dateTime.day().month(.wide).locale(de))
+        case .tag: return datum.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(de))
+        case .woche:
+            let mo = Tag.montag(datum), so = Tag.plus(mo, 6)
+            let kw = Tag.cal.component(.weekOfYear, from: mo)
+            return "KW \(kw) · \(mo.formatted(.dateTime.day().month(.twoDigits).locale(de)))–\(so.formatted(.dateTime.day().month(.twoDigits).year().locale(de)))"
+        case .monat: return datum.formatted(.dateTime.month(.wide).year().locale(de))
+        }
+    }
+
+    private func blaettern(_ r: Int) {
+        switch ansicht {
+        case .liste: datum = Tag.plus(datum, 28 * r)
+        case .tag: datum = Tag.plus(datum, r)
+        case .woche: datum = Tag.plus(datum, 7 * r)
+        case .monat: datum = Tag.cal.date(byAdding: .month, value: r, to: datum).map(Tag.start) ?? datum
+        }
+    }
+
+    private var kopf: some View {
+        VStack(spacing: 8) {
+            Picker("Ansicht", selection: $ansicht) {
+                ForEach(Ansicht.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: 420)
+            HStack {
+                Button { blaettern(-1) } label: { Image(systemName: "chevron.left") }
+                    .keyboardShortcut(.leftArrow, modifiers: [.command])
+                Text(titel).font(.headline).frame(minWidth: 220)
+                Button { blaettern(1) } label: { Image(systemName: "chevron.right") }
+                    .keyboardShortcut(.rightArrow, modifiers: [.command])
+                Spacer()
+                if abo.laedt { ProgressView().controlSize(.small) }
+                Button("Heute") { datum = Tag.start(Date()) }
+                    .keyboardShortcut("t", modifiers: [.command])
+            }
+            .buttonStyle(.borderless)
+            if let f = abo.fehler {
+                Label(f, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.caption)
+            } else if store.doc.einstellungen.aktiveAbos.isEmpty {
+                Button { aboZeigen = true } label: { Label("Schulmanager-Kalender einbinden …", systemImage: "link") }
+                    .buttonStyle(.borderless).font(.callout)
+            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 10)
+    }
+}
+
+/// Liefert die Einträge für die Ansichten.
+struct KalenderQuelle {
+    typealias Eintrag = KalenderView.Eintrag
+    let store: SyncStore
+    let abo: KalenderAbo
+    let fokus: Date
+
+    /// Alle Einträge eines Tages: ganztägige zuerst, dann nach Uhrzeit.
+    func eintraege(am tag: Date, ferienNurBeginn: Bool = false) -> [Eintrag] {
+        var z: [Eintrag] = []
+        if let f = Schuljahr.ferien(am: tag), !ferienNurBeginn || Tag.gleich(f.von, tag) || Tag.gleich(tag, fokus) {
+            z.append(KalenderView.Eintrag(id: "f" + f.id + Tag.iso(tag), titel: f.name, detail: "bis \(Tag.relativ(f.bis))", farbe: .green))
+        }
+        let terminFarbe = KalenderFarbe.farbe(store.doc.einstellungen.eigeneTerminFarbe, standard: .blue)
         for t in store.doc.termine.aktiv where Tag.gleich(t.datum, tag) {
-            z.append(Zeile(id: t.id.uuidString, zeit: t.uhrzeit.map { $0.formatted(date: .omitted, time: .shortened) } ?? "",
-                           titel: t.titel, detail: t.notiz, farbe: .accentColor, termin: t))
+            var b: Date?
+            if let u = t.uhrzeit {
+                let c = Tag.cal.dateComponents([.hour, .minute], from: u)
+                b = Tag.cal.date(bySettingHour: c.hour ?? 0, minute: c.minute ?? 0, second: 0, of: tag)
+            }
+            z.append(KalenderView.Eintrag(id: t.id.uuidString, titel: t.titel, detail: t.notiz, farbe: terminFarbe,
+                             beginn: b, ende: b.map { $0.addingTimeInterval(45 * 60) }, termin: t))
         }
         for e in abo.ereignisse(am: tag) {
             var teile = ["Schulmanager"]
             if !e.kategorie.isEmpty && e.kategorie != "Schulmanager" { teile.append(e.kategorie) }
             if !e.ort.isEmpty { teile.append(e.ort) }
-            z.append(Zeile(id: "sm" + e.id, zeit: e.ganztags ? "" : e.beginn.formatted(date: .omitted, time: .shortened),
-                           titel: e.istProbe ? "Klassenarbeit: \(e.titel)" : e.titel,
-                           detail: teile.joined(separator: " · "),
-                           farbe: e.istProbe ? .red : .orange, termin: nil))
+            z.append(KalenderView.Eintrag(id: "sm" + e.id, titel: e.istProbe ? "Klassenarbeit: \(e.titel)" : e.titel,
+                             detail: teile.joined(separator: " · "),
+                             farbe: KalenderFarbe.farbe(e.farbe, standard: e.istProbe ? .red : .orange),
+                             beginn: e.ganztags ? nil : e.beginn, ende: e.ganztags ? nil : e.ende))
         }
-        return z.sorted { ($0.zeit.isEmpty ? "" : $0.zeit) < ($1.zeit.isEmpty ? "" : $1.zeit) }
+        return z.sorted { a, b in
+            switch (a.beginn, b.beginn) {
+            case (nil, nil): return false
+            case (nil, _): return true
+            case (_, nil): return false
+            case let (x?, y?): return x < y
+            }
+        }
     }
 
-    private var tage: [Date] { (0..<56).map { Tag.plus(ab, $0) } }
+}
+
+// MARK: - Bausteine
+
+/// Ein Termin als farbiges Kästchen.
+struct EintragChip: View {
+    let e: KalenderView.Eintrag
+    var kompakt = false
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if !e.ganztags && !kompakt { Text(e.zeit).font(.caption2.monospacedDigit()).foregroundStyle(.secondary) }
+            Text(e.titel).font(kompakt ? .caption2 : .caption).lineLimit(kompakt ? 1 : 2)
+        }
+        .padding(.horizontal, 5).padding(.vertical, kompakt ? 1 : 3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(e.farbe.opacity(e.ganztags ? 0.28 : 0.16)))
+        .overlay(alignment: .leading) {
+            if !e.ganztags { RoundedRectangle(cornerRadius: 1).fill(e.farbe).frame(width: 3) }
+        }
+    }
+}
+
+struct ListenAnsicht: View {
+    let kalender: KalenderQuelle
+    let ab: Date
+    let tippen: (KalenderView.Eintrag) -> Void
+    @EnvironmentObject private var store: SyncStore
 
     var body: some View {
         List {
-            Section {
-                DatePicker("Ab", selection: $ab, displayedComponents: .date)
-                if let f = abo.fehler {
-                    Label(f, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.callout)
-                } else if store.doc.einstellungen.aktiveAbos.isEmpty {
-                    Button { aboZeigen = true } label: {
-                        Label("Schulmanager-Kalender einbinden …", systemImage: "link")
-                    }
-                }
-            }
-            ForEach(tage, id: \.self) { tag in
-                let z = zeilen(am: tag)
+            ForEach((0..<56).map { Tag.plus(ab, $0) }, id: \.self) { tag in
+                let z = kalender.eintraege(am: tag, ferienNurBeginn: true)
                 if !z.isEmpty {
                     Section(tag.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "de_DE")))) {
-                        ForEach(z) { zeile in
-                            Button { if let t = zeile.termin { bearbeiten = t } } label: {
+                        ForEach(z) { e in
+                            Button { tippen(e) } label: {
                                 HStack(spacing: 10) {
-                                    RoundedRectangle(cornerRadius: 2).fill(zeile.farbe).frame(width: 4)
-                                    Text(zeile.zeit.isEmpty ? "ganztags" : zeile.zeit)
+                                    RoundedRectangle(cornerRadius: 2).fill(e.farbe).frame(width: 4)
+                                    Text(e.ganztags ? "ganztags" : e.zeit)
                                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 60, alignment: .leading)
                                     VStack(alignment: .leading, spacing: 1) {
-                                        Text(zeile.titel)
-                                        if !zeile.detail.isEmpty { Text(zeile.detail).font(.caption).foregroundStyle(.secondary) }
+                                        Text(e.titel)
+                                        if !e.detail.isEmpty { Text(e.detail).font(.caption).foregroundStyle(.secondary) }
                                     }
                                 }
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .swipeActions {
-                                if let t = zeile.termin {
+                                if let t = e.termin {
                                     Button("Löschen", systemImage: "trash", role: .destructive) { store.loesche(t, in: \.termine) }
                                 }
                             }
@@ -80,25 +218,155 @@ struct KalenderView: View {
                 }
             }
         }
-        .navigationTitle("Kalender")
-        .refreshable { await abo.laden(store.doc.einstellungen.aktiveAbos, erzwingen: true) }
-        .toolbar {
-            ToolbarItem {
-                Menu {
-                    Button("Heute") { ab = Tag.start(Date()) }
-                    Button("Schulmanager-Kalender …") { aboZeigen = true }
-                    Button("Neu laden") { Task { await abo.laden(store.doc.einstellungen.aktiveAbos, erzwingen: true) } }
-                } label: { Label("Optionen", systemImage: "ellipsis.circle") }
+    }
+}
+
+struct TagAnsicht: View {
+    let kalender: KalenderQuelle
+    let tag: Date
+    let tippen: (KalenderView.Eintrag) -> Void
+
+    private let vonStunde = 7, bisStunde = 18
+    private let proStunde: CGFloat = 56
+
+    var body: some View {
+        let alle = kalender.eintraege(am: tag)
+        let ganz = alle.filter(\.ganztags), mitZeit = alle.filter { !$0.ganztags }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                if !ganz.isEmpty {
+                    VStack(spacing: 4) {
+                        ForEach(ganz) { e in Button { tippen(e) } label: { EintragChip(e: e) }.buttonStyle(.plain) }
+                    }
+                    .padding(.leading, 52)
+                }
+                ZStack(alignment: .topLeading) {
+                    ForEach(vonStunde...bisStunde, id: \.self) { h in
+                        HStack(alignment: .top, spacing: 6) {
+                            Text("\(h):00").font(.caption2.monospacedDigit()).foregroundStyle(.secondary).frame(width: 44, alignment: .trailing)
+                            Rectangle().fill(.secondary.opacity(0.2)).frame(height: 1)
+                        }
+                        .offset(y: CGFloat(h - vonStunde) * proStunde - 6)
+                    }
+                    if Tag.gleich(tag, Date()) {
+                        let y = (CGFloat(Tag.minutenSeitMitternacht()) / 60 - CGFloat(vonStunde)) * proStunde
+                        if y >= 0 { Rectangle().fill(.red).frame(height: 2).padding(.leading, 50).offset(y: y) }
+                    }
+                    ForEach(mitZeit) { e in
+                        let b = e.beginn ?? tag
+                        let start = CGFloat(Tag.minutenSeitMitternacht(b)) / 60
+                        let dauer = max(CGFloat((e.ende ?? b.addingTimeInterval(2700)).timeIntervalSince(b)) / 3600, 0.5)
+                        Button { tippen(e) } label: {
+                            EintragChip(e: e).frame(height: dauer * proStunde - 2, alignment: .top)
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.leading, 52)
+                        .offset(y: max(0, start - CGFloat(vonStunde)) * proStunde)
+                    }
+                }
+                .frame(height: CGFloat(bisStunde - vonStunde + 1) * proStunde, alignment: .top)
             }
-            ToolbarItem {
-                Button { bearbeiten = Termin(titel: "", datum: ab) } label: { Label("Termin eintragen", systemImage: "plus") }
+            .padding()
+        }
+    }
+}
+
+struct WochenAnsicht: View {
+    let kalender: KalenderQuelle
+    let montag: Date
+    let tippen: (KalenderView.Eintrag) -> Void
+    let tagWaehlen: (Date) -> Void
+
+    var body: some View {
+        ScrollView {
+            HStack(alignment: .top, spacing: 6) {
+                ForEach(0..<7, id: \.self) { i in
+                    let tag = Tag.plus(montag, i)
+                    let heute = Tag.gleich(tag, Date())
+                    VStack(alignment: .leading, spacing: 4) {
+                        Button { tagWaehlen(tag) } label: {
+                            HStack(spacing: 4) {
+                                Text(tag.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "de_DE"))))
+                                    .foregroundStyle(.secondary)
+                                Text(tag.formatted(.dateTime.day()))
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(heute ? .white : .primary)
+                                    .padding(.horizontal, 6).padding(.vertical, 2)
+                                    .background(Capsule().fill(heute ? Color.red : .clear))
+                            }
+                            .font(.subheadline)
+                        }
+                        .buttonStyle(.plain)
+                        ForEach(kalender.eintraege(am: tag)) { e in
+                            Button { tippen(e) } label: { EintragChip(e: e) }.buttonStyle(.plain)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .padding(6)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(i >= 5 ? Color.secondary.opacity(0.06) : .clear))
+                }
             }
+            .padding()
         }
-        .sheet(item: $bearbeiten) { t in
-            TerminBearbeiten(termin: t, istNeu: !store.doc.termine.contains { $0.id == t.id })
+    }
+}
+
+struct MonatsAnsicht: View {
+    let kalender: KalenderQuelle
+    let monat: Date
+    let tippen: (KalenderView.Eintrag) -> Void
+    let tagWaehlen: (Date) -> Void
+
+    private var ersterTag: Date {
+        Tag.cal.date(from: Tag.cal.dateComponents([.year, .month], from: monat)).map(Tag.start) ?? monat
+    }
+
+    var body: some View {
+        let start = Tag.montag(ersterTag)
+        let m = Tag.cal.component(.month, from: ersterTag)
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                ForEach(["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"], id: \.self) {
+                    Text($0).font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.vertical, 6)
+            Grid(horizontalSpacing: 1, verticalSpacing: 1) {
+                ForEach(0..<6, id: \.self) { w in
+                    GridRow {
+                        ForEach(0..<7, id: \.self) { d in
+                            let tag = Tag.plus(start, w * 7 + d)
+                            zelle(tag, imMonat: Tag.cal.component(.month, from: tag) == m, wochenende: d >= 5)
+                        }
+                    }
+                }
+            }
+            .background(Color.secondary.opacity(0.15))
         }
-        .sheet(isPresented: $aboZeigen) { KalenderAboView() }
-        .task(id: store.doc.einstellungen.aktiveAbos) { await abo.laden(store.doc.einstellungen.aktiveAbos) }
+        .padding(.horizontal, 8)
+        .padding(.bottom, 8)
+    }
+
+    private func zelle(_ tag: Date, imMonat: Bool, wochenende: Bool) -> some View {
+        let z = kalender.eintraege(am: tag)
+        let heute = Tag.gleich(tag, Date())
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(tag.formatted(.dateTime.day()))
+                .font(.caption.weight(heute ? .bold : .regular))
+                .foregroundStyle(heute ? .white : (imMonat ? .primary : .secondary))
+                .padding(.horizontal, 5).padding(.vertical, 1)
+                .background(Capsule().fill(heute ? Color.red : .clear))
+            ForEach(z.prefix(3)) { e in EintragChip(e: e, kompakt: true) }
+            if z.count > 3 { Text("+\(z.count - 3) weitere").font(.caption2).foregroundStyle(.secondary) }
+            Spacer(minLength: 0)
+        }
+        .padding(3)
+        .frame(maxWidth: .infinity, minHeight: 92, maxHeight: .infinity, alignment: .topLeading)
+        .background(wochenende || !imMonat ? Color.secondary.opacity(0.05) : Color.clear)
+        .background(.background)
+        .opacity(imMonat ? 1 : 0.55)
+        .contentShape(Rectangle())
+        .onTapGesture { tagWaehlen(tag) }
     }
 }
 
@@ -151,6 +419,7 @@ struct KalenderAboView: View {
     @State private var text = ""
     @State private var kategorien: [KalenderKategorie] = []
     @State private var einfuegen = false
+    @State private var eigeneFarbe: String?
 
     var body: some View {
         NavigationStack {
@@ -179,11 +448,14 @@ struct KalenderAboView: View {
                 if !kategorien.isEmpty {
                     Section {
                         ForEach($kategorien) { $k in
-                            Toggle(isOn: $k.aktiv) {
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(k.name)
-                                    if k.istProbe { Text("erscheint bei den Probenterminen").font(.caption).foregroundStyle(.secondary) }
-                                    else if k.istFerien { Text("Ferien kennt die App schon").font(.caption).foregroundStyle(.secondary) }
+                            HStack(spacing: 12) {
+                                FarbMenu(schluessel: $k.farbe, standard: k.istProbe ? .red : .orange)
+                                Toggle(isOn: $k.aktiv) {
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(k.name)
+                                        if k.istProbe { Text("erscheint bei den Probenterminen").font(.caption).foregroundStyle(.secondary) }
+                                        else if k.istFerien { Text("Ferien kennt die App schon").font(.caption).foregroundStyle(.secondary) }
+                                    }
                                 }
                             }
                         }
@@ -191,6 +463,12 @@ struct KalenderAboView: View {
                         Text("Kategorien")
                     } footer: {
                         Text("Klassenarbeiten trägst du im Schulmanager ein. Die App zeigt sie bei den Probenterminen, in „Heute“ und im Kalender, damit nichts doppelt gepflegt wird. Die Links werden verschlüsselt in deiner Sync-Datei gespeichert.")
+                    }
+                    Section {
+                        HStack(spacing: 12) {
+                            FarbMenu(schluessel: $eigeneFarbe, standard: .blue)
+                            Text("Eigene Termine")
+                        }
                     }
                     Section {
                         Button("Neue Liste einfügen …") { einfuegen = true }
@@ -204,9 +482,10 @@ struct KalenderAboView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") {
-                        let k = kategorien
+                        let k = kategorien, f = eigeneFarbe
                         store.aendern {
                             $0.einstellungen.kalenderKategorien = k
+                            $0.einstellungen.eigeneTerminFarbe = f
                             $0.einstellungen.kalenderAbo = nil
                             $0.einstellungen.geaendert = Date()
                         }
@@ -217,6 +496,7 @@ struct KalenderAboView: View {
             }
             .onAppear {
                 let e = store.doc.einstellungen
+                eigeneFarbe = e.eigeneTerminFarbe
                 kategorien = e.kalenderKategorien ?? (e.kalenderAbo.map { [KalenderKategorie(name: "Alle Kategorien", url: $0, aktiv: true)] } ?? [])
             }
         }

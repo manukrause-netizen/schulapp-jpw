@@ -10,9 +10,11 @@ final class KalenderAbo: ObservableObject {
         let beginn: Date
         let ganztags: Bool
         let ort: String
+        var ende: Date?
         var kategorie = ""
         var istProbe = false
         var jahrgang: Int?
+        var farbe: String?
     }
 
     @Published private(set) var ereignisse: [Ereignis] = []
@@ -78,6 +80,7 @@ final class KalenderAbo: ObservableObject {
             e.kategorie = k.name
             e.istProbe = k.istProbe
             e.jahrgang = k.jahrgang
+            e.farbe = k.farbe ?? (k.istProbe ? "rot" : "orange")
             return e
         }
     }
@@ -107,9 +110,11 @@ final class KalenderAbo: ObservableObject {
             if z == "END:VEVENT" {
                 if let e = akt, let start = e["DTSTART"], let d = datum(start.wert, params: start.params) {
                     let ganz = start.params.contains("VALUE=DATE") || start.wert.count == 8
-                    out.append(Ereignis(id: (e["UID"]?.wert ?? UUID().uuidString) + start.wert,
-                                        titel: text(e["SUMMARY"]?.wert ?? "Termin"),
-                                        beginn: d, ganztags: ganz, ort: text(e["LOCATION"]?.wert ?? "")))
+                    var ev = Ereignis(id: (e["UID"]?.wert ?? UUID().uuidString) + start.wert,
+                                      titel: text(e["SUMMARY"]?.wert ?? "Termin"),
+                                      beginn: d, ganztags: ganz, ort: text(e["LOCATION"]?.wert ?? ""))
+                    if let ende = e["DTEND"] { ev.ende = datum(ende.wert, params: ende.params) }
+                    out.append(ev)
                 }
                 akt = nil
                 continue

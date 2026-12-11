@@ -67,6 +67,8 @@ struct Einstellungen: Codable, Equatable {
     var kalenderAbo: String?
     /// Einzelne Kategorien des Schulmanager-Kalenders mit eigenem Abo-Link.
     var kalenderKategorien: [KalenderKategorie]?
+    /// Farbe der eigenen Termine im Kalender (Schlüssel aus KalenderFarbe).
+    var eigeneTerminFarbe: String?
     var geaendert = Date(timeIntervalSince1970: 0)
 
     /// Die Abos, die tatsächlich geladen werden.
@@ -82,6 +84,8 @@ struct KalenderKategorie: Codable, Equatable, Hashable, Identifiable {
     var name: String
     var url: String
     var aktiv: Bool
+    /// Farbe im Kalender (Schlüssel aus KalenderFarbe), nil = Standard.
+    var farbe: String?
     var id: String { url }
 
     /// „7 Klassenarbeiten“ → 7. Klassenarbeiten erscheinen in der App als Probentermine.
@@ -113,6 +117,9 @@ struct KalenderKategorie: Codable, Equatable, Hashable, Identifiable {
         if out.count > 1 {
             for i in out.indices {
                 if out[i].istFerien { out[i].aktiv = false }
+                // Klassenarbeiten rot, die übrigen Kategorien bekommen der Reihe nach eigene Farben.
+                let uebrige = out[..<i].filter { !$0.istProbe }.count
+                out[i].farbe = out[i].istProbe ? "rot" : KalenderFarbe.reihe[uebrige % KalenderFarbe.reihe.count]
                 if let j = out[i].jahrgang, !eigeneJahrgaenge.isEmpty { out[i].aktiv = eigeneJahrgaenge.contains(j) }
             }
         }

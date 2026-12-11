@@ -112,3 +112,46 @@ struct KeineKlassenHinweis: View {
                                description: Text("Lege zuerst unter Einstellungen → Klassen deine Klassen an."))
     }
 }
+
+/// Farben, die man den Kalendern geben kann (wie im Apple-Kalender).
+enum KalenderFarbe {
+    static let alle: [(schluessel: String, name: String, farbe: Color)] = [
+        ("rot", "Rot", .red), ("orange", "Orange", .orange), ("gelb", "Gelb", .yellow),
+        ("gruen", "Grün", .green), ("mint", "Mint", .mint), ("tuerkis", "Türkis", .teal),
+        ("cyan", "Hellblau", .cyan), ("blau", "Blau", .blue), ("indigo", "Indigo", .indigo),
+        ("lila", "Lila", .purple), ("pink", "Pink", .pink), ("braun", "Braun", .brown), ("grau", "Grau", .gray)
+    ]
+    /// Reihenfolge für neue Kategorien (ohne Rot, das ist für Klassenarbeiten).
+    static let reihe = ["orange", "blau", "lila", "tuerkis", "pink", "gelb", "indigo", "braun", "mint", "cyan", "grau", "gruen"]
+
+    static func farbe(_ schluessel: String?, standard: Color = .orange) -> Color {
+        alle.first { $0.schluessel == schluessel }?.farbe ?? standard
+    }
+}
+
+/// Dropdown zur Farbauswahl mit farbigem Punkt.
+struct FarbMenu: View {
+    @Binding var schluessel: String?
+    var standard: Color = .orange
+
+    var body: some View {
+        Menu {
+            ForEach(KalenderFarbe.alle, id: \.schluessel) { f in
+                Button { schluessel = f.schluessel } label: {
+                    Label {
+                        Text(f.name)
+                    } icon: {
+                        Image(systemName: schluessel == f.schluessel ? "checkmark.circle.fill" : "circle.fill")
+                    }
+                }
+                .tint(f.farbe)
+            }
+        } label: {
+            Circle().fill(KalenderFarbe.farbe(schluessel, standard: standard)).frame(width: 18, height: 18)
+                .overlay(Circle().stroke(.secondary.opacity(0.3)))
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .accessibilityLabel("Farbe")
+    }
+}
