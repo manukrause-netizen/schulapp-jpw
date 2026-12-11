@@ -428,13 +428,21 @@ extension Array where Element: SyncRecord {
     var aktiv: [Element] { filter { !$0.geloescht } }
 }
 
-/// Fächer der Mittelschule nach LehrplanPLUS Bayern (Auswahl für die Klassen).
+/// Fächer der bayerischen Grund- und Mittelschule nach LehrplanPLUS (Auswahl für die Klassen),
+/// dazu Wochenplan, Klassenrat und Sprechstunde.
 enum Faecher {
     static let alle = [
         "Deutsch", "Mathematik", "Englisch",
+        // Grundschule
+        "Heimat- und Sachunterricht", "Werken und Gestalten",
+        // Mittelschule
         "Geschichte/Politik/Geographie", "Natur und Technik",
         "Wirtschaft und Beruf", "Technik", "Wirtschaft und Kommunikation", "Ernährung und Soziales",
-        "Katholische Religionslehre", "Evangelische Religionslehre", "Ethik",
-        "Sport", "Musik", "Kunst", "Deutsch als Zweitsprache", "Wochenplan"
+        // beide Schularten
+        "Katholische Religionslehre", "Evangelische Religionslehre", "Orthodoxe Religionslehre",
+        "Islamischer Unterricht", "Ethik",
+        "Sport", "Musik", "Kunst", "Deutsch als Zweitsprache",
+        // zusätzlich
+        "Wochenplan", "Klassenrat", "Sprechstunde"
     ]
 }

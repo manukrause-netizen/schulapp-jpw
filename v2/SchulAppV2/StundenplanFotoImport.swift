@@ -281,7 +281,11 @@ enum StundenplanOCR {
             "eth": "Ethik", "ethik": "Ethik",
             "sp": "Sport", "spm": "Sport", "spw": "Sport", "sm": "Sport", "sw": "Sport", "sport": "Sport",
             "mu": "Musik", "musik": "Musik", "ku": "Kunst", "kunst": "Kunst",
-            "daz": "Deutsch als Zweitsprache", "wp": "Wochenplan", "wochenplan": "Wochenplan"
+            "daz": "Deutsch als Zweitsprache", "wp": "Wochenplan", "wochenplan": "Wochenplan",
+            "hsu": "Heimat- und Sachunterricht", "wg": "Werken und Gestalten", "w&g": "Werken und Gestalten",
+            "orth": "Orthodoxe Religionslehre", "or": "Orthodoxe Religionslehre",
+            "iu": "Islamischer Unterricht", "isl": "Islamischer Unterricht",
+            "klr": "Klassenrat", "klassenrat": "Klassenrat", "spr": "Sprechstunde", "sprechstunde": "Sprechstunde"
         ]
         return karte[t]
     }
