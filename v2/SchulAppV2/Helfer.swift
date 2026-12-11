@@ -58,20 +58,29 @@ struct FachPicker: View {
     let klasse: UUID?
     @Binding var fach: String
 
-    private var faecher: [String] {
-        let f = klasse.flatMap { store.klasse($0)?.faecher } ?? []
-        return f.isEmpty ? Faecher.alle : f
-    }
+    /// Fächer, die bei der Klasse angehakt sind (stehen oben).
+    private var klassenFaecher: [String] { klasse.flatMap { store.klasse($0)?.faecher } ?? [] }
+    /// Alle übrigen Fächer (für Vertretungen, Förderunterricht usw. immer wählbar).
+    private var weitere: [String] { Faecher.alle.filter { !klassenFaecher.contains($0) } }
 
     var body: some View {
         Picker("Fach", selection: $fach) {
             if fach.isEmpty { Text("Bitte wählen").tag("") }
-            ForEach(faecher, id: \.self) { Text($0).tag($0) }
+            if klassenFaecher.isEmpty {
+                ForEach(Faecher.alle, id: \.self) { Text($0).tag($0) }
+            } else {
+                Section("Fächer der Klasse") {
+                    ForEach(klassenFaecher, id: \.self) { Text($0).tag($0) }
+                }
+                Section("Weitere Fächer") {
+                    ForEach(weitere, id: \.self) { Text($0).tag($0) }
+                }
+            }
+            if !fach.isEmpty && !Faecher.alle.contains(fach) && !klassenFaecher.contains(fach) { Text(fach).tag(fach) }
         }
         .pickerStyle(.menu)
         .onChange(of: klasse) { _, _ in
-            if faecher.count == 1 { fach = faecher[0] }
-            else if !faecher.contains(fach) { fach = "" }
+            if klassenFaecher.count == 1 { fach = klassenFaecher[0] }
         }
     }
 }

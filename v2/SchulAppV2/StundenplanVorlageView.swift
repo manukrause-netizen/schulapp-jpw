@@ -24,6 +24,11 @@ struct StundenplanVorlageView: View {
                         .font(.callout).foregroundStyle(.secondary)
                         .frame(maxWidth: 640, alignment: .leading)
                         .padding([.horizontal, .top])
+                    Button { zeitenBearbeiten = true } label: {
+                        Label("Stundenzeiten anpassen …", systemImage: "clock")
+                    }
+                    .buttonStyle(.bordered)
+                    .padding([.horizontal, .top])
                     Grid(horizontalSpacing: 6, verticalSpacing: 6) {
                         GridRow {
                             Text("").frame(width: 64)
@@ -58,10 +63,6 @@ struct StundenplanVorlageView: View {
             .navigationTitle("Stundenplan festlegen")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
-                ToolbarItem(placement: .primaryAction) {
-                    Button { zeitenBearbeiten = true } label: { Label("Stundenzeiten …", systemImage: "clock") }
-                        .help("Beginn und Ende der Stunden anpassen")
-                }
             }
             .sheet(item: $bearbeiten) { s in
                 PlanStundeBearbeiten(stunde: s, istNeu: eintrag(s.wochentag, s.stunde) == nil)
