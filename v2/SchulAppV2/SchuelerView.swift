@@ -194,6 +194,7 @@ struct SchuelerModulView: View {
             }
         }
         .navigationTitle(klasse.map { "Schüler \($0.name)" } ?? "Schüler")
+        .onAppear { store.vergesseneNachtragen() }
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Picker("Bereich", selection: $teil) {
@@ -255,12 +256,6 @@ struct KontrollLeiste: View {
             }
             Spacer()
             Button("Alle vorgezeigt") { store.alleVorgezeigt(h.id, schueler.map(\.id)) }
-            Button {
-                store.haKontrolleAbschliessen(h.id, schueler: schueler)
-                beenden()
-            } label: { Label("Abschließen", systemImage: "checkmark") }
-                .buttonStyle(.borderedProminent)
-                .help("Wer nicht vorgezeigt hat, bekommt „Hausaufgabe vergessen“")
             Button { beenden() } label: { Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(.secondary) }
                 .buttonStyle(.plain)
                 .help("Kontrolle beenden ohne Einträge")
@@ -313,6 +308,20 @@ extension SyncStore {
         }
     }
 
+    /// Wer bis zum Ende des Fälligkeitstags nicht vorgezeigt hat, bekommt „Hausaufgabe vergessen“.
+    /// Nur für Hausaufgaben, bei denen schon jemand abgehakt wurde (sonst wurde gar nicht kontrolliert).
+    func vergesseneNachtragen() {
+        let heute = Tag.start(Date())
+        let offen = doc.hausaufgaben.aktiv.filter {
+            Tag.start($0.faellig) < heute && $0.faellig >= Tag.plus(heute, -30) && $0.kontrolliert != true
+                && ($0.vorgezeigt ?? [:]).values.contains(true)
+        }
+        for h in offen {
+            guard let k = klasse(h.klasse) else { continue }
+            haKontrolleAbschliessen(h.id, schueler: k.schuelerSortiert)
+        }
+    }
+
     /// Kontrolle abschließen: Wer nicht vorgezeigt hat, bekommt „Hausaufgabe vergessen“ (nicht doppelt).
     func haKontrolleAbschliessen(_ ha: UUID, schueler: [Schueler]) {
         let jetzt = Date()
@@ -344,6 +353,8 @@ struct SchuelerKachel: View {
     let s: Schueler
     /// Während der HA-Kontrolle: großer Kreis = alle vorgezeigt, kleine Kreise = einzelne Hausaufgaben.
     var kontrollen: [Hausaufgabe] = []
+    /// Kleine Kreise mit Fälligkeitsdatum (Übersicht aller Hausaufgaben).
+    var mitDatum = false
 
     private func an(_ h: Hausaufgabe) -> Bool { h.vorgezeigt?[s.id.uuidString] == true }
     private var alleAn: Bool { !kontrollen.isEmpty && kontrollen.allSatisfy(an) }
@@ -401,7 +412,8 @@ struct SchuelerKachel: View {
                             HStack(spacing: 6) {
                                 Image(systemName: an(h) ? "checkmark.circle.fill" : "circle")
                                     .foregroundStyle(an(h) ? Color.green : Color.secondary.opacity(0.6))
-                                Text("\(h.fach): \(h.text)").font(.caption).lineLimit(1)
+                                Text((mitDatum ? h.faellig.formatted(.dateTime.day(.twoDigits).month(.twoDigits)) + " " : "") + "\(h.fach): \(h.text)")
+                                    .font(.caption).lineLimit(1)
                                 Spacer(minLength: 0)
                             }
                             .contentShape(Rectangle())

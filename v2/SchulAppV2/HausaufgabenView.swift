@@ -182,11 +182,14 @@ struct HausaufgabeBearbeiten: View {
     }
 }
 
-/// Startansicht Hausaufgaben: Schülerkacheln der Klasse mit den fälligen Hausaufgaben.
+/// Startansicht Hausaufgaben: Schülerkacheln der Klasse.
+/// „Fällig“: Hausaufgaben des letzten Fälligkeitstags; „Übersicht“: alle Hausaufgaben der Klasse.
 /// Großer Kreis = alle vorgezeigt, kleine Kreise = einzelne Hausaufgaben.
+/// Wer bis zum Ende des Fälligkeitstags nicht vorgezeigt hat, bekommt automatisch „Hausaufgabe vergessen“.
 struct HausaufgabenKacheln: View {
     @EnvironmentObject private var store: SyncStore
     let klasse: Klasse
+    @AppStorage("v2.haUebersicht") private var uebersicht = false
 
     /// Hausaufgaben des letzten Fälligkeitstags bis heute (höchstens eine Woche zurück).
     private var faellige: [Hausaufgabe] {
@@ -196,49 +199,57 @@ struct HausaufgabenKacheln: View {
         return alle.filter { Tag.gleich($0.faellig, tag) }.sorted { ($0.fach, $0.text) < ($1.fach, $1.text) }
     }
 
+    private var alle: [Hausaufgabe] {
+        store.doc.hausaufgaben.aktiv.filter { $0.klasse == klasse.id }.sorted { $0.faellig > $1.faellig }
+    }
+
     var body: some View {
-        let has = faellige
+        let has = uebersicht ? alle : faellige
         let kinder = klasse.schuelerSortiert
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                Picker("Anzeige", selection: $uebersicht) {
+                    Text("Fällig").tag(false)
+                    Text("Übersicht").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 320)
                 if kinder.isEmpty {
                     ContentUnavailableView("Noch keine Schüler", systemImage: "person.crop.circle.badge.plus",
                                            description: Text("Trage die Schülerinnen und Schüler unter Klassen → \(klasse.name) ein."))
                         .padding(.top, 40)
                 } else if has.isEmpty {
-                    Label("Keine fälligen Hausaufgaben in der letzten Woche. Mit + trägst du eine ein.", systemImage: "info.circle")
+                    Label(uebersicht ? "Für diese Klasse gibt es noch keine Hausaufgaben. Mit + trägst du eine ein."
+                                     : "Keine fälligen Hausaufgaben in der letzten Woche. Mit + trägst du eine ein.", systemImage: "info.circle")
                         .foregroundStyle(.secondary)
                 } else {
                     leiste(has, kinder)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 210, maximum: 320), spacing: 12)], spacing: 12) {
                     ForEach(kinder) { s in
-                        SchuelerKachel(s: s, kontrollen: has)
+                        SchuelerKachel(s: s, kontrollen: has, mitDatum: uebersicht)
                             .onTapGesture { if !has.isEmpty { store.alleUmschalten(has.map(\.id), s.id) } }
                     }
                 }
             }
             .padding()
         }
+        .onAppear { store.vergesseneNachtragen() }
     }
 
     private func leiste(_ has: [Hausaufgabe], _ kinder: [Schueler]) -> some View {
         let fertig = kinder.filter { s in has.allSatisfy { $0.vorgezeigt?[s.id.uuidString] == true } }.count
-        let abgeschlossen = has.allSatisfy { $0.kontrolliert == true }
         return HStack(spacing: 12) {
             Image(systemName: "checklist.checked").font(.title2).foregroundStyle(Color.accentColor)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Fällig \(Tag.relativ(has[0].faellig)): " + has.map { "\($0.fach) – \($0.text)" }.joined(separator: " · "))
+                Text(uebersicht ? "Alle \(has.count) Hausaufgaben der Klasse \(klasse.name)"
+                     : "Fällig \(Tag.relativ(has[0].faellig)): " + has.map { "\($0.fach) – \($0.text)" }.joined(separator: " · "))
                     .font(.headline).lineLimit(2)
                 Text("\(fertig) von \(kinder.count) vollständig · großer Kreis = alles vorgezeigt, kleiner Kreis = einzelne Hausaufgabe")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer()
-            Button(abgeschlossen ? "Erneut abschließen" : "Abschließen") {
-                for h in has { store.haKontrolleAbschliessen(h.id, schueler: kinder) }
-            }
-            .buttonStyle(.borderedProminent)
-            .help("Wer nicht vorgezeigt hat, bekommt „Hausaufgabe vergessen“")
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.accentColor.opacity(0.10)))
