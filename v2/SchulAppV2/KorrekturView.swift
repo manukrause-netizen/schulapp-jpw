@@ -85,7 +85,7 @@ struct KorrekturView: View {
             }
         } else if klassen.isEmpty {
             ContentUnavailableView("Keine Schüler-Ordner", systemImage: "person.3",
-                                   description: Text("Im ByCS-Drive gibt es keine Schüler-Spaces („Klasse – Name“). Lege sie mit dem Austeiltool an."))
+                                   description: Text("Im ByCS-Drive gibt es keine Schüler-Spaces („Klasse – Name“). Lege sie unter Austeilen → „Schüler anlegen“ an."))
         } else {
             Form {
                 Section {

@@ -1,7 +1,7 @@
 import SwiftUI
 import WebKit
 
-/// ByCS-Drive in der App: Anmeldung bleibt erhalten, „Austeilen“ startet das Austeiltool aus Version 1.
+/// ByCS-Drive in der App: Anmeldung bleibt erhalten; Austeilen und Korrigieren laufen über die Anmeldung dieser Seite.
 @MainActor
 final class DriveBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
     static let shared = DriveBrowser()
@@ -13,12 +13,6 @@ final class DriveBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUI
     @Published var laedt = false
     @Published var titel = "ByCS-Drive"
     private var geladen = false
-
-    /// Code des Austeiltools (früher das Lesezeichen „Austeilen“), liegt als Austeiltool.js in der App.
-    static let austeilSkript: String? = {
-        guard let url = Bundle.main.url(forResource: "Austeiltool", withExtension: "js") else { return nil }
-        return try? String(contentsOf: url, encoding: .utf8)
-    }()
 
     override init() {
         let config = WKWebViewConfiguration()
@@ -39,11 +33,6 @@ final class DriveBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUI
     }
 
     func heim() { webView.load(URLRequest(url: Self.start)) }
-
-    func austeilen() {
-        guard let skript = Self.austeilSkript else { return }
-        webView.evaluateJavaScript(skript) { _, _ in }
-    }
 
     /// Anmeldetoken der Drive-Seite (für das Korrigieren), nil wenn nicht angemeldet.
     func token() async -> String? {
@@ -124,6 +113,7 @@ struct DriveWebView: UIViewRepresentable {
 struct DriveView: View {
     @ObservedObject private var browser = DriveBrowser.shared
     @State private var korrigieren = false
+    @State private var austeilen = false
 
     var body: some View {
         DriveWebView(browser: browser)
@@ -139,10 +129,10 @@ struct DriveView: View {
                 ToolbarItemGroup {
                     Button { browser.heim() } label: { Label("Mein Drive", systemImage: "house") }
                     Button { browser.webView.reload() } label: { Label("Neu laden", systemImage: "arrow.clockwise") }
-                    Button { browser.austeilen() } label: {
+                    Button { austeilen = true } label: {
                         Label("Austeilen", systemImage: "square.and.arrow.up.on.square")
                     }
-                    .help("Austeiltool öffnen: Ordner anlegen, Dateien austeilen, Abgaben prüfen")
+                    .help("Dateien an eine Klasse austeilen, Ordner und Schüler-Spaces anlegen")
                     Button { korrigieren = true } label: {
                         Label("Korrigieren", systemImage: "pencil.and.scribble")
                     }
@@ -151,8 +141,10 @@ struct DriveView: View {
             }
             #if os(macOS)
             .sheet(isPresented: $korrigieren) { KorrekturView() }
+            .sheet(isPresented: $austeilen) { AusteilenView() }
             #else
             .fullScreenCover(isPresented: $korrigieren) { KorrekturView() }
+            .fullScreenCover(isPresented: $austeilen) { AusteilenView() }
             #endif
     }
 }

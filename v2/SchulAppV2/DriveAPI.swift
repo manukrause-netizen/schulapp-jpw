@@ -6,7 +6,7 @@ struct DriveSpace: Identifiable, Hashable {
     let name: String
     let dav: String
 
-    /// Schüler-Spaces heißen „Klasse – Name“ (wie beim Austeiltool).
+    /// Schüler-Spaces heißen „Klasse – Name“ (wie im Austeiltool aus Version 1).
     static let trenner = " – "
     var klasse: String? { name.contains(Self.trenner) ? name.components(separatedBy: Self.trenner).first : nil }
     var schueler: String {
@@ -138,5 +138,125 @@ final class PropfindParser: NSObject, XMLParserDelegate {
         default: break
         }
         text = ""
+    }
+}
+
+/// Person oder Gruppe aus der Benutzersuche von ByCS-Drive.
+struct DrivePerson: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let gruppe: Bool
+}
+
+// MARK: - Austeilen: Ordner, eigener Drive, Schüler-Spaces anlegen
+
+extension DriveAPI {
+    /// Graph-Aufruf mit JSON-Antwort.
+    static func json(_ pfad: String, methode: String = "GET", body: [String: Any]? = nil,
+                     erlaubt: [Int] = []) async throws -> ([String: Any], Int) {
+        let daten = try body.map { try JSONSerialization.data(withJSONObject: $0) }
+        let (d, h) = try await anfrage(URL(string: basis + pfad)!, methode: methode,
+                                       header: body == nil ? [:] : ["Content-Type": "application/json"],
+                                       body: daten, erlaubt: erlaubt)
+        let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] ?? [:]
+        return (j, h.statusCode)
+    }
+
+    /// Der persönliche Bereich „Mein ByCS-Drive“.
+    static func persoenlich() async throws -> DriveSpace {
+        let (j, _) = try await json("/graph/v1.0/me/drives")
+        for w in j["value"] as? [[String: Any]] ?? [] {
+            guard w["driveType"] as? String == "personal", let id = w["id"] as? String,
+                  let root = w["root"] as? [String: Any], var dav = root["webDavUrl"] as? String else { continue }
+            while dav.hasSuffix("/") { dav.removeLast() }
+            return DriveSpace(id: id, name: "Mein ByCS-Drive", dav: dav)
+        }
+        throw DriveFehler.http(404, "Persönlicher Drive nicht gefunden.")
+    }
+
+    /// Legt alle fehlenden Ordner eines Pfads an; gibt die Zahl der neuen Ordner zurück.
+    @discardableResult
+    static func ordnerAnlegen(_ s: DriveSpace, _ pfad: String) async throws -> Int {
+        var neu = 0, bisher: [String] = []
+        for teil in pfad.split(separator: "/") {
+            bisher.append(String(teil))
+            let (_, h) = try await anfrage(url(s, bisher.joined(separator: "/")), methode: "MKCOL", erlaubt: [405])
+            if h.statusCode != 405 { neu += 1 }
+        }
+        return neu
+    }
+
+    private static func q(_ text: String) -> String {
+        text.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? text
+    }
+
+    /// Sucht Personen und Gruppen (z. B. Klassengruppen) im ByCS-Verzeichnis.
+    static func suche(_ text: String) async throws -> [DrivePerson] {
+        let s = q("\"\(text)\"")
+        async let n = json("/graph/v1.0/users?$search=\(s)")
+        async let g = json("/graph/v1.0/groups?$search=\(s)")
+        func liste(_ j: [String: Any], gruppe: Bool) -> [DrivePerson] {
+            (j["value"] as? [[String: Any]] ?? []).compactMap { w in
+                guard let id = w["id"] as? String else { return nil }
+                return DrivePerson(id: id, name: w["displayName"] as? String ?? id, gruppe: gruppe)
+            }
+        }
+        let (gruppen, _) = try await g
+        let (nutzer, _) = try await n
+        return Array((liste(gruppen, gruppe: true) + liste(nutzer, gruppe: false)).prefix(30))
+    }
+
+    static func mitglieder(gruppe id: String) async throws -> [DrivePerson] {
+        let (j, _) = try await json("/graph/v1.0/groups/\(id)?$expand=members")
+        return (j["members"] as? [[String: Any]] ?? []).compactMap { w in
+            guard let id = w["id"] as? String else { return nil }
+            return DrivePerson(id: id, name: w["displayName"] as? String ?? id, gruppe: false)
+        }
+    }
+
+    /// Neuer Projekt-Space; gibt seine ID zurück.
+    static func spaceAnlegen(_ name: String) async throws -> String {
+        let (j, _) = try await json("/graph/v1.0/drives", methode: "POST", body: ["name": name, "driveType": "project"])
+        guard let id = j["id"] as? String else { throw DriveFehler.http(0, "Space wurde nicht angelegt.") }
+        return id
+    }
+
+    /// Rollen-IDs „Kann bearbeiten“ von oCIS.
+    private static let bearbeitenRollen = ["3284f2d5-0070-4ad8-ac40-c247f7c1fb27", "58c63c02-1d89-4572-916a-870abc5a1b7d"]
+
+    /// Gibt dem Schüler Bearbeitungsrechte in seinem Space (wie im Austeiltool aus Version 1).
+    static func freigeben(drive: String, nutzer: String) async throws {
+        func rechte() async -> [String: Any] {
+            (try? await json("/graph/v1beta1/drives/\(drive)/root/permissions").0) ?? [:]
+        }
+        func hat(_ j: [String: Any]) -> Bool {
+            (j["value"] as? [[String: Any]] ?? []).contains { p in
+                ((p["grantedToV2"] as? [String: Any])?["user"] as? [String: Any])?["id"] as? String == nutzer
+            }
+        }
+        let jetzt = await rechte()
+        if hat(jetzt) { return }
+        let erlaubt = jetzt["@libre.graph.permissions.roles.allowedValues"] as? [[String: Any]] ?? []
+        let ids = erlaubt.compactMap { $0["id"] as? String }
+        var kandidaten = bearbeitenRollen.filter { ids.contains($0) }
+        for r in erlaubt {
+            let name = r["displayName"] as? String ?? "", text = name + (r["description"] as? String ?? "")
+            if text.range(of: "edit|bearbeit", options: [.regularExpression, .caseInsensitive]) != nil,
+               name.range(of: "manag|verwalt", options: [.regularExpression, .caseInsensitive]) == nil,
+               let id = r["id"] as? String { kandidaten.append(id) }
+        }
+        if erlaubt.isEmpty { kandidaten += bearbeitenRollen }
+        var grund = "keine passende Rolle"
+        var gesehen = Set<String>()
+        for rolle in kandidaten where gesehen.insert(rolle).inserted {
+            let body: [String: Any] = ["recipients": [["objectId": nutzer, "@libre.graph.recipient.type": "user"]],
+                                       "roles": [rolle]]
+            let (j, code) = try await json("/graph/v1beta1/drives/\(drive)/root/invite", methode: "POST", body: body,
+                                           erlaubt: [400, 403, 409])
+            if (200..<300).contains(code) || code == 409 { return }
+            if hat(await rechte()) { return }
+            grund = "\(code) " + (((j["error"] as? [String: Any])?["message"] as? String) ?? "")
+        }
+        throw DriveFehler.http(0, "Berechtigung abgelehnt: " + grund)
     }
 }
