@@ -171,19 +171,19 @@ struct NotenTabelle {
     func csv() -> String {
         func feld(_ s: String) -> String { s.contains(";") || s.contains("\"") ? "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : s }
         let df = Date.FormatStyle().day(.twoDigits).month(.twoDigits).year()
-        var kopf = ["Nachname", "Vorname", "Besonderheiten"]
+        var kopf = ["Nachname", "Vorname", "Besonderheiten", "Einzelnoten"]
         kopf += nachweise.map { "\($0.art.rawValue) \(Note.gewichtText($0.gewicht ?? $0.art.gewicht(probe: probe))) \($0.datum.formatted(df))" + ($0.thema.isEmpty ? "" : " " + $0.thema) }
-        kopf += ["Einzelnoten", "Schnitt"]
+        kopf += ["Schnitt"]
         var zeilen = [kopf.map(feld).joined(separator: ";")]
         for s in schueler {
-            var z = [s.nachname, s.vorname, s.kuerzel.joined(separator: " ")]
+            var z = [s.nachname, s.vorname, s.kuerzel.joined(separator: " "), Self.einzelText(einzel(s))]
             z += nachweise.map { note($0, s).map { "\($0.note)" } ?? "" }
-            z += [Self.einzelText(einzel(s)), schnitt(s).map { Self.zahl($0) } ?? ""]
+            z += [schnitt(s).map { Self.zahl($0) } ?? ""]
             zeilen.append(z.map(feld).joined(separator: ";"))
         }
-        var ks = ["Klassenschnitt", "", ""]
+        var ks = ["Klassenschnitt", "", "", ""]
         ks += nachweise.map { klassenschnitt($0).map { Self.zahl($0) } ?? "" }
-        ks += ["", ""]
+        ks += [""]
         zeilen.append(ks.joined(separator: ";"))
         return "\u{FEFF}" + zeilen.joined(separator: "\r\n") + "\r\n"
     }
@@ -237,7 +237,7 @@ struct NotenVerwaltungView: View {
     @State private var csvExport = false
 
     private let nameBreite: CGFloat = 190
-    private let zelle: CGFloat = 54
+    private let zelle: CGFloat = 80
 
     private var klassen: [Klasse] {
         store.doc.klassen.aktiv.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -326,76 +326,91 @@ struct NotenVerwaltungView: View {
     }
 
     private func tabelle(_ t: NotenTabelle) -> some View {
-        ScrollView([.horizontal, .vertical]) {
-            Grid(alignment: .center, horizontalSpacing: 0, verticalSpacing: 0) {
-                // Kopf
-                GridRow {
-                    Text("Name").font(.caption.weight(.semibold)).frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
-                    ForEach(t.nachweise) { nw in
-                        Button { istNeu = false; bearbeiten = nw } label: {
-                            VStack(spacing: 1) {
-                                Text(nw.art.kurz + " ×" + NotenTabelle.faktorText(nw.gewicht ?? nw.art.gewicht(probe: t.probe))).font(.caption.weight(.bold))
-                                Text(NotenTabelle.datum(nw.datum)).font(.caption2.monospacedDigit())
-                            }
-                            .frame(width: zelle - 4, height: 36)
-                            .background(RoundedRectangle(cornerRadius: 6).fill(nw.art == .probe ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.12)))
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .help(nw.art.rawValue + (nw.thema.isEmpty ? "" : ": " + nw.thema))
-                        .frame(width: zelle)
+        GeometryReader { geo in
+            ScrollView([.horizontal, .vertical]) {
+                VStack(alignment: .leading, spacing: 0) {
+                    raster(t)
+                    if t.nachweise.isEmpty {
+                        Text("Lege mit „+ Leistungsnachweis“ die erste Probe, Kurzprobe oder mündliche Note für die ganze Klasse an. Einzelne Noten trägst du in der Spalte „Einzeln“ ein.")
+                            .font(.callout).foregroundStyle(.secondary).padding()
                     }
-                    Text("Einzeln").font(.caption.weight(.semibold)).frame(width: 90)
-                    Text("Ø").font(.caption.weight(.semibold)).frame(width: zelle)
+                    Text("Gewichtung steht im Spaltenkopf (×2 = 2-fach) und wird beim Eintragen festgelegt. Standard: Probe \(t.probe)-fach, Kurzprobe und Mündlich 1-fach, Sonstiges 0,5-fach. Spaltenkopf antippen zum Bearbeiten, Notenspiegel und Löschen.")
+                        .font(.caption).foregroundStyle(.secondary).padding(.horizontal)
+                        .frame(maxWidth: 700, alignment: .leading)
                 }
-                .padding(.vertical, 6)
-                Divider().gridCellUnsizedAxes(.horizontal)
-                ForEach(Array(t.schueler.enumerated()), id: \.element.id) { i, s in
-                    GridRow {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("\(s.nachname), \(s.vorname)").lineLimit(1)
-                            if !s.kuerzel.isEmpty {
-                                Text(s.kuerzel.joined(separator: " · ")).font(.caption2.weight(.semibold)).foregroundStyle(.orange)
-                                    .help(Schueler.kuerzelLegende)
-                            }
-                        }
-                        .frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
-                        ForEach(t.nachweise) { nw in notenZelle(t, nw, s) }
-                        Button { einzel = s } label: {
-                            Text(t.einzel(s).isEmpty ? "+" : NotenTabelle.einzelText(t.einzel(s)))
-                                .font(.callout.monospacedDigit()).lineLimit(1)
-                                .foregroundStyle(t.einzel(s).isEmpty ? Color.secondary : Color.primary)
-                                .frame(width: 86, height: 34).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .frame(width: 90)
-                        let sn = t.schnitt(s)
-                        Text(NotenTabelle.zahl(sn)).font(.callout.monospacedDigit().weight(.semibold))
-                            .foregroundStyle((sn ?? 0) > 4.5 ? Color.red : Color.primary)
-                            .frame(width: zelle)
-                    }
-                    .padding(.vertical, 3)
-                    .background(i % 2 == 1 ? Color.secondary.opacity(0.06) : Color.clear)
-                }
-                Divider().gridCellUnsizedAxes(.horizontal)
-                GridRow {
-                    Text("Klassenschnitt").font(.caption.weight(.semibold)).frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
-                    ForEach(t.nachweise) { nw in
-                        Text(NotenTabelle.zahl(t.klassenschnitt(nw))).font(.caption.monospacedDigit()).frame(width: zelle)
-                    }
-                    Text("").frame(width: 90)
-                    Text("").frame(width: zelle)
-                }
-                .padding(.vertical, 6)
+                .frame(minWidth: geo.size.width, alignment: .leading)
             }
-            .padding(.bottom)
-            if t.nachweise.isEmpty {
-                Text("Lege mit „+ Leistungsnachweis“ die erste Probe, Kurzprobe oder mündliche Note für die ganze Klasse an. Einzelne Noten trägst du in der Spalte „Einzeln“ ein.")
-                    .font(.callout).foregroundStyle(.secondary).padding()
-            }
-            Text("Gewichtung steht im Spaltenkopf (×2 = 2-fach) und wird beim Eintragen festgelegt. Standard: Probe \(t.probe)-fach, Kurzprobe und Mündlich 1-fach, Sonstiges 0,5-fach. Spaltenkopf antippen zum Bearbeiten, Notenspiegel und Löschen.")
-                .font(.caption).foregroundStyle(.secondary).padding(.horizontal)
         }
+    }
+
+    private func raster(_ t: NotenTabelle) -> some View {
+        Grid(alignment: .center, horizontalSpacing: 0, verticalSpacing: 0) {
+            // Kopf
+            GridRow {
+                Text("Name").font(.caption.weight(.semibold)).frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
+                Text("Einzeln").font(.caption.weight(.semibold)).frame(width: 90)
+                ForEach(t.nachweise) { nw in
+                    Button { istNeu = false; bearbeiten = nw } label: {
+                        VStack(spacing: 1) {
+                            Text(nw.art.kurz + " ×" + NotenTabelle.faktorText(nw.gewicht ?? nw.art.gewicht(probe: t.probe))).font(.caption.weight(.bold))
+                            Text(NotenTabelle.datum(nw.datum)).font(.caption2.monospacedDigit())
+                            if !nw.thema.isEmpty {
+                                Text(nw.thema).font(.caption2).lineLimit(2).multilineTextAlignment(.center)
+                                    .minimumScaleFactor(0.8)
+                            }
+                        }
+                        .padding(.horizontal, 3)
+                        .frame(width: zelle - 4, height: 58)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(nw.art == .probe ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.12)))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(nw.art.rawValue + (nw.thema.isEmpty ? "" : ": " + nw.thema))
+                    .frame(width: zelle)
+                }
+                Text("Ø").font(.caption.weight(.semibold)).frame(width: 60)
+            }
+            .padding(.vertical, 6)
+            Divider().gridCellUnsizedAxes(.horizontal)
+            ForEach(Array(t.schueler.enumerated()), id: \.element.id) { i, s in
+                GridRow {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("\(s.nachname), \(s.vorname)").lineLimit(1)
+                        if !s.kuerzel.isEmpty {
+                            Text(s.kuerzel.joined(separator: " · ")).font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                                .help(Schueler.kuerzelLegende)
+                        }
+                    }
+                    .frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
+                    Button { einzel = s } label: {
+                        Text(t.einzel(s).isEmpty ? "+" : NotenTabelle.einzelText(t.einzel(s)))
+                            .font(.callout.monospacedDigit()).lineLimit(1)
+                            .foregroundStyle(t.einzel(s).isEmpty ? Color.secondary : Color.primary)
+                            .frame(width: 86, height: 34).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .frame(width: 90)
+                    ForEach(t.nachweise) { nw in notenZelle(t, nw, s) }
+                    let sn = t.schnitt(s)
+                    Text(NotenTabelle.zahl(sn)).font(.callout.monospacedDigit().weight(.semibold))
+                        .foregroundStyle((sn ?? 0) > 4.5 ? Color.red : Color.primary)
+                        .frame(width: 60)
+                }
+                .padding(.vertical, 3)
+                .background(i % 2 == 1 ? Color.secondary.opacity(0.06) : Color.clear)
+            }
+            Divider().gridCellUnsizedAxes(.horizontal)
+            GridRow {
+                Text("Klassenschnitt").font(.caption.weight(.semibold)).frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
+                Text("").frame(width: 90)
+                ForEach(t.nachweise) { nw in
+                    Text(NotenTabelle.zahl(t.klassenschnitt(nw))).font(.caption.monospacedDigit()).frame(width: zelle)
+                }
+                Text("").frame(width: 60)
+            }
+            .padding(.vertical, 6)
+        }
+        .padding(.bottom)
     }
 
     private func notenZelle(_ t: NotenTabelle, _ nw: Leistungsnachweis, _ s: Schueler) -> some View {
@@ -627,14 +642,17 @@ struct NotenlisteSeite: View {
             Grid(alignment: .center, horizontalSpacing: 0, verticalSpacing: 0) {
                 GridRow {
                     Text("Name").font(.system(size: schrift, weight: .bold)).frame(width: 170, alignment: .leading)
+                    Text("Einzeln").font(.system(size: schrift, weight: .bold)).frame(width: 70)
                     ForEach(t.nachweise) { nw in
                         VStack(spacing: 0) {
                             Text(nw.art.kurz + " ×" + NotenTabelle.faktorText(nw.gewicht ?? nw.art.gewicht(probe: t.probe))).font(.system(size: schrift, weight: .bold))
                             Text(NotenTabelle.datum(nw.datum)).font(.system(size: 7))
+                            if !nw.thema.isEmpty {
+                                Text(nw.thema).font(.system(size: 6)).lineLimit(2).multilineTextAlignment(.center)
+                            }
                         }
                         .frame(width: zelle)
                     }
-                    Text("Einzeln").font(.system(size: schrift, weight: .bold)).frame(width: 70)
                     Text("Ø").font(.system(size: schrift, weight: .bold)).frame(width: 40)
                 }
                 .padding(.vertical, 3)
@@ -646,10 +664,10 @@ struct NotenlisteSeite: View {
                             if !s.kuerzel.isEmpty { Text(s.kuerzel.joined(separator: " ")).font(.system(size: 7, weight: .semibold)).foregroundStyle(.orange) }
                         }
                         .font(.system(size: schrift)).frame(width: 170, alignment: .leading)
+                        Text(NotenTabelle.einzelText(t.einzel(s))).font(.system(size: 8)).lineLimit(1).frame(width: 70)
                         ForEach(t.nachweise) { nw in
                             Text(t.note(nw, s).map { "\($0.note)" } ?? "").font(.system(size: schrift)).frame(width: zelle)
                         }
-                        Text(NotenTabelle.einzelText(t.einzel(s))).font(.system(size: 8)).lineLimit(1).frame(width: 70)
                         Text(t.schnitt(s).map { NotenTabelle.zahl($0) } ?? "").font(.system(size: schrift, weight: .semibold)).frame(width: 40)
                     }
                     .frame(height: 16)
@@ -659,10 +677,10 @@ struct NotenlisteSeite: View {
                     Rectangle().fill(.black).frame(height: 0.8).gridCellUnsizedAxes(.horizontal)
                     GridRow {
                         Text("Klassenschnitt").font(.system(size: schrift, weight: .bold)).frame(width: 170, alignment: .leading)
+                        Text("").frame(width: 70)
                         ForEach(t.nachweise) { nw in
                             Text(t.klassenschnitt(nw).map { NotenTabelle.zahl($0) } ?? "").font(.system(size: 7.5)).frame(width: zelle)
                         }
-                        Text("").frame(width: 70)
                         Text("").frame(width: 40)
                     }
                     .padding(.vertical, 3)
