@@ -159,7 +159,7 @@ struct SchuelerModulView: View {
                                                description: Text("Trage die Schülerinnen und Schüler unter Klassen → \(k.name) ein (einzeln, als Liste oder aus einer Datei)."))
                             .padding(.top, 40)
                     }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 10)], spacing: 10) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 210, maximum: 320), spacing: 12)], spacing: 12) {
                         ForEach(k.schuelerSortiert) { s in
                             Button { auswahl = s } label: { SchuelerKachel(s: s) }
                                 .buttonStyle(.plain)
@@ -195,33 +195,71 @@ struct SchuelerModulView: View {
 
 /// Kleine Kachel mit Initialen, Name und Hinweisen.
 struct SchuelerKachel: View {
+    @EnvironmentObject private var store: SyncStore
     let s: Schueler
 
     private var initialen: String {
         (s.vorname.prefix(1) + s.nachname.prefix(1)).uppercased()
     }
 
+    /// Vergessene Hausaufgaben, deren Abgabe höchstens einen Unterrichtstag zurückliegt (heute oder letzter Schultag):
+    /// Diese müssen nachgereicht werden.
+    private var nachreichen: [SchuelerEintrag] {
+        let heute = Tag.start(Date())
+        let ab = Schuljahr.vorherigerSchultag(vor: heute)
+        return store.doc.schuelerEintraege.aktiv
+            .filter { $0.schueler == s.id && $0.art == .hausaufgabe && $0.datum >= ab && $0.datum <= heute }
+            .sorted { $0.datum < $1.datum }
+    }
+
+    private var vergessenGesamt: Int {
+        let ab = Schuljahr.beginn
+        return store.doc.schuelerEintraege.aktiv.filter { $0.schueler == s.id && $0.art == .hausaufgabe && $0.datum >= ab }.count
+    }
+
     var body: some View {
-        HStack(spacing: 10) {
-            Text(initialen)
-                .font(.subheadline.bold())
-                .foregroundStyle(.white)
-                .frame(width: 36, height: 36)
-                .background(Circle().fill(Color.accentColor.opacity(0.85)))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(s.vorname).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text(s.nachname).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        let offen = nachreichen
+        let gesamt = vergessenGesamt
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                Text(initialen)
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .frame(width: 46, height: 46)
+                    .background(Circle().fill(Color.accentColor.opacity(0.85)))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(s.vorname).font(.headline).lineLimit(1)
+                    Text(s.nachname).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
             if !s.kuerzel.isEmpty {
                 Text(s.kuerzel.joined(separator: " · "))
-                    .font(.caption2.weight(.semibold)).foregroundStyle(.orange).lineLimit(1)
+                    .font(.caption.weight(.semibold)).foregroundStyle(.orange).lineLimit(1)
                     .help(s.kurzinfo.joined(separator: " · "))
             }
+            if !offen.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(offen) { e in
+                        Label("HA nachreichen: " + (e.fach.isEmpty ? "" : e.fach + " ")
+                              + "(" + e.datum.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "de_DE"))) + ")",
+                              systemImage: "book.closed")
+                            .font(.caption.weight(.semibold)).foregroundStyle(.red).lineLimit(1)
+                    }
+                }
+                .padding(6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.red.opacity(0.08)))
+            }
+            Spacer(minLength: 0)
+            if gesamt > 0 {
+                Text("\(gesamt)× Hausaufgabe vergessen (Schuljahr)").font(.caption2).foregroundStyle(.secondary)
+            }
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, minHeight: 56)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.background.secondary))
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.background.secondary))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(offen.isEmpty ? Color.clear : Color.red.opacity(0.5), lineWidth: 1.5))
         .contentShape(Rectangle())
     }
 }
@@ -242,7 +280,7 @@ struct SchuelerUebersicht: View {
                 if let s {
                     Section {
                         HStack(spacing: 14) {
-                            SchuelerKachel(s: s).frame(maxWidth: 260)
+                            SchuelerKachel(s: s).frame(maxWidth: 320)
                             Spacer()
                         }
                         .listRowBackground(Color.clear)

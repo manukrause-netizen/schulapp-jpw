@@ -70,6 +70,13 @@ enum Schuljahr {
         return ferien.first { $0.bis >= t }
     }
 
+    /// Letzter Schultag vor `tag`.
+    static func vorherigerSchultag(vor tag: Date) -> Date {
+        var d = Tag.plus(Tag.start(tag), -1)
+        for _ in 0..<60 where !istSchultag(d) { d = Tag.plus(d, -1) }
+        return d
+    }
+
     /// Nächster Schultag nach `tag`.
     static func naechsterSchultag(nach tag: Date) -> Date {
         var d = Tag.plus(tag, 1)
