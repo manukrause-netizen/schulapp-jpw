@@ -5,8 +5,9 @@ struct HausaufgabenView: View {
     @State private var filter: UUID?
     @State private var bearbeiten: Hausaufgabe?
     @State private var alteZeigen = false
-    /// Nur noch Kachelansicht (Manu 12.12.); die Liste bleibt im Code, ist aber nicht mehr wählbar.
+    /// Kachelansicht zum Abhaken; „Übersicht“ = Liste aller Hausaufgaben der Klasse, unabhängig vom Abgabedatum.
     private let ansicht = "kacheln"
+    @AppStorage("v2.haUebersicht") private var uebersicht = false
     @AppStorage("v2.haKlasse") private var kachelKlasse = ""
 
     private var klasseFuerKacheln: Klasse? {
@@ -14,26 +15,41 @@ struct HausaufgabenView: View {
     }
 
     private var liste: [Hausaufgabe] {
-        let heute = Tag.start(Date())
+        let k = klasseFuerKacheln?.id
         return store.doc.hausaufgaben.aktiv
-            .filter { filter == nil || $0.klasse == filter }
-            .filter { alteZeigen || $0.faellig >= Tag.plus(heute, -7) }
-            .sorted { $0.faellig < $1.faellig }
+            .filter { $0.klasse == k }
+            .sorted { $0.faellig > $1.faellig }
     }
 
     private var gruppen: [(tag: Date, eintraege: [Hausaufgabe])] {
         Dictionary(grouping: liste) { Tag.start($0.faellig) }
             .map { ($0.key, $0.value) }
-            .sorted { $0.tag < $1.tag }
+            .sorted { $0.tag > $1.tag }
+    }
+
+    private var auswahl: some View {
+        Picker("Anzeige", selection: $uebersicht) {
+            Text("Fällig").tag(false)
+            Text("Übersicht").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .frame(maxWidth: 320)
+        .padding(.vertical, 10)
     }
 
     var body: some View {
         Group {
             if store.klassen.isEmpty {
                 KeineKlassenHinweis()
-            } else if ansicht == "kacheln", let k = klasseFuerKacheln {
-                HausaufgabenKacheln(klasse: k)
+            } else if !uebersicht, let k = klasseFuerKacheln {
+                VStack(spacing: 0) {
+                    auswahl
+                    HausaufgabenKacheln(klasse: k)
+                }
             } else {
+                VStack(spacing: 0) {
+                auswahl
                 List {
                     if liste.isEmpty {
                         ContentUnavailableView("Keine Hausaufgaben", systemImage: "pencil.and.list.clipboard",
@@ -44,6 +60,8 @@ struct HausaufgabenView: View {
                             ForEach(g.eintraege) { h in zeile(h) }
                         }
                     }
+                }
+                .scrollIndicators(.visible)
                 }
             }
         }
@@ -189,8 +207,6 @@ struct HausaufgabeBearbeiten: View {
 struct HausaufgabenKacheln: View {
     @EnvironmentObject private var store: SyncStore
     let klasse: Klasse
-    @AppStorage("v2.haUebersicht") private var uebersicht = false
-
     /// Hausaufgaben des letzten Fälligkeitstags bis heute (höchstens eine Woche zurück).
     private var faellige: [Hausaufgabe] {
         let heute = Tag.start(Date())
@@ -199,36 +215,24 @@ struct HausaufgabenKacheln: View {
         return alle.filter { Tag.gleich($0.faellig, tag) }.sorted { ($0.fach, $0.text) < ($1.fach, $1.text) }
     }
 
-    private var alle: [Hausaufgabe] {
-        store.doc.hausaufgaben.aktiv.filter { $0.klasse == klasse.id }.sorted { $0.faellig > $1.faellig }
-    }
-
     var body: some View {
-        let has = uebersicht ? alle : faellige
+        let has = faellige
         let kinder = klasse.schuelerSortiert
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Picker("Anzeige", selection: $uebersicht) {
-                    Text("Fällig").tag(false)
-                    Text("Übersicht").tag(true)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(maxWidth: 320)
                 if kinder.isEmpty {
                     ContentUnavailableView("Noch keine Schüler", systemImage: "person.crop.circle.badge.plus",
                                            description: Text("Trage die Schülerinnen und Schüler unter Klassen → \(klasse.name) ein."))
                         .padding(.top, 40)
                 } else if has.isEmpty {
-                    Label(uebersicht ? "Für diese Klasse gibt es noch keine Hausaufgaben. Mit + trägst du eine ein."
-                                     : "Keine fälligen Hausaufgaben in der letzten Woche. Mit + trägst du eine ein.", systemImage: "info.circle")
+                    Label("Keine fälligen Hausaufgaben in der letzten Woche. Mit + trägst du eine ein.", systemImage: "info.circle")
                         .foregroundStyle(.secondary)
                 } else {
                     leiste(has, kinder)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 210, maximum: 320), spacing: 12)], spacing: 12) {
                     ForEach(kinder) { s in
-                        SchuelerKachel(s: s, kontrollen: has, mitDatum: uebersicht)
+                        SchuelerKachel(s: s, kontrollen: has)
                             .onTapGesture { if !has.isEmpty { store.alleUmschalten(has.map(\.id), s.id) } }
                     }
                 }
@@ -243,8 +247,7 @@ struct HausaufgabenKacheln: View {
         return HStack(spacing: 12) {
             Image(systemName: "checklist.checked").font(.title2).foregroundStyle(Color.accentColor)
             VStack(alignment: .leading, spacing: 2) {
-                Text(uebersicht ? "Alle \(has.count) Hausaufgaben der Klasse \(klasse.name)"
-                     : "Fällig \(Tag.relativ(has[0].faellig)): " + has.map { "\($0.fach) – \($0.text)" }.joined(separator: " · "))
+                Text("Fällig \(Tag.relativ(has[0].faellig)): " + has.map { "\($0.fach) – \($0.text)" }.joined(separator: " · "))
                     .font(.headline).lineLimit(2)
                 Text("\(fertig) von \(kinder.count) vollständig · großer Kreis = alles vorgezeigt, kleiner Kreis = einzelne Hausaufgabe")
                     .font(.subheadline).foregroundStyle(.secondary)
