@@ -1,0 +1,34 @@
+# SchulApp Version 2 (native App für iPad und Mac)
+
+Version 2 ist eine reine SwiftUI-App ohne eingebettete Web-App. Ihre Daten liegen als verschlüsselte Sync-Datei im persönlichen ByCS-Drive der Lehrkraft. Version 1 (Web-App und `ios-mac/`) bleibt unverändert und ist im Branch `version-1` gesichert.
+
+Plan: Claude Doc „SchulApp Version 2 – Plan native App“.
+
+## Speicherort: Ordner im ByCS-Drive
+
+ByCS-Drive läuft mit ownCloud Infinite Scale und erlaubt WebDAV nur mit Anmeldung über die ByCS-Seite (Test vom 11.12.2026: App-Passwort → 401). Die App schreibt die Sync-Datei deshalb in einen **Ordner, den die Lehrkraft einmal auswählt**:
+
+- **Mac:** im Ordner des ownCloud-Desktop-Programms, z. B. `~/bycsdrive/Persönlich/SchulApp`
+- **iPad:** in der Dateien-App unter „ByCS Drive“ (App „ByCS Drive“ muss installiert und angemeldet sein)
+
+Die App merkt sich den Ordner als Lesezeichen und braucht kein Passwort fürs ByCS-Drive.
+
+## Stand: Phase 2 – Grundgerüst
+
+- **Einrichtung:** Ordner wählen, Sync-Passwort festlegen (bzw. das vorhandene eingeben, wenn im Ordner schon eine Sync-Datei liegt)
+- **Sync-Datei** `SchulApp.sync`: wird gelesen, entschlüsselt, Eintrag für Eintrag mit dem lokalen Stand zusammengeführt (neuester gewinnt, Löschvermerke) und nur bei Unterschieden zurückgeschrieben. Abgleich beim Start, beim Wechsel in den Hintergrund, 3 Sekunden nach jeder Änderung und alle 5 Minuten; am Mac auch mit ⌘S.
+- **Lokale Kopie** (ebenfalls verschlüsselt) im App-Container, damit die App offline läuft
+- **Einstellungen:** Klassen mit ihren Fächern (LehrplanPLUS Mittelschule), Sync-Status
+- Seitenleiste mit den geplanten Modulen (ab Phase 3)
+
+Datenmodell: `Model.swift` (`SyncDocument`, `Klasse`, `Hausaufgabe`, `Probe`). Neue Felder immer optional lesen, damit ältere App-Versionen die Datei weiter öffnen können.
+
+## Bauen
+
+`v2/SchulAppV2.xcodeproj` in Xcode 16 oder neuer öffnen, Team unter *Signing & Capabilities* wählen, Ziel „My Mac“ oder ein iPad wählen und starten. Die App heißt „SchulApp 2“ (Bundle-ID `de.jpwtheres.schulapp.v2`) und lässt sich neben Version 1 installieren.
+
+Das Projekt nutzt synchronisierte Ordner: Neue Swift-Dateien im Ordner `SchulAppV2/` gehören automatisch zur App, ein Generator-Skript ist nicht nötig.
+
+## Verschlüsselung
+
+AES-256-GCM (CryptoKit), Schlüssel per PBKDF2-SHA256 mit 600.000 Runden aus dem Sync-Passwort. Dateikopf: `SAJ2`, Version, Runden, 16 Byte Salz. Das Sync-Passwort liegt im Schlüsselbund nur auf diesem Gerät; der abgeleitete Schlüssel wird während der Laufzeit zwischengespeichert.

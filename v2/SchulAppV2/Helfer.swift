@@ -1,0 +1,238 @@
+import SwiftUI
+
+extension SyncStore {
+    var klassen: [Klasse] {
+        doc.klassen.aktiv.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    func klasse(_ id: UUID) -> Klasse? { doc.klassen.first { $0.id == id } }
+    func klassenName(_ id: UUID) -> String { klasse(id)?.name ?? "?" }
+
+}
+
+/// Eine Klassenarbeit aus dem Schulmanager. Proben werden nur im Schulmanager eingetragen
+/// (Entscheidung 11.12.2026), damit kein Termin dort fehlt.
+struct ProbenZeile: Identifiable {
+    let id: String
+    let datum: Date
+    let titel: String
+    let klasse: String
+    let detail: String
+    let farbe: Color
+    var mehrereAmTag = false
+}
+
+extension SyncStore {
+    /// Klassenarbeiten aus dem Schulmanager, nach Datum sortiert.
+    /// Mit `jahrgang` nur die Klassenarbeiten dieser Jahrgangsstufe.
+    func probenZeilen(abo: KalenderAbo, jahrgang jg: Int? = nil) -> [ProbenZeile] {
+        let alle = abo.klassenarbeiten(jahrgang: jg)
+        return alle.map { e in
+            let gleich = alle.filter { $0.jahrgang == e.jahrgang && Tag.gleich($0.beginn, e.beginn) }.count
+            return ProbenZeile(id: "sm" + e.id, datum: Tag.start(e.beginn), titel: e.titel,
+                               klasse: e.jahrgang.map { "Jgst. \($0)" } ?? "",
+                               detail: e.ganztags ? "" : e.beginn.formatted(date: .omitted, time: .shortened),
+                               farbe: .red, mehrereAmTag: e.jahrgang != nil && gleich > 1)
+        }.sorted { $0.datum < $1.datum }
+    }
+}
+
+/// Auswahl der Klasse als Dropdown (Projektvorgabe: Auswahlmenüs immer als Dropdown).
+struct KlassePicker: View {
+    @EnvironmentObject private var store: SyncStore
+    @Binding var klasse: UUID?
+    var mitAlle = false
+
+    var body: some View {
+        Picker("Klasse", selection: $klasse) {
+            if mitAlle { Text("Alle Klassen").tag(UUID?.none) }
+            else if klasse == nil { Text("Bitte wählen").tag(UUID?.none) }
+            ForEach(store.klassen) { Text($0.name).tag(UUID?.some($0.id)) }
+        }
+        .pickerStyle(.menu)
+    }
+}
+
+/// Fachauswahl: immer alle Fächer als eine Liste (Entscheidung 11.12.2026).
+struct FachPicker: View {
+    let klasse: UUID?
+    @Binding var fach: String
+    /// Nur Fächer mit Noten (ohne Sprechstunde, Wochenplan, Förderunterricht).
+    var nurMitNoten = false
+
+    var body: some View {
+        let liste = nurMitNoten ? Faecher.mitNoten : Faecher.alle
+        Picker("Fach", selection: $fach) {
+            if fach.isEmpty { Text("Bitte wählen").tag("") }
+            ForEach(liste, id: \.self) { Text($0).tag($0) }
+            if !fach.isEmpty && !liste.contains(fach) { Text(fach).tag(fach) }
+        }
+        .pickerStyle(.menu)
+    }
+}
+
+/// Farbe je Fach, damit Stundenplan und Listen schnell lesbar sind.
+enum FachFarbe {
+    /// Eigene Farben aus den Einstellungen (Fach → Schlüssel aus KalenderFarbe).
+    static var eigene: [String: String] = [:]
+
+    static func farbe(_ fach: String) -> Color {
+        if let k = eigene[fach] { return KalenderFarbe.farbe(k) }
+        return standard(fach)
+    }
+
+    static func standard(_ fach: String) -> Color {
+        let palette: [Color] = [.blue, .orange, .green, .purple, .pink, .teal, .indigo, .brown, .mint, .cyan, .red, .yellow]
+        let i = Faecher.alle.firstIndex(of: fach) ?? fach.unicodeScalars.reduce(0) { $0 + Int($1.value) }
+        return palette[i % palette.count]
+    }
+}
+
+/// Hinweis, wenn noch keine Klassen angelegt sind.
+struct KeineKlassenHinweis: View {
+    var body: some View {
+        ContentUnavailableView("Noch keine Klassen", systemImage: "person.3",
+                               description: Text("Lege zuerst unter Einstellungen → Klassen deine Klassen an."))
+    }
+}
+
+/// Farben, die man den Kalendern geben kann (wie im Apple-Kalender).
+enum KalenderFarbe {
+    static let alle: [(schluessel: String, name: String, farbe: Color)] = [
+        ("rot", "Rot", .red), ("orange", "Orange", .orange), ("gelb", "Gelb", .yellow),
+        ("gruen", "Grün", .green), ("mint", "Mint", .mint), ("tuerkis", "Türkis", .teal),
+        ("cyan", "Hellblau", .cyan), ("blau", "Blau", .blue), ("indigo", "Indigo", .indigo),
+        ("lila", "Lila", .purple), ("pink", "Pink", .pink), ("braun", "Braun", .brown), ("grau", "Grau", .gray),
+        ("dunkelrot", "Dunkelrot", rgb(0.62, 0.11, 0.13)), ("koralle", "Koralle", rgb(1.0, 0.45, 0.38)),
+        ("rosa", "Rosa", rgb(1.0, 0.68, 0.78)), ("pfirsich", "Pfirsich", rgb(1.0, 0.72, 0.52)),
+        ("sand", "Sand", rgb(0.86, 0.76, 0.55)), ("senf", "Senf", rgb(0.80, 0.63, 0.10)),
+        ("oliv", "Oliv", rgb(0.50, 0.55, 0.18)), ("hellgruen", "Hellgrün", rgb(0.62, 0.85, 0.35)),
+        ("dunkelgruen", "Dunkelgrün", rgb(0.10, 0.45, 0.25)), ("salbei", "Salbei", rgb(0.55, 0.70, 0.58)),
+        ("petrol", "Petrol", rgb(0.0, 0.42, 0.47)), ("himmel", "Himmelblau", rgb(0.45, 0.72, 0.95)),
+        ("marine", "Marine", rgb(0.10, 0.20, 0.45)), ("lavendel", "Lavendel", rgb(0.70, 0.62, 0.90)),
+        ("violett", "Violett", rgb(0.42, 0.18, 0.60)), ("magenta", "Magenta", rgb(0.85, 0.15, 0.60)),
+        ("schoko", "Schokobraun", rgb(0.40, 0.25, 0.15)), ("anthrazit", "Anthrazit", rgb(0.25, 0.27, 0.30))
+    ]
+
+    private static func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r, green: g, blue: b) }
+    /// Reihenfolge für neue Kategorien (ohne Rot, das ist für Klassenarbeiten).
+    static let reihe = ["orange", "blau", "lila", "tuerkis", "pink", "gelb", "indigo", "braun", "mint", "cyan", "grau", "gruen"]
+
+    static func farbe(_ schluessel: String?, standard: Color = .orange) -> Color {
+        alle.first { $0.schluessel == schluessel }?.farbe ?? standard
+    }
+}
+
+/// Farbauswahl: farbiger Punkt, ein Tipp öffnet die Farbpalette (iPad und Mac gleich).
+struct FarbMenu: View {
+    @Binding var schluessel: String?
+    var standard: Color = .orange
+    @State private var offen = false
+
+    var body: some View {
+        Button { offen = true } label: {
+            Circle().fill(KalenderFarbe.farbe(schluessel, standard: standard))
+                .frame(width: 22, height: 22)
+                .overlay(Circle().stroke(Color.primary.opacity(0.15)))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Farbe wählen")
+        .popover(isPresented: $offen) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(36), spacing: 10), count: 7), spacing: 10) {
+                ForEach(KalenderFarbe.alle, id: \.schluessel) { f in
+                    Button {
+                        schluessel = f.schluessel
+                        offen = false
+                    } label: {
+                        Circle().fill(f.farbe).frame(width: 32, height: 32)
+                            .overlay {
+                                if schluessel == f.schluessel {
+                                    Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(.white)
+                                }
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .help(f.name)
+                    .accessibilityLabel(f.name)
+                }
+            }
+            .padding(14)
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+}
+
+/// Eigene Farben für die Schulfächer (gilt auf allen Geräten, liegt in der Sync-Datei).
+struct FachFarbenView: View {
+    @EnvironmentObject private var store: SyncStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var farben: [String: String] = [:]
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    ForEach(Faecher.alle, id: \.self) { f in
+                        HStack {
+                            Text(f)
+                            Spacer()
+                            FarbMenu(schluessel: Binding(get: { farben[f] }, set: { farben[f] = $0 }),
+                                     standard: FachFarbe.standard(f))
+                        }
+                    }
+                } footer: {
+                    Text("Tippe auf den Farbpunkt, um einem Fach eine eigene Farbe zu geben.")
+                }
+                Section {
+                    Button("Standardfarben wiederherstellen") { farben = [:] }
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Fächerfarben")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig") {
+                        store.aendern { d in
+                            d.einstellungen.fachFarben = farben.isEmpty ? nil : farben
+                            d.einstellungen.geaendert = Date()
+                        }
+                        dismiss()
+                    }
+                }
+            }
+            .onAppear { farben = store.doc.einstellungen.fachFarben ?? [:] }
+        }
+        #if os(macOS)
+        .frame(minWidth: 420, idealWidth: 460, minHeight: 600, idealHeight: 700)
+        #endif
+    }
+}
+
+/// Weitere Klassen in derselben Stunde (z. B. Sport 8a + 9a), aufklappbar.
+struct WeitereKlassenAuswahl: View {
+    @EnvironmentObject private var store: SyncStore
+    let haupt: UUID?
+    @Binding var weitere: [UUID]
+
+    var body: some View {
+        let andere = store.klassen.filter { $0.id != haupt }
+        if !andere.isEmpty {
+            DisclosureGroup("Weitere Klassen" + (weitere.isEmpty ? "" : ": " + store.klassenNamen(weitere))) {
+                ForEach(andere) { k in
+                    Toggle(k.name, isOn: Binding(
+                        get: { weitere.contains(k.id) },
+                        set: { an in
+                            if an { weitere.append(k.id) } else { weitere.removeAll { $0 == k.id } }
+                        }))
+                }
+            }
+        }
+    }
+}
+
+extension Array {
+    /// Element oder nil, wenn der Index nicht existiert.
+    subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil }
+}
