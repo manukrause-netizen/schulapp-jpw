@@ -199,10 +199,21 @@ struct AusteilenView: View {
                         Button("Erneut versuchen") { Task { await m.laden() } }
                     }
                 } else {
-                    switch bereich {
-                    case .austeilen: AusteilBereich(m: m)
-                    case .ordner: OrdnerBereich(m: m)
-                    case .schueler: SchuelerAnlegenBereich(m: m)
+                    VStack(spacing: 0) {
+                        Picker("Bereich", selection: $bereich) {
+                            ForEach(Bereich.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .frame(maxWidth: 520)
+                        .disabled(m.laeuft)
+                        .padding(.vertical, 10)
+                        Divider()
+                        switch bereich {
+                        case .austeilen: AusteilBereich(m: m)
+                        case .ordner: OrdnerBereich(m: m)
+                        case .schueler: SchuelerAnlegenBereich(m: m)
+                        }
                     }
                 }
             }
@@ -211,14 +222,6 @@ struct AusteilenView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Picker("Bereich", selection: $bereich) {
-                        ForEach(Bereich.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .fixedSize()
-                    .disabled(m.laeuft)
-                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") { dismiss() }.disabled(m.laeuft)
                 }
