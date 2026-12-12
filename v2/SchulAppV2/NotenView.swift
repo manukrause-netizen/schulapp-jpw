@@ -397,13 +397,6 @@ struct NotenVerwaltungView: View {
         let uebersicht = t.fach == Self.uebersicht
         return Menu {
             if !uebersicht {
-                Picker("Probe zählt", selection: Binding(get: { t.probe },
-                                                         set: { store.setzeProbenGewicht($0, klasse: t.klasse.id, fach: t.fach) })) {
-                    Text("Probe 2-fach").tag(2)
-                    Text("Probe 3-fach").tag(3)
-                }
-                .pickerStyle(.inline)
-                Divider()
                 Button("Notenliste \(t.fach) (PDF)", systemImage: "doc.richtext") { vorschau = t.pdf() }
             }
             Button("Notenlisten aller Fächer (PDF)", systemImage: "doc.richtext.fill") {
@@ -626,6 +619,7 @@ struct NachweisBearbeiten: View {
     @State private var werte: [UUID: Int] = [:]
     @State private var geladen = false
     @State private var loeschenFragen = false
+    @State private var vorschau: URL?
 
     private var schueler: [Schueler] {
         store.doc.klassen.first { $0.id == nw.klasse }?.schuelerSortiert ?? []
@@ -668,6 +662,17 @@ struct NachweisBearbeiten: View {
                 }
                 Section("Notenspiegel") {
                     NotenSpiegel(werte: Array(werte.values.filter { $0 > 0 }), anzahl: schueler.count)
+                    Button("Übersicht als PDF exportieren", systemImage: "doc.richtext") {
+                        let teile = stride(from: 0, to: max(schueler.count, 1), by: 30)
+                            .map { Array(schueler[$0..<min($0 + 30, schueler.count)]) }
+                        let seiten = teile.enumerated().map { i, teil in
+                            AnyView(NachweisSeite(nw: nw, klasse: store.klassenName(nw.klasse), schueler: teil, werte: werte,
+                                                  anzahl: schueler.count, faktor: nw.gewicht ?? nw.art.gewicht(probe: store.probenGewicht(klasse: nw.klasse, fach: nw.fach)),
+                                                  letzte: i == teile.count - 1, seite: i + 1, von: teile.count))
+                        }
+                        vorschau = PDFSchreiber.schreibe("\(nw.art.rawValue) \(nw.fach) \(store.klassenName(nw.klasse)) \(Tag.iso(nw.datum))",
+                                                         quer: false, seiten: seiten)
+                    }
                 }
                 if !istNeu {
                     Section {
@@ -688,6 +693,7 @@ struct NachweisBearbeiten: View {
                     }
                 }
             }
+            .quickLookPreview($vorschau)
             .confirmationDialog("Leistungsnachweis mit allen Noten löschen?", isPresented: $loeschenFragen, titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) { store.loesche(nachweis: nw); dismiss() }
             }
@@ -968,6 +974,102 @@ struct NotenUebersichtSeite: View {
             .font(.system(size: 7)).foregroundStyle(.gray)
         }
         .padding(28)
+        .foregroundStyle(.black)
+        .background(.white)
+    }
+}
+
+/// Übersicht eines Leistungsnachweises als PDF (A4 hoch): Noten aller Schüler, Notenspiegel, Schnitt.
+struct NachweisSeite: View {
+    let nw: Leistungsnachweis
+    let klasse: String
+    let schueler: [Schueler]
+    let werte: [UUID: Int]
+    let anzahl: Int
+    let faktor: Double
+    let letzte: Bool
+    let seite: Int
+    let von: Int
+
+    var body: some View {
+        let alle = Array(werte.values.filter { $0 > 0 })
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(nw.art.rawValue) · \(nw.fach) · Klasse \(klasse)").font(.system(size: 15, weight: .bold))
+                    Text(nw.datum.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(Locale(identifier: "de_DE")))
+                         + " · " + Note.gewichtText(faktor)).font(.system(size: 10))
+                    if !nw.thema.isEmpty { Text("Thema: " + nw.thema).font(.system(size: 10, weight: .semibold)) }
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    Image("SchulLogo").resizable().interpolation(.high).scaledToFit().frame(height: 36)
+                    Text("Johann-Peter-Wagner-Mittelschule Theres").font(.system(size: 7, weight: .semibold))
+                }
+            }
+            Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
+                GridRow {
+                    Text("Name").frame(width: 300, alignment: .leading)
+                    Text("Note").frame(width: 60)
+                    Text("").frame(maxWidth: .infinity)
+                }
+                .font(.system(size: 9, weight: .bold)).padding(.vertical, 3)
+                Rectangle().fill(.black).frame(height: 0.8).gridCellUnsizedAxes(.horizontal)
+                ForEach(Array(schueler.enumerated()), id: \.element.id) { i, s in
+                    GridRow {
+                        HStack(spacing: 4) {
+                            Text("\(s.nachname), \(s.vorname)")
+                            if !s.kuerzel.isEmpty { Text(s.kuerzel.joined(separator: " ")).font(.system(size: 7, weight: .semibold)).foregroundStyle(.orange) }
+                        }
+                        .font(.system(size: 9.5)).frame(width: 300, alignment: .leading)
+                        let w = werte[s.id] ?? 0
+                        Text(w > 0 ? "\(w)" : "–").font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(w >= 5 ? Color.red : Color.black).frame(width: 60)
+                        Text("").frame(maxWidth: .infinity)
+                    }
+                    .frame(height: 17)
+                    .background(i % 2 == 1 ? Color.gray.opacity(0.12) : Color.clear)
+                }
+            }
+            if letzte {
+                HStack(alignment: .bottom, spacing: 30) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Notenspiegel").font(.system(size: 11, weight: .bold))
+                        HStack(alignment: .bottom, spacing: 12) {
+                            let z = (1...6).map { n in alle.filter { $0 == n }.count }
+                            let m = max(z.max() ?? 1, 1)
+                            ForEach(1...6, id: \.self) { n in
+                                VStack(spacing: 2) {
+                                    Text("\(z[n - 1])").font(.system(size: 8))
+                                    Rectangle().fill(n >= 5 ? Color.red.opacity(0.7) : Color.gray.opacity(0.7))
+                                        .frame(width: 22, height: max(2, 60 * CGFloat(z[n - 1]) / CGFloat(m)))
+                                    Text("\(n)").font(.system(size: 9, weight: .bold))
+                                }
+                            }
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 3) {
+                        let schnitt = alle.isEmpty ? nil : Double(alle.reduce(0, +)) / Double(alle.count)
+                        Text("Schnitt: " + NotenTabelle.zahl(schnitt)).font(.system(size: 12, weight: .bold))
+                        Text("\(alle.count) Noten" + (anzahl > alle.count ? ", \(anzahl - alle.count) ohne Note" : "")).font(.system(size: 9))
+                        let unter = alle.filter { $0 >= 5 }.count
+                        if !alle.isEmpty {
+                            Text("Note 5 und 6: \(unter) (" + (Double(unter) / Double(alle.count) * 100).formatted(.number.precision(.fractionLength(0))) + " %)")
+                                .font(.system(size: 9))
+                        }
+                    }
+                }
+                .padding(.top, 6)
+            }
+            Spacer(minLength: 0)
+            HStack {
+                Text(Schueler.kuerzelLegende)
+                Spacer()
+                Text("Seite \(seite) von \(von)")
+            }
+            .font(.system(size: 7)).foregroundStyle(.gray)
+        }
+        .padding(32)
         .foregroundStyle(.black)
         .background(.white)
     }

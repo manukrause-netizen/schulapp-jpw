@@ -65,8 +65,22 @@ struct KlasseBearbeitenView: View {
     private func uebernehmen(_ neu: [Schueler]) -> Int {
         var liste = klasse.schueler ?? []
         var n = 0
-        for s in neu where !liste.contains(where: { $0.vorname == s.vorname && $0.nachname == s.nachname }) {
-            liste.append(s); n += 1
+        for s in neu {
+            if let i = liste.firstIndex(where: { $0.vorname == s.vorname && $0.nachname == s.nachname }) {
+                // Schon vorhanden: nur fehlende Angaben ergänzen, nichts überschreiben.
+                var a = liste[i]
+                func leer(_ x: String?) -> Bool { (x ?? "").trimmingCharacters(in: .whitespaces).isEmpty }
+                if a.geburtsdatum == nil { a.geburtsdatum = s.geburtsdatum }
+                if leer(a.geschlecht) { a.geschlecht = s.geschlecht }
+                if leer(a.telefon1) { a.telefon1 = s.telefon1 }
+                if leer(a.telefon2) { a.telefon2 = s.telefon2 }
+                if leer(a.strasse) && leer(a.plz) && leer(a.ort) {
+                    a.strasse = s.strasse; a.hausnummer = s.hausnummer; a.plz = s.plz; a.ort = s.ort
+                }
+                if a != liste[i] { liste[i] = a; n += 1 }
+            } else {
+                liste.append(s); n += 1
+            }
         }
         klasse.schueler = liste
         return n
@@ -157,7 +171,7 @@ struct KlasseBearbeitenView: View {
             .sheet(item: $vorschau) { v in
                 SchuelerImportVorschau(ergebnis: v.ergebnis, vorhanden: klasse.schueler ?? []) { neu in
                     let n = uebernehmen(neu)
-                    meldung = "\(n) Schüler übernommen."
+                    meldung = "\(n) Schüler übernommen oder ergänzt."
                     text = ""; einfuegen = false
                 }
             }

@@ -36,7 +36,9 @@ enum SchuelerImport {
                 || k.hasPrefix("notfall") { return .telefon }
             // Zusammengesetzte Überschriften, z. B. „Straße Erziehungsberechtigter 1“, „PLZ (Erz.)“, „Wohnort Mutter“.
             // Beim Einlesen gilt jeweils die erste passende Spalte.
-            if k.contains("geburt") { return nil }
+            if k.contains("geburt") || k.hasPrefix("gebdat") || k.hasPrefix("geboren") {
+                return k.contains("ort") || k.contains("land") || k.contains("name") ? nil : .geburtsdatum
+            }
             if k.contains("telefon") || k.contains("handy") || k.contains("mobil") { return .telefon }
             if (k.contains("plz") || k.contains("postleitzahl")) && k.contains("ort") { return .plzOrt }
             if k.contains("plz") || k.contains("postleitzahl") { return .plz }
@@ -71,7 +73,9 @@ enum SchuelerImport {
     }
 
     static func datum(_ s: String) -> Date? {
-        let t = s.trimmingCharacters(in: .whitespaces)
+        var t = s.trimmingCharacters(in: .whitespaces)
+        // Uhrzeit abschneiden („04.03.2012 00:00“, „2012-03-04T00:00:00“).
+        if let r = t.firstIndex(where: { $0 == " " || $0 == "T" }) { t = String(t[..<r]) }
         // Excel speichert Datumswerte als fortlaufende Zahl (Tage seit 30.12.1899).
         if let n = Double(t), n > 3000, n < 80000,
            let basis = Tag.cal.date(from: DateComponents(year: 1899, month: 12, day: 30)) {
@@ -144,7 +148,21 @@ enum SchuelerImport {
         let trenner: Character = [";", "\t", ","].max { a, b in
             erste.filter { $0 == a }.count < erste.filter { $0 == b }.count
         } ?? ";"
-        let kopf = felder(erste, trenner: trenner).map(feld)
+        var kopf = felder(erste, trenner: trenner).map(feld)
+        // Spalte mit Geburtsdaten auch ohne passende Überschrift am Inhalt erkennen.
+        if !kopf.contains(.geburtsdatum) {
+            let proben = zeilen.dropFirst().prefix(30).map { felder($0, trenner: trenner) }
+            for i in kopf.indices where kopf[i] == nil {
+                let werte = proben.compactMap { i < $0.count ? $0[i] : nil }.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+                guard werte.count >= 2 else { continue }
+                let treffer = werte.filter { w in
+                    guard let d = datum(w) else { return false }
+                    let j = Tag.cal.component(.year, from: d)
+                    return j >= 1990 && j <= 2030
+                }
+                if Double(treffer.count) >= Double(werte.count) * 0.6 { kopf[i] = .geburtsdatum; break }
+            }
+        }
         let hatKopf = kopf.contains(.nachname) || kopf.contains(.vorname) || kopf.contains(.name)
         guard hatKopf else {
             return Ergebnis(schueler: sortiert(Schueler.ausText(text)), erkannteSpalten: ["Name (eine Person pro Zeile)"])
@@ -240,7 +258,7 @@ struct SchuelerImportVorschau: View {
     }
 
     var body: some View {
-        let neu = ergebnis.schueler.filter { !aus.contains($0.id) && !doppelt($0) }
+        let neu = ergebnis.schueler.filter { !aus.contains($0.id) }
         NavigationStack {
             List {
                 Section {
@@ -250,19 +268,18 @@ struct SchuelerImportVorschau: View {
                 Section {
                     ForEach(ergebnis.schueler) { s in
                         let schon = doppelt(s)
-                        Toggle(isOn: Binding(get: { !aus.contains(s.id) && !schon },
+                        Toggle(isOn: Binding(get: { !aus.contains(s.id) },
                                              set: { if $0 { aus.remove(s.id) } else { aus.insert(s.id) } })) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(s.name).fontWeight(.semibold)
                                 let d = details(s)
                                 if !d.isEmpty { Text(d).font(.caption).foregroundStyle(.secondary) }
-                                if schon { Text("Schon in der Klasse, wird nicht doppelt angelegt").font(.caption).foregroundStyle(.orange) }
+                                if schon { Text("Schon in der Klasse: fehlende Angaben (z. B. Geburtsdatum) werden ergänzt").font(.caption).foregroundStyle(.orange) }
                             }
                         }
-                        .disabled(schon)
                     }
                 } header: {
-                    Text("\(ergebnis.schueler.count) Personen gefunden, \(neu.count) werden übernommen")
+                    Text("\(ergebnis.schueler.count) Personen gefunden, \(neu.count) werden übernommen oder ergänzt")
                 }
             }
             .navigationTitle("Import prüfen")
