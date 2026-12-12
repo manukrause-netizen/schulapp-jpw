@@ -6,7 +6,8 @@ enum SchuelerImport {
     enum Feld: String, CaseIterable {
         case nachname = "Nachname", vorname = "Vorname", name = "Name", geschlecht = "Geschlecht",
              geburtsdatum = "Geburtsdatum", strasse = "Straße", hausnummer = "Hausnummer", adresse = "Adresse",
-             plz = "PLZ", ort = "Ort", plzOrt = "PLZ/Ort", telefon = "Telefon"
+             plz = "PLZ", ort = "Ort", plzOrt = "PLZ/Ort", telefon = "Telefon",
+             adresseFrei = "Adresse (Erziehungsberechtigte)"
     }
 
     struct Ergebnis {
@@ -33,6 +34,19 @@ enum SchuelerImport {
         default:
             if k.hasPrefix("telefon") || k.hasPrefix("tel") || k.hasPrefix("handy") || k.hasPrefix("mobil")
                 || k.hasPrefix("notfall") { return .telefon }
+            // Zusammengesetzte Überschriften, z. B. „Straße Erziehungsberechtigter 1“, „PLZ (Erz.)“, „Wohnort Mutter“.
+            // Beim Einlesen gilt jeweils die erste passende Spalte.
+            if k.contains("geburt") { return nil }
+            if k.contains("telefon") || k.contains("handy") || k.contains("mobil") { return .telefon }
+            if (k.contains("plz") || k.contains("postleitzahl")) && k.contains("ort") { return .plzOrt }
+            if k.contains("plz") || k.contains("postleitzahl") { return .plz }
+            if k.contains("anschrift") || k.contains("adresse") { return .adresse }
+            if k.contains("strasse") || k.contains("strase") || k.hasPrefix("str") {
+                return k.contains("hausn") || k.contains("nr") ? .adresse : .strasse
+            }
+            if k.contains("hausnummer") || k.contains("hausnr") { return .hausnummer }
+            if k.contains("wohnort") || k.hasPrefix("ort") { return .ort }
+            if k.contains("erziehungsberecht") || k.contains("eltern") || k.contains("sorgeberecht") { return .adresseFrei }
             return nil
         }
     }
@@ -87,6 +101,25 @@ enum SchuelerImport {
         }
     }
 
+    /// Adresse aus einem Freitext, z. B. „Frau Erika Muster, Musterweg 3, 97531 Musterort“
+    /// oder „Musterweg 3 97531 Musterort“. Name davor wird ignoriert.
+    static func freieAdresse(_ s: String) -> (strasse: String?, nr: String?, plz: String?, ort: String?) {
+        let t = s.replacingOccurrences(of: "\n", with: ", ").trimmingCharacters(in: .whitespaces)
+        guard let r = t.range(of: #"\b\d{5}\b"#, options: .regularExpression) else {
+            let (st, nr) = strasseUndNummer(t)
+            return nr == nil ? (nil, nil, nil, nil) : (st, nr, nil, nil)
+        }
+        let plz = String(t[r])
+        var ort = String(t[r.upperBound...]).trimmingCharacters(in: CharacterSet(charactersIn: " ,;"))
+        if let k = ort.firstIndex(where: { $0 == "," || $0 == ";" }) { ort = String(ort[..<k]) }
+        let vorher = String(t[..<r.lowerBound]).trimmingCharacters(in: CharacterSet(charactersIn: " ,;"))
+        // Letzter Abschnitt vor der PLZ ist die Straße (davor steht evtl. ein Name).
+        let teil = vorher.components(separatedBy: CharacterSet(charactersIn: ",;")).last?
+            .trimmingCharacters(in: .whitespaces) ?? ""
+        let (st, nr) = strasseUndNummer(teil)
+        return (st.isEmpty ? nil : st, nr, plz, ort.isEmpty ? nil : ort)
+    }
+
     /// „Musterstraße 12a“ → („Musterstraße“, „12a“)
     static func strasseUndNummer(_ s: String) -> (String, String?) {
         let t = s.trimmingCharacters(in: .whitespaces)
@@ -131,17 +164,34 @@ enum SchuelerImport {
                     if let n = Schueler.ausText(w).first { s.nachname = n.nachname; s.vorname = n.vorname }
                 case .geschlecht: s.geschlecht = geschlecht(w)
                 case .geburtsdatum: s.geburtsdatum = datum(w)
+                // Adresse: immer die erste in der Datei (weitere Spalten, z. B. 2. Erziehungsberechtigter, nicht überschreiben).
                 case .strasse:
+                    guard s.strasse == nil else { continue }
                     let (st, nr) = strasseUndNummer(w)
                     s.strasse = st
                     if s.hausnummer == nil { s.hausnummer = nr }
-                case .hausnummer: s.hausnummer = w
+                case .hausnummer: if s.hausnummer == nil { s.hausnummer = w }
                 case .adresse:
-                    let (st, nr) = strasseUndNummer(w)
-                    s.strasse = st; s.hausnummer = nr
-                case .plz: s.plz = w
-                case .ort: s.ort = w
+                    guard s.strasse == nil else { continue }
+                    let a = freieAdresse(w)
+                    if a.plz != nil || a.ort != nil {
+                        s.strasse = a.strasse; s.hausnummer = a.nr
+                        if s.plz == nil { s.plz = a.plz }
+                        if s.ort == nil { s.ort = a.ort }
+                    } else {
+                        let (st, nr) = strasseUndNummer(w)
+                        s.strasse = st; s.hausnummer = nr
+                    }
+                case .adresseFrei:
+                    let a = freieAdresse(w)
+                    guard s.strasse == nil, a.strasse != nil || a.plz != nil else { continue }
+                    s.strasse = a.strasse; s.hausnummer = a.nr
+                    if s.plz == nil { s.plz = a.plz }
+                    if s.ort == nil { s.ort = a.ort }
+                case .plz: if s.plz == nil { s.plz = w }
+                case .ort: if s.ort == nil { s.ort = w }
                 case .plzOrt:
+                    guard s.plz == nil && s.ort == nil else { continue }
                     let teile = w.split(separator: " ", maxSplits: 1).map(String.init)
                     if teile.count == 2, teile[0].allSatisfy(\.isNumber) { s.plz = teile[0]; s.ort = teile[1] } else { s.ort = w }
                 case .telefon:

@@ -64,7 +64,7 @@ struct SchuelerBearbeiten: View {
                     if let tl = s.teilleistung, tl != .keine {
                         Toggle("Notenaussetzung", isOn: an(\.notenaussetzung))
                         if s.notenaussetzung == true {
-                            Label("Förderplan nicht vergessen!", systemImage: "exclamationmark.triangle.fill")
+                            Label("Förderplan bzw. Zeugniskommentar nicht vergessen!", systemImage: "exclamationmark.triangle.fill")
                                 .foregroundStyle(.orange).fontWeight(.semibold)
                         }
                     }
@@ -213,8 +213,9 @@ struct SchuelerKachel: View {
                 Text(s.nachname).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
-            if !s.kurzinfo.isEmpty {
-                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
+            if !s.kuerzel.isEmpty {
+                Text(s.kuerzel.joined(separator: " · "))
+                    .font(.caption2.weight(.semibold)).foregroundStyle(.orange).lineLimit(1)
                     .help(s.kurzinfo.joined(separator: " · "))
             }
         }
@@ -270,7 +271,7 @@ struct SchuelerUebersicht: View {
                         Section("Besonderheiten") {
                             ForEach(besonders, id: \.self) { Text($0) }
                             if s.notenaussetzung == true {
-                                Label("Förderplan nicht vergessen!", systemImage: "exclamationmark.triangle.fill")
+                                Label("Förderplan bzw. Zeugniskommentar nicht vergessen!", systemImage: "exclamationmark.triangle.fill")
                                     .foregroundStyle(.orange).fontWeight(.semibold)
                             }
                         }

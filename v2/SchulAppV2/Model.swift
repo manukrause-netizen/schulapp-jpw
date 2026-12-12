@@ -83,6 +83,19 @@ struct Schueler: Codable, Equatable, Hashable, Identifiable {
         return t
     }
 
+    /// Kürzel für Kacheln und Notenlisten, z. B. „LRS NA“, „Dysk“, „SPF“, „Med“.
+    var kuerzel: [String] {
+        var t: [String] = []
+        if let tl = teilleistung, tl != .keine { t.append(tl.rawValue + (notenaussetzung == true ? " NA" : "")) }
+        if dyskalkulie == true { t.append("Dysk") }
+        if foerderbedarf == true { t.append("SPF") }
+        if !(medikamente ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { t.append("Med") }
+        return t
+    }
+
+    /// Erklärung der Kürzel (Tooltip).
+    static let kuerzelLegende = "NA = Notenaussetzung · Dysk = Dyskalkulie · SPF = sonderpädagogischer Förderbedarf · Med = Medikamente"
+
     /// Liest eingefügte Namen: eine Person pro Zeile, „Nachname, Vorname“ oder „Vorname Nachname“
     /// (auch durch Tabulator getrennt, z. B. aus einer Tabelle kopiert).
     static func ausText(_ text: String) -> [Schueler] {
