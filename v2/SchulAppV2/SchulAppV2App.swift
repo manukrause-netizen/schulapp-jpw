@@ -48,7 +48,7 @@ struct RootView: View {
     enum Item: String, CaseIterable, Identifiable {
         case heute = "Heute", unterricht = "Unterricht", schueler = "Schüler", noten = "Noten", hausaufgaben = "Hausaufgaben",
              proben = "Probentermine", listen = "Listen", kalender = "Kalender",
-             belehrungen = "Belehrungen", klassen = "Klassen", sync = "Sync"
+             belehrungen = "Belehrungen", drive = "ByCS-Drive", klassen = "Klassen", sync = "Sync"
         var id: String { rawValue }
         var symbol: String {
             switch self {
@@ -61,11 +61,12 @@ struct RootView: View {
             case .listen: return "checklist"
             case .kalender: return "calendar"
             case .belehrungen: return "exclamationmark.shield"
+            case .drive: return "folder"
             case .klassen: return "person.3"
             case .sync: return "arrow.triangle.2.circlepath.icloud"
             }
         }
-        static let module: [Item] = [.heute, .unterricht, .schueler, .noten, .hausaufgaben, .proben, .listen, .kalender, .belehrungen]
+        static let module: [Item] = [.heute, .unterricht, .schueler, .noten, .hausaufgaben, .proben, .listen, .kalender, .belehrungen, .drive]
         static let einstellungen: [Item] = [.klassen, .sync]
     }
 
@@ -121,6 +122,7 @@ struct RootView: View {
                 case .proben: ProbenView()
                 case .kalender: KalenderView()
                 case .belehrungen: BelehrungenView()
+                case .drive: DriveView()
                 case .klassen: KlassenView()
                 case .sync: SyncEinstellungenView()
                 case let item:
