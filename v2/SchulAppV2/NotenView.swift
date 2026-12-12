@@ -189,16 +189,41 @@ struct NotenTabelle {
     }
 
     /// Notenliste als PDF (A4 quer, bei vielen Schülern mehrere Seiten).
-    @MainActor func pdf() -> URL? {
-        let breite: CGFloat = 842, hoehe: CGFloat = 595
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("Notenliste \(klasse.name) \(fach).pdf".replacingOccurrences(of: "/", with: "-"))
-        var box = CGRect(x: 0, y: 0, width: breite, height: hoehe)
-        guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else { return nil }
+    /// Seiten der Notenliste (bei vielen Schülern mehrere).
+    @MainActor func seiten() -> [AnyView] {
         let proSeite = 26
         let teile = stride(from: 0, to: max(schueler.count, 1), by: proSeite).map { Array(schueler[$0..<min($0 + proSeite, schueler.count)]) }
-        for (i, teil) in teile.enumerated() {
-            let seite = NotenlisteSeite(t: self, schueler: teil, letzte: i == teile.count - 1, seite: i + 1, von: teile.count)
+        return teile.enumerated().map { i, teil in
+            AnyView(NotenlisteSeite(t: self, schueler: teil, letzte: i == teile.count - 1, seite: i + 1, von: teile.count))
+        }
+    }
+
+    /// Notenliste als PDF (A4 quer).
+    @MainActor func pdf() -> URL? {
+        PDFSchreiber.schreibe("Notenliste \(klasse.name) \(fach)", quer: true, seiten: seiten())
+    }
+
+    /// Notenlisten aller Fächer mit Noten in einem PDF.
+    @MainActor static func pdfAlleFaecher(store: SyncStore, klasse: Klasse) -> URL? {
+        let seiten = store.notenFaecher(klasse: klasse.id)
+            .map { NotenTabelle(store: store, klasse: klasse, fach: $0) }
+            .filter { !$0.nachweise.isEmpty || $0.schueler.contains { s in !$0.einzel(s).isEmpty } }
+            .flatMap { $0.seiten() }
+        guard !seiten.isEmpty else { return nil }
+        return PDFSchreiber.schreibe("Notenlisten \(klasse.name) alle Fächer", quer: true, seiten: seiten)
+    }
+}
+
+/// Schreibt SwiftUI-Seiten als PDF (A4) in den temporären Ordner.
+@MainActor
+enum PDFSchreiber {
+    static func schreibe(_ name: String, quer: Bool, seiten: [AnyView]) -> URL? {
+        let breite: CGFloat = quer ? 842 : 595, hoehe: CGFloat = quer ? 595 : 842
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(name.replacingOccurrences(of: "/", with: "-") + ".pdf")
+        var box = CGRect(x: 0, y: 0, width: breite, height: hoehe)
+        guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else { return nil }
+        for seite in seiten {
             let r = ImageRenderer(content: seite.frame(width: breite, height: hoehe))
             r.render { _, zeichne in
                 ctx.beginPDFPage(nil)
@@ -208,6 +233,62 @@ struct NotenTabelle {
         }
         ctx.closePDF()
         return url
+    }
+}
+
+/// Übersicht: Schnitte aller Schüler in allen Fächern.
+struct NotenUebersicht {
+    let klasse: Klasse
+    let faecher: [String]
+    let schueler: [Schueler]
+    private let schnitte: [String: Double]
+
+    @MainActor init(store: SyncStore, klasse: Klasse) {
+        self.klasse = klasse
+        schueler = klasse.schuelerSortiert
+        var f: [String] = []
+        var sn: [String: Double] = [:]
+        for fach in store.notenFaecher(klasse: klasse.id) {
+            let t = NotenTabelle(store: store, klasse: klasse, fach: fach)
+            var hat = false
+            for s in t.schueler { if let x = t.schnitt(s) { sn[fach + s.id.uuidString] = x; hat = true } }
+            if hat { f.append(fach) }
+        }
+        faecher = f
+        schnitte = sn
+    }
+
+    func schnitt(_ s: Schueler, _ fach: String) -> Double? { schnitte[fach + s.id.uuidString] }
+
+    /// Mittel der Fachschnitte einer Schülerin / eines Schülers.
+    func gesamt(_ s: Schueler) -> Double? {
+        let w = faecher.compactMap { schnitt(s, $0) }
+        return w.isEmpty ? nil : w.reduce(0, +) / Double(w.count)
+    }
+
+    func klassenschnitt(_ fach: String) -> Double? {
+        let w = schueler.compactMap { schnitt($0, fach) }
+        return w.isEmpty ? nil : w.reduce(0, +) / Double(w.count)
+    }
+
+    func csv() -> String {
+        var zeilen = [(["Nachname", "Vorname", "Besonderheiten"] + faecher + ["Ø aller Fächer"]).joined(separator: ";")]
+        for s in schueler {
+            let z = [s.nachname, s.vorname, s.kuerzel.joined(separator: " ")]
+                + faecher.map { schnitt(s, $0).map { NotenTabelle.zahl($0) } ?? "" } + [gesamt(s).map { NotenTabelle.zahl($0) } ?? ""]
+            zeilen.append(z.joined(separator: ";"))
+        }
+        zeilen.append((["Klassenschnitt", "", ""] + faecher.map { klassenschnitt($0).map { NotenTabelle.zahl($0) } ?? "" } + [""]).joined(separator: ";"))
+        return "\u{FEFF}" + zeilen.joined(separator: "\r\n") + "\r\n"
+    }
+
+    @MainActor func pdf() -> URL? {
+        let proSeite = 26
+        let teile = stride(from: 0, to: max(schueler.count, 1), by: proSeite).map { Array(schueler[$0..<min($0 + proSeite, schueler.count)]) }
+        let seiten = teile.enumerated().map { i, teil in
+            AnyView(NotenUebersichtSeite(u: self, schueler: teil, letzte: i == teile.count - 1, seite: i + 1, von: teile.count))
+        }
+        return PDFSchreiber.schreibe("Notenübersicht \(klasse.name)", quer: true, seiten: seiten)
     }
 }
 
@@ -236,6 +317,7 @@ struct NotenVerwaltungView: View {
     @State private var csv: CSVDatei?
     @State private var csvExport = false
 
+    static let uebersicht = "Übersicht aller Fächer"
     private let nameBreite: CGFloat = 190
     private let zelle: CGFloat = 80
 
@@ -255,7 +337,9 @@ struct NotenVerwaltungView: View {
             VStack(alignment: .leading, spacing: 0) {
                 kopfzeile(k, f)
                 Divider()
-                if f.isEmpty {
+                if f == Self.uebersicht {
+                    uebersichtTabelle(NotenUebersicht(store: store, klasse: k))
+                } else if f.isEmpty {
                     ContentUnavailableView("Fach wählen", systemImage: "book",
                                            description: Text("Wähle oben ein Fach. Fächer aus deinem Stundenplan stehen ganz oben."))
                 } else if t.schueler.isEmpty {
@@ -288,6 +372,7 @@ struct NotenVerwaltungView: View {
                 .pickerStyle(.menu).fixedSize()
                 Picker("Fach", selection: Binding(get: { f }, set: { fachWahl = $0 })) {
                     if f.isEmpty { Text("Bitte wählen").tag("") }
+                    Text(Self.uebersicht).tag(Self.uebersicht)
                     if !unterrichtet.isEmpty {
                         Section("Unterrichtet") { ForEach(unterrichtet, id: \.self) { Text($0).tag($0) } }
                     }
@@ -302,22 +387,32 @@ struct NotenVerwaltungView: View {
                     bearbeiten = Leistungsnachweis(klasse: k.id, fach: f, art: .probe, datum: Tag.start(Date()))
                 } label: { Label("Leistungsnachweis", systemImage: "plus") }
                     .buttonStyle(.borderedProminent)
-                    .disabled(f.isEmpty || (k.schueler ?? []).isEmpty)
+                    .disabled(f.isEmpty || f == Self.uebersicht || (k.schueler ?? []).isEmpty)
             }
         }
         .padding(.horizontal).padding(.vertical, 10)
     }
 
     private func menue(_ t: NotenTabelle) -> some View {
-        Menu {
-            Picker("Probe zählt", selection: Binding(get: { t.probe },
-                                                     set: { store.setzeProbenGewicht($0, klasse: t.klasse.id, fach: t.fach) })) {
-                Text("Probe 2-fach").tag(2)
-                Text("Probe 3-fach").tag(3)
+        let uebersicht = t.fach == Self.uebersicht
+        return Menu {
+            if !uebersicht {
+                Picker("Probe zählt", selection: Binding(get: { t.probe },
+                                                         set: { store.setzeProbenGewicht($0, klasse: t.klasse.id, fach: t.fach) })) {
+                    Text("Probe 2-fach").tag(2)
+                    Text("Probe 3-fach").tag(3)
+                }
+                .pickerStyle(.inline)
+                Divider()
+                Button("Notenliste \(t.fach) (PDF)", systemImage: "doc.richtext") { vorschau = t.pdf() }
             }
-            .pickerStyle(.inline)
+            Button("Notenlisten aller Fächer (PDF)", systemImage: "doc.richtext.fill") {
+                vorschau = NotenTabelle.pdfAlleFaecher(store: store, klasse: t.klasse)
+            }
+            Button("Übersicht aller Schnitte (PDF)", systemImage: "tablecells.badge.ellipsis") {
+                vorschau = NotenUebersicht(store: store, klasse: t.klasse).pdf()
+            }
             Divider()
-            Button("Als PDF exportieren", systemImage: "doc.richtext") { vorschau = t.pdf() }
             Menu("Notenbericht einzelner Schüler (PDF)", systemImage: "chart.xyaxis.line") {
                 ForEach(t.schueler) { s in
                     Button("\(s.nachname), \(s.vorname)") { vorschau = NotenBericht.pdf(store: store, klasse: t.klasse, schueler: [s]) }
@@ -327,11 +422,79 @@ struct NotenVerwaltungView: View {
                 vorschau = NotenBericht.pdf(store: store, klasse: t.klasse, schueler: t.schueler)
             }
             Divider()
-            Button("Als CSV (Excel) exportieren", systemImage: "tablecells") {
-                csv = CSVDatei(text: t.csv()); csvExport = true
+            Button(uebersicht ? "Übersicht als CSV (Excel)" : "Notenliste als CSV (Excel)", systemImage: "tablecells") {
+                csv = CSVDatei(text: uebersicht ? NotenUebersicht(store: store, klasse: t.klasse).csv() : t.csv())
+                csvExport = true
             }
         } label: { Label("Mehr", systemImage: "ellipsis.circle") }
-            .disabled(t.fach.isEmpty)
+            .disabled(t.fach.isEmpty || t.schueler.isEmpty)
+    }
+
+    private func uebersichtTabelle(_ u: NotenUebersicht) -> some View {
+        GeometryReader { geo in
+            ScrollView([.horizontal, .vertical]) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Grid(alignment: .center, horizontalSpacing: 0, verticalSpacing: 0) {
+                        GridRow {
+                            Text("Name").font(.caption.weight(.semibold)).frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
+                            ForEach(u.faecher, id: \.self) { f in
+                                Button { fachWahl = f } label: {
+                                    VStack(spacing: 2) {
+                                        Circle().fill(FachFarbe.farbe(f)).frame(width: 8, height: 8)
+                                        Text(f).font(.caption2.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center)
+                                            .minimumScaleFactor(0.8)
+                                    }
+                                    .frame(width: zelle - 4, height: 44).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .help("\(f) öffnen")
+                                .frame(width: zelle)
+                            }
+                            Text("Ø alle").font(.caption.weight(.semibold)).frame(width: 64)
+                        }
+                        .padding(.vertical, 6)
+                        Divider().gridCellUnsizedAxes(.horizontal)
+                        ForEach(Array(u.schueler.enumerated()), id: \.element.id) { i, s in
+                            GridRow {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text("\(s.nachname), \(s.vorname)").lineLimit(1)
+                                    if !s.kuerzel.isEmpty {
+                                        Text(s.kuerzel.joined(separator: " · ")).font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                                    }
+                                }
+                                .frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
+                                ForEach(u.faecher, id: \.self) { f in
+                                    let x = u.schnitt(s, f)
+                                    Text(NotenTabelle.zahl(x)).font(.callout.monospacedDigit())
+                                        .foregroundStyle(x == nil ? Color.secondary : ((x ?? 0) > 4.5 ? Color.red : Color.primary))
+                                        .frame(width: zelle, height: 30)
+                                }
+                                let g = u.gesamt(s)
+                                Text(NotenTabelle.zahl(g)).font(.callout.monospacedDigit().weight(.semibold))
+                                    .foregroundStyle((g ?? 0) > 4.5 ? Color.red : Color.primary)
+                                    .frame(width: 64)
+                            }
+                            .padding(.vertical, 3)
+                            .background(i % 2 == 1 ? Color.secondary.opacity(0.06) : Color.clear)
+                        }
+                        Divider().gridCellUnsizedAxes(.horizontal)
+                        GridRow {
+                            Text("Klassenschnitt").font(.caption.weight(.semibold)).frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
+                            ForEach(u.faecher, id: \.self) { f in
+                                Text(NotenTabelle.zahl(u.klassenschnitt(f))).font(.caption.monospacedDigit()).frame(width: zelle)
+                            }
+                            Text("").frame(width: 64)
+                        }
+                        .padding(.vertical, 6)
+                    }
+                    .padding(.bottom)
+                    Text(u.faecher.isEmpty ? "In dieser Klasse gibt es noch keine Noten."
+                         : "Gewichtete Schnitte je Fach. „Ø alle“ ist das Mittel der Fachschnitte. Fach antippen öffnet die Notenliste.")
+                        .font(.caption).foregroundStyle(.secondary).padding(.horizontal)
+                }
+                .frame(minWidth: geo.size.width, alignment: .leading)
+            }
+        }
     }
 
     private func tabelle(_ t: NotenTabelle) -> some View {
@@ -726,5 +889,86 @@ struct GewichtPicker: View {
             ForEach(Note.gewichte, id: \.self) { Text(Note.gewichtText($0)).tag($0) }
         }
         .pickerStyle(.menu)
+    }
+}
+
+struct NotenUebersichtSeite: View {
+    let u: NotenUebersicht
+    let schueler: [Schueler]
+    let letzte: Bool
+    let seite: Int
+    let von: Int
+
+    var body: some View {
+        let zelle: CGFloat = max(30, min(60, (842 - 56 - 170 - 50) / CGFloat(max(u.faecher.count, 1))))
+        let schrift: CGFloat = 9
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Notenübersicht \(u.klasse.name) · alle Fächer").font(.system(size: 15, weight: .bold))
+                    Text("Stand \(Date().formatted(.dateTime.day(.twoDigits).month(.twoDigits).year())) · gewichtete Schnitte je Fach")
+                        .font(.system(size: 9))
+                }
+                Spacer()
+                HStack(alignment: .bottom, spacing: 10) {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("Johann-Peter-Wagner-Mittelschule Theres").font(.system(size: 9, weight: .semibold))
+                        Text("Schuljahr 2026/27").font(.system(size: 9))
+                    }
+                    Image("SchulLogo").resizable().interpolation(.high).scaledToFit().frame(height: 38)
+                }
+            }
+            .frame(height: 44)
+            .padding(.bottom, 10)
+            Grid(alignment: .center, horizontalSpacing: 0, verticalSpacing: 0) {
+                GridRow {
+                    Text("Name").font(.system(size: schrift, weight: .bold)).frame(width: 170, alignment: .leading)
+                    ForEach(u.faecher, id: \.self) { f in
+                        Text(f).font(.system(size: 7, weight: .bold)).lineLimit(2).multilineTextAlignment(.center).frame(width: zelle)
+                    }
+                    Text("Ø alle").font(.system(size: schrift, weight: .bold)).frame(width: 50)
+                }
+                .padding(.vertical, 3)
+                Rectangle().fill(.black).frame(height: 0.8).gridCellUnsizedAxes(.horizontal)
+                ForEach(Array(schueler.enumerated()), id: \.element.id) { i, s in
+                    GridRow {
+                        HStack(spacing: 4) {
+                            Text("\(s.nachname), \(s.vorname)").lineLimit(1)
+                            if !s.kuerzel.isEmpty { Text(s.kuerzel.joined(separator: " ")).font(.system(size: 7, weight: .semibold)).foregroundStyle(.orange) }
+                        }
+                        .font(.system(size: schrift)).frame(width: 170, alignment: .leading)
+                        ForEach(u.faecher, id: \.self) { f in
+                            let x = u.schnitt(s, f)
+                            Text(x.map { NotenTabelle.zahl($0) } ?? "").font(.system(size: schrift))
+                                .foregroundStyle((x ?? 0) > 4.5 ? Color.red : Color.black).frame(width: zelle)
+                        }
+                        Text(u.gesamt(s).map { NotenTabelle.zahl($0) } ?? "").font(.system(size: schrift, weight: .semibold)).frame(width: 50)
+                    }
+                    .frame(height: 16)
+                    .background(i % 2 == 1 ? Color.gray.opacity(0.12) : Color.clear)
+                }
+                if letzte {
+                    Rectangle().fill(.black).frame(height: 0.8).gridCellUnsizedAxes(.horizontal)
+                    GridRow {
+                        Text("Klassenschnitt").font(.system(size: schrift, weight: .bold)).frame(width: 170, alignment: .leading)
+                        ForEach(u.faecher, id: \.self) { f in
+                            Text(u.klassenschnitt(f).map { NotenTabelle.zahl($0) } ?? "").font(.system(size: 8)).frame(width: zelle)
+                        }
+                        Text("").frame(width: 50)
+                    }
+                    .padding(.vertical, 3)
+                }
+            }
+            Spacer(minLength: 0)
+            HStack {
+                Text("„Ø alle“ = Mittel der Fachschnitte · " + Schueler.kuerzelLegende)
+                Spacer()
+                Text("Seite \(seite) von \(von)")
+            }
+            .font(.system(size: 7)).foregroundStyle(.gray)
+        }
+        .padding(28)
+        .foregroundStyle(.black)
+        .background(.white)
     }
 }
