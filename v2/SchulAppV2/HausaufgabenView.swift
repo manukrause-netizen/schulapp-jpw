@@ -176,146 +176,63 @@ struct HausaufgabeBearbeiten: View {
     }
 }
 
-/// Hausaufgabenkontrolle: abhaken, wer vorgezeigt hat, auch für mehrere Hausaufgaben gleichzeitig.
+/// Hausaufgabenkontrolle als Schülerkacheln: Hausaufgabe wählen, Kachel antippen = vorgezeigt.
 struct HausaufgabenKontrolle: View {
     @EnvironmentObject private var store: SyncStore
     @Environment(\.dismiss) private var dismiss
     @State var klasse: UUID
     @State var auswahl: Set<UUID>
-    /// Hausaufgabe → (Schüler → vorgezeigt)
-    @State private var haken: [UUID: [String: Bool]] = [:]
-    @State private var vergessenEintragen = true
+    @State private var ha: UUID?
 
     /// Hausaufgaben der Klasse aus den letzten zwei Wochen und bis morgen.
     private var kandidaten: [Hausaufgabe] {
         let heute = Tag.start(Date())
         return store.doc.hausaufgaben.aktiv
-            .filter { $0.klasse == klasse && $0.faellig >= Tag.plus(heute, -14) && $0.faellig <= Tag.plus(heute, 1) || auswahl.contains($0.id) }
+            .filter { $0.klasse == klasse && ($0.faellig >= Tag.plus(heute, -14) && $0.faellig <= Tag.plus(heute, 1) || auswahl.contains($0.id)) }
             .sorted { $0.faellig > $1.faellig }
     }
-    private var gewaehlt: [Hausaufgabe] { kandidaten.filter { auswahl.contains($0.id) }.sorted { $0.faellig < $1.faellig } }
+    private var gewaehlt: Hausaufgabe? { kandidaten.first { $0.id == ha } }
     private var schueler: [Schueler] { store.klasse(klasse)?.schuelerSortiert ?? [] }
-
-    private func an(_ h: Hausaufgabe, _ s: Schueler) -> Bool {
-        haken[h.id]?[s.id.uuidString] ?? h.vorgezeigt?[s.id.uuidString] ?? false
-    }
-    private func setze(_ h: Hausaufgabe, _ s: Schueler, _ wert: Bool) {
-        var d = haken[h.id] ?? h.vorgezeigt ?? [:]
-        d[s.id.uuidString] = wert
-        haken[h.id] = d
-    }
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    KlassePicker(klasse: Binding(get: { klasse }, set: { if let k = $0 { klasse = k; auswahl = []; haken = [:] } }))
-                    if kandidaten.isEmpty { Text("Keine Hausaufgaben in den letzten zwei Wochen.").foregroundStyle(.secondary) }
-                    ForEach(kandidaten) { h in
-                        Toggle(isOn: Binding(get: { auswahl.contains(h.id) },
-                                             set: { if $0 { auswahl.insert(h.id) } else { auswahl.remove(h.id) } })) {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text("\(h.fach) · fällig \(Tag.relativ(h.faellig))").font(.caption).foregroundStyle(.secondary)
-                                Text(h.text).lineLimit(2)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 12) {
+                        KlassePicker(klasse: Binding(get: { klasse }, set: { if let k = $0 { klasse = k; auswahl = []; ha = kandidaten.first?.id } }))
+                            .fixedSize()
+                        Picker("Hausaufgabe", selection: $ha) {
+                            if kandidaten.isEmpty { Text("Keine Hausaufgaben in den letzten zwei Wochen").tag(UUID?.none) }
+                            ForEach(kandidaten) { h in
+                                Text("\(h.fach) · fällig \(Tag.relativ(h.faellig)): \(h.text)").lineLimit(1).tag(UUID?.some(h.id))
                             }
                         }
+                        .pickerStyle(.menu)
+                        Spacer()
                     }
-                } header: {
-                    Text("Welche Hausaufgaben kontrollierst du?")
-                }
-                if !gewaehlt.isEmpty {
                     if schueler.isEmpty {
-                        Section { Text("Für diese Klasse sind noch keine Schüler eingetragen (Klassen → Klasse antippen).").foregroundStyle(.secondary) }
-                    } else {
-                        Section {
+                        Text("Für diese Klasse sind noch keine Schüler eingetragen (Klassen → Klasse antippen).").foregroundStyle(.secondary)
+                    } else if let h = gewaehlt {
+                        KontrollLeiste(h: h, schueler: schueler) { dismiss() }
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 210, maximum: 320), spacing: 12)], spacing: 12) {
                             ForEach(schueler) { s in
-                                HStack {
-                                    Text(s.name).lineLimit(1)
-                                    Spacer()
-                                    ForEach(Array(gewaehlt.enumerated()), id: \.element.id) { i, h in
-                                        Button { setze(h, s, !an(h, s)) } label: {
-                                            Image(systemName: an(h, s) ? "checkmark.circle.fill" : "circle")
-                                                .font(.title2)
-                                                .foregroundStyle(an(h, s) ? Color.green : Color.secondary)
-                                                .frame(width: 44)
-                                                .contentShape(Rectangle())
-                                        }
-                                        .buttonStyle(.borderless)
-                                        .accessibilityLabel("\(s.name), Hausaufgabe \(i + 1) vorgezeigt")
-                                    }
-                                }
+                                SchuelerKachel(s: s, kontrolle: h)
+                                    .onTapGesture { store.vorgezeigtUmschalten(h.id, s.id) }
+                                    .accessibilityAddTraits(.isButton)
                             }
-                        } header: {
-                            HStack {
-                                Text("Vorgezeigt")
-                                Spacer()
-                                ForEach(Array(gewaehlt.enumerated()), id: \.element.id) { i, h in
-                                    Menu {
-                                        Text(h.text)
-                                        Button("Alle vorgezeigt") { schueler.forEach { setze(h, $0, true) } }
-                                        Button("Alle zurücksetzen") { schueler.forEach { setze(h, $0, false) } }
-                                    } label: {
-                                        Text("HA \(i + 1)").font(.caption.bold()).frame(width: 44)
-                                    }
-                                    .menuStyle(.button)
-                                    .buttonStyle(.borderless)
-                                    .fixedSize()
-                                    .help(h.fach + ": " + h.text)
-                                }
-                            }
-                        } footer: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                ForEach(Array(gewaehlt.enumerated()), id: \.element.id) { i, h in
-                                    Text("HA \(i + 1): \(h.fach) – \(h.text)").lineLimit(1)
-                                }
-                            }
-                        }
-                        Section {
-                            Toggle("Wer nicht vorgezeigt hat, bekommt „Hausaufgabe vergessen“", isOn: $vergessenEintragen)
-                        } footer: {
-                            Text("Der Eintrag erscheint im Modul Schüler beim jeweiligen Kind. Bereits vorhandene Einträge werden nicht doppelt angelegt.")
                         }
                     }
                 }
+                .padding()
             }
-            .formStyle(.grouped)
             .navigationTitle("Hausaufgaben kontrollieren")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { speichern(); dismiss() }.disabled(gewaehlt.isEmpty || schueler.isEmpty)
-                }
+                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
             }
+            .onAppear { if ha == nil { ha = kandidaten.first { auswahl.contains($0.id) }?.id ?? kandidaten.first?.id } }
         }
         #if os(macOS)
-        .frame(minWidth: 560, idealWidth: 640, minHeight: 640, idealHeight: 760)
+        .frame(minWidth: 900, idealWidth: 1200, minHeight: 640, idealHeight: 820)
         #endif
-    }
-
-    private func speichern() {
-        let jetzt = Date()
-        let kinder = schueler
-        let has = gewaehlt
-        store.aendern { d in
-            for h in has {
-                guard let i = d.hausaufgaben.firstIndex(where: { $0.id == h.id }) else { continue }
-                var v = haken[h.id] ?? h.vorgezeigt ?? [:]
-                for s in kinder where v[s.id.uuidString] == nil { v[s.id.uuidString] = false }
-                d.hausaufgaben[i].vorgezeigt = v
-                d.hausaufgaben[i].kontrolliert = true
-                d.hausaufgaben[i].geaendert = jetzt
-                guard vergessenEintragen else { continue }
-                for s in kinder where v[s.id.uuidString] != true {
-                    let schon = d.schuelerEintraege.contains {
-                        !$0.geloescht && $0.schueler == s.id && $0.art == .hausaufgabe && $0.fach == h.fach && Tag.gleich($0.datum, h.faellig)
-                    }
-                    if !schon {
-                        var e = SchuelerEintrag(klasse: h.klasse, schueler: s.id, art: .hausaufgabe, datum: Tag.start(h.faellig), fach: h.fach, text: h.text)
-                        e.geaendert = jetzt
-                        d.schuelerEintraege.append(e)
-                    }
-                }
-            }
-        }
     }
 }

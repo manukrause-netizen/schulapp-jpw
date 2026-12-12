@@ -179,7 +179,7 @@ struct EintraegeAbschnitt: View {
                 bearbeiten = SchuelerEintrag(klasse: klasse, schueler: schueler, art: arten[0], datum: Tag.start(Date()))
             }
         } header: {
-            Text(arten == [.hausaufgabe] ? "\(titel) (\(e.count))" : titel)
+            Text(arten == [.hausaufgabe] ? "\(titel) (\(e.filter { $0.nachgereicht == nil }.count))" : titel)
         }
         .sheet(item: $bearbeiten) { x in EintragBearbeiten(e: x, arten: arten, istNeu: istNeu) }
     }

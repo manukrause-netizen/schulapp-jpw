@@ -337,11 +337,11 @@ struct SchuelerKachel: View {
         (s.vorname.prefix(1) + s.nachname.prefix(1)).uppercased()
     }
 
-    /// Vergessene Hausaufgaben, deren Abgabe höchstens einen Unterrichtstag zurückliegt (heute oder letzter Schultag):
-    /// Diese müssen nachgereicht werden.
+    /// Vergessene, noch nicht nachgereichte Hausaufgaben der letzten Woche: Diese müssen nachgereicht werden.
+    /// Ältere stehen nur noch unter „Vergessene Hausaufgaben“.
     private var nachreichen: [SchuelerEintrag] {
         let heute = Tag.start(Date())
-        let ab = Schuljahr.vorherigerSchultag(vor: heute)
+        let ab = Tag.plus(heute, -7)
         return store.doc.schuelerEintraege.aktiv
             .filter { $0.schueler == s.id && $0.art == .hausaufgabe && $0.nachgereicht == nil && $0.datum >= ab && $0.datum <= heute }
             .sorted { $0.datum < $1.datum }
@@ -349,7 +349,8 @@ struct SchuelerKachel: View {
 
     private var vergessenGesamt: Int {
         let ab = Schuljahr.beginn
-        return store.doc.schuelerEintraege.aktiv.filter { $0.schueler == s.id && $0.art == .hausaufgabe && $0.datum >= ab }.count
+        return store.doc.schuelerEintraege.aktiv
+            .filter { $0.schueler == s.id && $0.art == .hausaufgabe && $0.nachgereicht == nil && $0.datum >= ab }.count
     }
 
     var body: some View {

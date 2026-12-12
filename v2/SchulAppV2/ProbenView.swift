@@ -25,21 +25,30 @@ struct ProbenView: View {
     }
 
     var body: some View {
-        List {
-            if !store.doc.einstellungen.aktiveAbos.contains(where: \.istProbe) {
-                Section {
-                    Button { aboZeigen = true } label: {
-                        Label("Klassenarbeiten aus dem Schulmanager einbinden …", systemImage: "link")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if !store.doc.einstellungen.aktiveAbos.contains(where: \.istProbe) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Button { aboZeigen = true } label: {
+                            Label("Klassenarbeiten aus dem Schulmanager einbinden …", systemImage: "link")
+                        }
+                        Text("Füge dort die Liste „Adressen für das Abonnement“ aus dem Schulmanager ein und lass die Kategorien „… Klassenarbeiten“ eingeschaltet.")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
-                } footer: {
-                    Text("Füge dort die Liste „Adressen für das Abonnement“ aus dem Schulmanager ein und lass die Kategorien „… Klassenarbeiten“ eingeschaltet.")
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.background.secondary))
+                }
+                if liste.isEmpty {
+                    ContentUnavailableView("Keine Probentermine", systemImage: "doc.text.magnifyingglass",
+                                           description: Text("Klassenarbeiten trägst du im Schulmanager ein. Sie erscheinen dann hier automatisch, und zwar für die Jahrgangsstufen, die im Kalender unter „Einstellungen“ eingeschaltet sind."))
+                        .padding(.top, 40)
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 220, maximum: 320), spacing: 12)], spacing: 12) {
+                    ForEach(liste) { z in kachel(z) }
                 }
             }
-            if liste.isEmpty {
-                ContentUnavailableView("Keine Probentermine", systemImage: "doc.text.magnifyingglass",
-                                       description: Text("Klassenarbeiten trägst du im Schulmanager ein. Sie erscheinen dann hier automatisch, und zwar für die Jahrgangsstufen, die im Kalender unter „Einstellungen“ eingeschaltet sind."))
-            }
-            ForEach(liste) { z in zeile(z) }
+            .padding()
         }
         .refreshable { await abo.laden(store.doc.einstellungen.aktiveAbos, erzwingen: true) }
         .navigationTitle("Probentermine")
@@ -65,30 +74,40 @@ struct ProbenView: View {
         .task { await abo.laden(store.doc.einstellungen.aktiveAbos) }
     }
 
-    private func zeile(_ z: ProbenZeile) -> some View {
-        Button { openURL(Self.smKalender) } label: {
-            HStack(spacing: 12) {
-                VStack {
-                    Text(z.datum.formatted(.dateTime.day())).font(.title2.bold())
-                    Text(z.datum.formatted(.dateTime.month(.abbreviated).locale(Locale(identifier: "de_DE")))).font(.caption)
+    private func kachel(_ z: ProbenZeile) -> some View {
+        let vorbei = z.datum < Tag.start(Date())
+        return Button { openURL(Self.smKalender) } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 12) {
+                    VStack(spacing: 0) {
+                        Text(z.datum.formatted(.dateTime.day())).font(.title2.bold())
+                        Text(z.datum.formatted(.dateTime.month(.abbreviated).locale(Locale(identifier: "de_DE")))).font(.caption)
+                    }
+                    .foregroundStyle(.white)
+                    .frame(width: 52, height: 52)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(z.farbe.opacity(0.9)))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(z.titel).font(.headline).lineLimit(2)
+                        if !z.klasse.isEmpty { Text(z.klasse).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                    }
+                    Spacer(minLength: 0)
+                    if z.mehrereAmTag {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                            .help("An diesem Tag stehen im Jahrgang mehrere Klassenarbeiten.")
+                    }
                 }
-                .frame(width: 48)
-                .foregroundStyle(z.farbe)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(z.titel).font(.headline)
-                    Text([z.klasse, Tag.relativ(z.datum), z.detail].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-                Spacer()
-                if z.mehrereAmTag {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                        .help("An diesem Tag stehen im Jahrgang mehrere Klassenarbeiten.")
-                }
+                Spacer(minLength: 0)
+                Text([Tag.relativ(z.datum), z.detail].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.background.secondary))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(z.mehrereAmTag && !vorbei ? Color.orange.opacity(0.6) : Color.clear, lineWidth: 1.5))
             .contentShape(Rectangle())
-            .opacity(z.datum < Tag.start(Date()) ? 0.45 : 1)
+            .opacity(vorbei ? 0.45 : 1)
         }
         .buttonStyle(.plain)
     }
 }
-
