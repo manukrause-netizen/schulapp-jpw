@@ -5,9 +5,12 @@ struct HausaufgabenView: View {
     @State private var filter: UUID?
     @State private var bearbeiten: Hausaufgabe?
     @State private var alteZeigen = false
-    @State private var kontrolle: KontrollStart?
+    @AppStorage("v2.haAnsicht") private var ansicht = "kacheln"
+    @AppStorage("v2.haKlasse") private var kachelKlasse = ""
 
-    struct KontrollStart: Identifiable { let id = UUID(); let klasse: UUID; let auswahl: Set<UUID> }
+    private var klasseFuerKacheln: Klasse? {
+        store.klassen.first { $0.id.uuidString == kachelKlasse } ?? filter.flatMap { store.klasse($0) } ?? store.klassen.first
+    }
 
     private var liste: [Hausaufgabe] {
         let heute = Tag.start(Date())
@@ -27,6 +30,8 @@ struct HausaufgabenView: View {
         Group {
             if store.klassen.isEmpty {
                 KeineKlassenHinweis()
+            } else if ansicht == "kacheln", let k = klasseFuerKacheln {
+                HausaufgabenKacheln(klasse: k)
             } else {
                 List {
                     if liste.isEmpty {
@@ -44,17 +49,29 @@ struct HausaufgabenView: View {
         .navigationTitle("Hausaufgaben")
         .toolbar {
             ToolbarItem {
-                Menu {
-                    KlassePicker(klasse: $filter, mitAlle: true)
-                    Toggle("Ältere anzeigen", isOn: $alteZeigen)
-                } label: { Label("Optionen", systemImage: "ellipsis.circle") }
+                Picker("Ansicht", selection: $ansicht) {
+                    Label("Schüler", systemImage: "square.grid.2x2").tag("kacheln")
+                    Label("Liste", systemImage: "list.bullet").tag("liste")
+                }
+                .pickerStyle(.segmented)
+                .help("Schülerkacheln zum Abhaken oder Liste aller Hausaufgaben")
             }
-            ToolbarItem {
-                Button {
-                    kontrolle = KontrollStart(klasse: filter ?? store.klassen.first!.id, auswahl: [])
-                } label: { Label("Hausaufgaben kontrollieren", systemImage: "checklist.checked") }
-                    .disabled(store.klassen.isEmpty)
-                    .help("Abhaken, wer die Hausaufgabe vorgezeigt hat")
+            if ansicht == "kacheln" {
+                if store.klassen.count > 1 {
+                    ToolbarItem {
+                        Picker("Klasse", selection: Binding(get: { klasseFuerKacheln?.id.uuidString ?? "" }, set: { kachelKlasse = $0 })) {
+                            ForEach(store.klassen) { Text($0.name).tag($0.id.uuidString) }
+                        }
+                        .pickerStyle(.menu)
+                    }
+                }
+            } else {
+                ToolbarItem {
+                    Menu {
+                        KlassePicker(klasse: $filter, mitAlle: true)
+                        Toggle("Ältere anzeigen", isOn: $alteZeigen)
+                    } label: { Label("Optionen", systemImage: "ellipsis.circle") }
+                }
             }
             ToolbarItem {
                 Button { bearbeiten = neue() } label: { Label("Hausaufgabe eintragen", systemImage: "plus") }
@@ -65,12 +82,11 @@ struct HausaufgabenView: View {
             HausaufgabeBearbeiten(ha: h, istNeu: !store.doc.hausaufgaben.contains { $0.id == h.id })
                 .presentationDetents([.large])
         }
-        .sheet(item: $kontrolle) { k in HausaufgabenKontrolle(klasse: k.klasse, auswahl: k.auswahl) }
     }
 
     private func neue() -> Hausaufgabe {
         let heute = Tag.start(Date())
-        let k = filter ?? store.klassen.first!.id
+        let k = ansicht == "kacheln" ? (klasseFuerKacheln?.id ?? store.klassen.first!.id) : (filter ?? store.klassen.first!.id)
         return Hausaufgabe(klasse: k, fach: "", text: "", gestellt: heute,
                            faellig: Schuljahr.naechsterSchultag(nach: heute))
     }
@@ -104,9 +120,6 @@ struct HausaufgabenView: View {
             Button("Löschen", systemImage: "trash", role: .destructive) { store.loesche(h, in: \.hausaufgaben) }
         }
         .contextMenu {
-            Button("Kontrollieren …", systemImage: "checklist.checked") {
-                kontrolle = KontrollStart(klasse: h.klasse, auswahl: [h.id])
-            }
             Button("Löschen", systemImage: "trash", role: .destructive) { store.loesche(h, in: \.hausaufgaben) }
         }
     }
@@ -176,63 +189,65 @@ struct HausaufgabeBearbeiten: View {
     }
 }
 
-/// Hausaufgabenkontrolle als Schülerkacheln: Hausaufgabe wählen, Kachel antippen = vorgezeigt.
-struct HausaufgabenKontrolle: View {
+/// Startansicht Hausaufgaben: Schülerkacheln der Klasse mit den fälligen Hausaufgaben.
+/// Großer Kreis = alle vorgezeigt, kleine Kreise = einzelne Hausaufgaben.
+struct HausaufgabenKacheln: View {
     @EnvironmentObject private var store: SyncStore
-    @Environment(\.dismiss) private var dismiss
-    @State var klasse: UUID
-    @State var auswahl: Set<UUID>
-    @State private var ha: UUID?
+    let klasse: Klasse
 
-    /// Hausaufgaben der Klasse aus den letzten zwei Wochen und bis morgen.
-    private var kandidaten: [Hausaufgabe] {
+    /// Hausaufgaben des letzten Fälligkeitstags bis heute (höchstens eine Woche zurück).
+    private var faellige: [Hausaufgabe] {
         let heute = Tag.start(Date())
-        return store.doc.hausaufgaben.aktiv
-            .filter { $0.klasse == klasse && ($0.faellig >= Tag.plus(heute, -14) && $0.faellig <= Tag.plus(heute, 1) || auswahl.contains($0.id)) }
-            .sorted { $0.faellig > $1.faellig }
+        let alle = store.doc.hausaufgaben.aktiv.filter { $0.klasse == klasse.id && Tag.start($0.faellig) <= heute && $0.faellig >= Tag.plus(heute, -7) }
+        guard let tag = alle.map({ Tag.start($0.faellig) }).max() else { return [] }
+        return alle.filter { Tag.gleich($0.faellig, tag) }.sorted { ($0.fach, $0.text) < ($1.fach, $1.text) }
     }
-    private var gewaehlt: Hausaufgabe? { kandidaten.first { $0.id == ha } }
-    private var schueler: [Schueler] { store.klasse(klasse)?.schuelerSortiert ?? [] }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 12) {
-                        KlassePicker(klasse: Binding(get: { klasse }, set: { if let k = $0 { klasse = k; auswahl = []; ha = kandidaten.first?.id } }))
-                            .fixedSize()
-                        Picker("Hausaufgabe", selection: $ha) {
-                            if kandidaten.isEmpty { Text("Keine Hausaufgaben in den letzten zwei Wochen").tag(UUID?.none) }
-                            ForEach(kandidaten) { h in
-                                Text("\(h.fach) · fällig \(Tag.relativ(h.faellig)): \(h.text)").lineLimit(1).tag(UUID?.some(h.id))
-                            }
-                        }
-                        .pickerStyle(.menu)
-                        Spacer()
-                    }
-                    if schueler.isEmpty {
-                        Text("Für diese Klasse sind noch keine Schüler eingetragen (Klassen → Klasse antippen).").foregroundStyle(.secondary)
-                    } else if let h = gewaehlt {
-                        KontrollLeiste(h: h, schueler: schueler) { dismiss() }
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 210, maximum: 320), spacing: 12)], spacing: 12) {
-                            ForEach(schueler) { s in
-                                SchuelerKachel(s: s, kontrolle: h)
-                                    .onTapGesture { store.vorgezeigtUmschalten(h.id, s.id) }
-                                    .accessibilityAddTraits(.isButton)
-                            }
-                        }
+        let has = faellige
+        let kinder = klasse.schuelerSortiert
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if kinder.isEmpty {
+                    ContentUnavailableView("Noch keine Schüler", systemImage: "person.crop.circle.badge.plus",
+                                           description: Text("Trage die Schülerinnen und Schüler unter Klassen → \(klasse.name) ein."))
+                        .padding(.top, 40)
+                } else if has.isEmpty {
+                    Label("Keine fälligen Hausaufgaben in der letzten Woche. Mit + trägst du eine ein.", systemImage: "info.circle")
+                        .foregroundStyle(.secondary)
+                } else {
+                    leiste(has, kinder)
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 210, maximum: 320), spacing: 12)], spacing: 12) {
+                    ForEach(kinder) { s in
+                        SchuelerKachel(s: s, kontrollen: has)
+                            .onTapGesture { if !has.isEmpty { store.alleUmschalten(has.map(\.id), s.id) } }
                     }
                 }
-                .padding()
             }
-            .navigationTitle("Hausaufgaben kontrollieren")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
-            }
-            .onAppear { if ha == nil { ha = kandidaten.first { auswahl.contains($0.id) }?.id ?? kandidaten.first?.id } }
+            .padding()
         }
-        #if os(macOS)
-        .frame(minWidth: 900, idealWidth: 1200, minHeight: 640, idealHeight: 820)
-        #endif
+    }
+
+    private func leiste(_ has: [Hausaufgabe], _ kinder: [Schueler]) -> some View {
+        let fertig = kinder.filter { s in has.allSatisfy { $0.vorgezeigt?[s.id.uuidString] == true } }.count
+        let abgeschlossen = has.allSatisfy { $0.kontrolliert == true }
+        return HStack(spacing: 12) {
+            Image(systemName: "checklist.checked").font(.title2).foregroundStyle(Color.accentColor)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Fällig \(Tag.relativ(has[0].faellig)): " + has.map { "\($0.fach) – \($0.text)" }.joined(separator: " · "))
+                    .font(.headline).lineLimit(2)
+                Text("\(fertig) von \(kinder.count) vollständig · großer Kreis = alles vorgezeigt, kleiner Kreis = einzelne Hausaufgabe")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button(abgeschlossen ? "Erneut abschließen" : "Abschließen") {
+                for h in has { store.haKontrolleAbschliessen(h.id, schueler: kinder) }
+            }
+            .buttonStyle(.borderedProminent)
+            .help("Wer nicht vorgezeigt hat, bekommt „Hausaufgabe vergessen“")
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.accentColor.opacity(0.10)))
     }
 }

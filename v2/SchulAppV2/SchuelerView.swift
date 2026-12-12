@@ -179,7 +179,7 @@ struct SchuelerModulView: View {
                     }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 210, maximum: 320), spacing: 12)], spacing: 12) {
                         ForEach(k.schuelerSortiert) { s in
-                            SchuelerKachel(s: s, kontrolle: kontrolle)
+                            SchuelerKachel(s: s, kontrollen: kontrolle.map { [$0] } ?? [])
                                 .onTapGesture {
                                     if let h = kontrolle { store.vorgezeigtUmschalten(h.id, s.id) } else { auswahl = s }
                                 }
@@ -273,11 +273,22 @@ struct KontrollLeiste: View {
 extension SyncStore {
     /// Vorgezeigt an/aus. Wer nachträglich vorzeigt, bekommt die vergessene HA als nachgereicht markiert.
     func vorgezeigtUmschalten(_ ha: UUID, _ schueler: UUID) {
+        let jetzt = doc.hausaufgaben.first { $0.id == ha }?.vorgezeigt?[schueler.uuidString] ?? false
+        vorgezeigtSetzen([ha], schueler, !jetzt)
+    }
+
+    /// Großer Kreis: alle Hausaufgaben eines Schülers auf einmal (sind schon alle vorgezeigt, werden alle zurückgesetzt).
+    func alleUmschalten(_ has: [UUID], _ schueler: UUID) {
+        let alle = has.allSatisfy { id in doc.hausaufgaben.first { $0.id == id }?.vorgezeigt?[schueler.uuidString] == true }
+        vorgezeigtSetzen(has, schueler, !alle)
+    }
+
+    func vorgezeigtSetzen(_ has: [UUID], _ schueler: UUID, _ neu: Bool) {
         let jetzt = Date()
         aendern { d in
-            guard let i = d.hausaufgaben.firstIndex(where: { $0.id == ha }) else { return }
+          for ha in has {
+            guard let i = d.hausaufgaben.firstIndex(where: { $0.id == ha }) else { continue }
             var v = d.hausaufgaben[i].vorgezeigt ?? [:]
-            let neu = !(v[schueler.uuidString] ?? false)
             v[schueler.uuidString] = neu
             d.hausaufgaben[i].vorgezeigt = v
             d.hausaufgaben[i].geaendert = jetzt
@@ -288,6 +299,7 @@ extension SyncStore {
                 d.schuelerEintraege[j].nachgereicht = neu ? jetzt : nil
                 d.schuelerEintraege[j].geaendert = jetzt
             }
+          }
         }
     }
 
@@ -330,8 +342,11 @@ extension SyncStore {
 struct SchuelerKachel: View {
     @EnvironmentObject private var store: SyncStore
     let s: Schueler
-    /// Während der HA-Kontrolle: zeigt, ob vorgezeigt.
-    var kontrolle: Hausaufgabe? = nil
+    /// Während der HA-Kontrolle: großer Kreis = alle vorgezeigt, kleine Kreise = einzelne Hausaufgaben.
+    var kontrollen: [Hausaufgabe] = []
+
+    private func an(_ h: Hausaufgabe) -> Bool { h.vorgezeigt?[s.id.uuidString] == true }
+    private var alleAn: Bool { !kontrollen.isEmpty && kontrollen.allSatisfy(an) }
 
     private var initialen: String {
         (s.vorname.prefix(1) + s.nachname.prefix(1)).uppercased()
@@ -368,11 +383,32 @@ struct SchuelerKachel: View {
                     Text(s.nachname).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                if let h = kontrolle {
-                    let ja = h.vorgezeigt?[s.id.uuidString] == true
-                    Image(systemName: ja ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 30))
-                        .foregroundStyle(ja ? Color.green : Color.secondary.opacity(0.5))
+                if !kontrollen.isEmpty {
+                    let teil = !alleAn && kontrollen.contains(where: an)
+                    Button { store.alleUmschalten(kontrollen.map(\.id), s.id) } label: {
+                        Image(systemName: alleAn ? "checkmark.circle.fill" : teil ? "circle.lefthalf.filled" : "circle")
+                            .font(.system(size: 30))
+                            .foregroundStyle(alleAn || teil ? Color.green : Color.secondary.opacity(0.5))
+                    }
+                    .buttonStyle(.borderless)
+                    .help(kontrollen.count > 1 ? "Alle Hausaufgaben vorgezeigt" : "Vorgezeigt")
+                }
+            }
+            if kontrollen.count > 1 {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(kontrollen) { h in
+                        Button { store.vorgezeigtUmschalten(h.id, s.id) } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: an(h) ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(an(h) ? Color.green : Color.secondary.opacity(0.6))
+                                Text("\(h.fach): \(h.text)").font(.caption).lineLimit(1)
+                                Spacer(minLength: 0)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(.primary)
+                    }
                 }
             }
             if !s.kuerzel.isEmpty {
@@ -413,8 +449,8 @@ struct SchuelerKachel: View {
         .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.background.secondary))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .stroke(kontrolle.map { $0.vorgezeigt?[s.id.uuidString] == true } == true ? Color.green
-                    : (offen.isEmpty ? Color.clear : Color.red.opacity(0.5)), lineWidth: kontrolle == nil ? 1.5 : 2.5))
+            .stroke(alleAn ? Color.green : (offen.isEmpty ? Color.clear : Color.red.opacity(0.5)),
+                    lineWidth: kontrollen.isEmpty ? 1.5 : 2.5))
         .contentShape(Rectangle())
     }
 }
