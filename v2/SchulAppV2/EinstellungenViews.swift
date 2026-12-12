@@ -57,6 +57,9 @@ struct KlasseBearbeitenView: View {
     @State private var meldung: String?
     @State private var listeLoeschen = false
     @State private var schuelerBearbeiten: Schueler?
+    @State private var vorschau: ImportDaten?
+
+    struct ImportDaten: Identifiable { let id = UUID(); let ergebnis: SchuelerImport.Ergebnis }
 
     /// Fügt Namen hinzu und überspringt Personen, die schon in der Klasse sind.
     private func uebernehmen(_ neu: [Schueler]) -> Int {
@@ -74,8 +77,8 @@ struct KlasseBearbeitenView: View {
         defer { if zugriff { url.stopAccessingSecurityScopedResource() } }
         guard let data = try? Data(contentsOf: url) else { meldung = "Die Datei konnte nicht gelesen werden."; return }
         let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252) ?? ""
-        let n = uebernehmen(Schueler.ausText(text))
-        meldung = n == 0 ? "In der Datei wurden keine neuen Namen gefunden." : "\(n) Schüler eingelesen."
+        let e = SchuelerImport.lesen(text)
+        if e.schueler.isEmpty { meldung = "In der Datei wurden keine Namen gefunden." } else { vorschau = ImportDaten(ergebnis: e) }
     }
 
     private func hinzufuegen() {
@@ -129,9 +132,9 @@ struct KlasseBearbeitenView: View {
                     }
                     if einfuegen {
                         TextEditor(text: $text).frame(minHeight: 120).font(.callout)
-                        Button("Namen übernehmen") {
-                            _ = uebernehmen(Schueler.ausText(text))
-                            text = ""; einfuegen = false
+                        Button("Prüfen und übernehmen …") {
+                            let e = SchuelerImport.lesen(text)
+                            if e.schueler.isEmpty { meldung = "Keine Namen erkannt." } else { vorschau = ImportDaten(ergebnis: e) }
                         }
                         .disabled(text.isEmpty)
                     } else {
@@ -146,11 +149,18 @@ struct KlasseBearbeitenView: View {
                     Text("Schülerinnen und Schüler (\(klasse.schueler?.count ?? 0))")
                 } footer: {
                     Text(einfuegen
-                         ? "Eine Person pro Zeile, „Nachname, Vorname“ oder „Vorname Nachname“. Du kannst die Namen z. B. aus einer Tabelle kopieren."
-                         : "Einzeln eintragen, eine Liste einfügen oder eine Datei einlesen (Text oder CSV aus Excel/Numbers, eine Person pro Zeile, „Nachname;Vorname“). Tippe auf einen Namen für Geburtsdatum, Kontakt, Adresse und Besonderheiten. Alles liegt verschlüsselt in deiner Sync-Datei.")
+                         ? "Eine Person pro Zeile oder eine Tabelle mit Kopfzeile (z. B. Nachname, Vorname, Geschlecht, Geburtsdatum, Straße, PLZ, Ort, Telefon) aus Excel kopieren."
+                         : "Einzeln eintragen, eine Liste einfügen oder eine Datei einlesen (CSV aus Excel/Numbers oder der Schulverwaltung; die Spalten werden an der Kopfzeile erkannt, du siehst vorher eine Vorschau). Tippe auf einen Namen für Geburtsdatum, Kontakt, Adresse und Besonderheiten. Alles liegt verschlüsselt in deiner Sync-Datei.")
                 }
             }
             .formStyle(.grouped)
+            .sheet(item: $vorschau) { v in
+                SchuelerImportVorschau(ergebnis: v.ergebnis, vorhanden: klasse.schueler ?? []) { neu in
+                    let n = uebernehmen(neu)
+                    meldung = "\(n) Schüler übernommen."
+                    text = ""; einfuegen = false
+                }
+            }
             .sheet(item: $schuelerBearbeiten) { sch in
                 SchuelerBearbeiten(s: sch) { neu in
                     if let i = klasse.schueler?.firstIndex(where: { $0.id == neu.id }) { klasse.schueler?[i] = neu }
