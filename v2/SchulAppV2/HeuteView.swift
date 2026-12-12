@@ -6,6 +6,49 @@ struct HeuteView: View {
     @EnvironmentObject private var abo: KalenderAbo
     @State private var neuesTodo = ""
     @State private var jetzt = Date()
+    @State private var anpassen = false
+
+    enum KarteTyp: String, CaseIterable {
+        case tag, stunden, hausaufgaben, proben, termine, todo
+        var name: String {
+            switch self {
+            case .tag: return "Datum und Countdown"
+            case .stunden: return "Stunden heute"
+            case .hausaufgaben: return "Hausaufgaben"
+            case .proben: return "Proben"
+            case .termine: return "Termine heute"
+            case .todo: return "To-dos"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .tag: return "hourglass"
+            case .stunden: return "clock"
+            case .hausaufgaben: return "pencil.and.list.clipboard"
+            case .proben: return "doc.text.magnifyingglass"
+            case .termine: return "calendar"
+            case .todo: return "checklist"
+            }
+        }
+    }
+
+    private var karten: [KarteTyp] {
+        let e = store.doc.einstellungen
+        let aus = Set(e.heuteAus ?? [])
+        return ReihenfolgeAnpassen.ordnen(KarteTyp.allCases.map(\.rawValue), gespeichert: e.heuteReihenfolge)
+            .filter { !aus.contains($0) }.compactMap(KarteTyp.init(rawValue:))
+    }
+
+    @ViewBuilder private func karte(_ k: KarteTyp) -> some View {
+        switch k {
+        case .tag: kopf
+        case .stunden: stundenKarte
+        case .hausaufgaben: hausaufgabenKarte
+        case .proben: probenKarte
+        case .termine: termineKarte
+        case .todo: todoKarte
+        }
+    }
     /// Jahrgangsstufe aus dem Modul Probentermine (0 = alle abonnierten).
     @AppStorage("v2.probenJahrgang") private var probenJahrgang = 0
 
@@ -14,16 +57,28 @@ struct HeuteView: View {
     var body: some View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 16, alignment: .top)], spacing: 16) {
-                kopf
-                stundenKarte
-                hausaufgabenKarte
-                probenKarte
-                termineKarte
-                todoKarte
+                ForEach(karten, id: \.self) { karte($0) }
             }
             .padding()
         }
         .navigationTitle("Heute")
+        .toolbar {
+            Button { anpassen = true } label: { Label("Anpassen", systemImage: "slider.horizontal.3") }
+                .help("Karten ein-/ausblenden und sortieren")
+        }
+        .sheet(isPresented: $anpassen) {
+            let e = store.doc.einstellungen
+            ReihenfolgeAnpassen(titel: "Heute anpassen",
+                                eintraege: KarteTyp.allCases.map { .init(id: $0.rawValue, name: $0.name, symbol: $0.symbol) },
+                                reihenfolge: ReihenfolgeAnpassen.ordnen(KarteTyp.allCases.map(\.rawValue), gespeichert: e.heuteReihenfolge),
+                                aus: Set(e.heuteAus ?? [])) { r, a in
+                store.aendern { d in
+                    d.einstellungen.heuteReihenfolge = r
+                    d.einstellungen.heuteAus = a
+                    d.einstellungen.geaendert = Date()
+                }
+            }
+        }
         .task(id: store.doc.einstellungen.aktiveAbos) { await abo.laden(store.doc.einstellungen.aktiveAbos) }
         .task {
             while !Task.isCancelled {

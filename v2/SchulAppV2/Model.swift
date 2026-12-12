@@ -375,6 +375,11 @@ struct Einstellungen: Codable, Equatable {
     var fachFarben: [String: String]?
     /// Gewicht einer Probe (2- oder 3-fach), nil = 2.
     var probenGewicht: Int?
+    /// Reihenfolge und ausgeblendete Karten auf „Heute“ bzw. Module in der Seitenleiste.
+    var heuteReihenfolge: [String]?
+    var heuteAus: [String]?
+    var modulReihenfolge: [String]?
+    var moduleAus: [String]?
     var geaendert = Date(timeIntervalSince1970: 0)
 
     /// Die Abos, die tatsächlich geladen werden.

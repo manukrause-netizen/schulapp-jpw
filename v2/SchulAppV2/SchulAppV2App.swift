@@ -71,19 +71,43 @@ struct RootView: View {
 
     @EnvironmentObject private var store: SyncStore
     @State private var selection: Item? = .heute
+    @State private var anpassen = false
+
+    /// Module in der gewählten Reihenfolge, ohne ausgeblendete.
+    private var module: [Item] {
+        let e = store.doc.einstellungen
+        let aus = Set(e.moduleAus ?? [])
+        return ReihenfolgeAnpassen.ordnen(Item.module.map(\.rawValue), gespeichert: e.modulReihenfolge)
+            .filter { !aus.contains($0) }.compactMap(Item.init(rawValue:))
+    }
 
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
                 Section("Module") {
-                    ForEach(Item.module) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
+                    ForEach(module) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
                 }
                 Section("Einstellungen") {
                     ForEach(Item.einstellungen) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
+                    Button { anpassen = true } label: { Label("Module anpassen …", systemImage: "slider.horizontal.3") }
+                        .buttonStyle(.plain)
                 }
             }
             .navigationTitle("SchulApp")
             .safeAreaInset(edge: .bottom) { SyncStatusLeiste().padding(10) }
+            .sheet(isPresented: $anpassen) {
+                let e = store.doc.einstellungen
+                ReihenfolgeAnpassen(titel: "Module anpassen",
+                                    eintraege: Item.module.map { .init(id: $0.rawValue, name: $0.rawValue, symbol: $0.symbol) },
+                                    reihenfolge: ReihenfolgeAnpassen.ordnen(Item.module.map(\.rawValue), gespeichert: e.modulReihenfolge),
+                                    aus: Set(e.moduleAus ?? [])) { r, a in
+                    store.aendern { d in
+                        d.einstellungen.modulReihenfolge = r
+                        d.einstellungen.moduleAus = a
+                        d.einstellungen.geaendert = Date()
+                    }
+                }
+            }
         } detail: {
             NavigationStack {
                 switch selection ?? .heute {
