@@ -17,18 +17,18 @@ struct OrdnerKnoten: Codable, Identifiable, Hashable {
 extension Array where Element == OrdnerKnoten {
     func gueltig(_ p: [Int]) -> Bool {
         guard let i = p.first, indices.contains(i) else { return false }
-        return p.count == 1 || self[i].kinder.gueltig(Array(p.dropFirst()))
+        return p.count == 1 || self[i].kinder.gueltig([Int](p.dropFirst()))
     }
 
     subscript(pfad p: [Int]) -> OrdnerKnoten {
-        get { p.count == 1 ? self[p[0]] : self[p[0]].kinder[pfad: Array(p.dropFirst())] }
+        get { p.count == 1 ? self[p[0]] : self[p[0]].kinder[pfad: [Int](p.dropFirst())] }
         set {
-            if p.count == 1 { self[p[0]] = newValue } else { self[p[0]].kinder[pfad: Array(p.dropFirst())] = newValue }
+            if p.count == 1 { self[p[0]] = newValue } else { self[p[0]].kinder[pfad: [Int](p.dropFirst())] = newValue }
         }
     }
 
     mutating func entferne(pfad p: [Int]) {
-        if p.count == 1 { remove(at: p[0]) } else { self[p[0]].kinder.entferne(pfad: Array(p.dropFirst())) }
+        if p.count == 1 { remove(at: p[0]) } else { self[p[0]].kinder.entferne(pfad: [Int](p.dropFirst())) }
     }
 
     /// Alle Ordnerpfade, z. B. „Mathematik“, „Mathematik/Brüche“.
