@@ -282,6 +282,8 @@ struct Hausaufgabe: SyncRecord {
     var gestellt: Date
     var faellig: Date
     var kontrolliert: Bool? = false
+    /// Schüler-ID → hat vorgezeigt
+    var vorgezeigt: [String: Bool]? = nil
     var geaendert = Date()
     var geloescht = false
 }
