@@ -207,7 +207,7 @@ struct NotenTabelle {
     @MainActor static func pdfAlleFaecher(store: SyncStore, klasse: Klasse) -> URL? {
         let seiten = store.notenFaecher(klasse: klasse.id)
             .map { NotenTabelle(store: store, klasse: klasse, fach: $0) }
-            .filter { !$0.nachweise.isEmpty || $0.schueler.contains { s in !$0.einzel(s).isEmpty } }
+            .filter { t in !t.nachweise.isEmpty || t.schueler.contains { s in !t.einzel(s).isEmpty } }
             .flatMap { $0.seiten() }
         guard !seiten.isEmpty else { return nil }
         return PDFSchreiber.schreibe("Notenlisten \(klasse.name) alle Fächer", quer: true, seiten: seiten)
