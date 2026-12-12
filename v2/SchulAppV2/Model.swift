@@ -14,6 +14,8 @@ struct Klasse: SyncRecord {
     var faecher: [String] = []
     /// Schülerinnen und Schüler der Klasse (nur Namen; liegt verschlüsselt in der Sync-Datei).
     var schueler: [Schueler]? = nil
+    /// Ich bin Klassenleitung dieser Klasse (dann gibt es für sie das Modul Belehrungen).
+    var klassenleitung: Bool? = nil
     var geaendert = Date()
     var geloescht = false
 

@@ -10,33 +10,113 @@ struct Belehrung: SyncRecord {
     var titel: String
     var hinweis: String = ""
     var eigene: Bool = true
+    /// Zeitraum im Schuljahr (Rohwert von Zeitraum), nil = ganzjährig.
+    var zeitraum: String? = nil
+    /// Kategorie (Rohwert von Kategorie).
+    var kategorie: String? = nil
     var geaendert = Date()
     var geloescht = false
 
+    var zr: Zeitraum { zeitraum.flatMap(Zeitraum.init(rawValue:)) ?? .ganzjaehrig }
+    var kat: Kategorie { kategorie.flatMap(Kategorie.init(rawValue:)) ?? .sonstiges }
+
+    enum Zeitraum: String, CaseIterable, Identifiable {
+        case beginn = "Schuljahresbeginn", herbst = "Herbst", winter = "Winter", fruehjahr = "Frühjahr",
+             sommer = "Vor dem Sommer", ganzjaehrig = "Ganzjährig"
+        var id: String { rawValue }
+        var monate: Set<Int> {
+            switch self {
+            case .beginn: return [9]
+            case .herbst: return [10, 11]
+            case .winter: return [12, 1, 2]
+            case .fruehjahr: return [3, 4]
+            case .sommer: return [5, 6, 7]
+            case .ganzjaehrig: return Set(1...12)
+            }
+        }
+        var zeit: String {
+            switch self {
+            case .beginn: return "September"
+            case .herbst: return "Oktober – November"
+            case .winter: return "Dezember – Februar"
+            case .fruehjahr: return "März – April"
+            case .sommer: return "Mai – Juli"
+            case .ganzjaehrig: return "jederzeit"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .beginn: return "backpack"
+            case .herbst: return "leaf"
+            case .winter: return "snowflake"
+            case .fruehjahr: return "camera.macro"
+            case .sommer: return "sun.max"
+            case .ganzjaehrig: return "calendar"
+            }
+        }
+        var jetzt: Bool { monate.contains(Tag.cal.component(.month, from: Date())) }
+    }
+
+    enum Kategorie: String, CaseIterable, Identifiable {
+        case brandschutz = "Brandschutz", unfall = "Unfallverhütung", verkehr = "Verkehr",
+             natur = "Natur und Tiere", gesundheit = "Gesundheit und Jugendschutz", sicherheit = "Persönliche Sicherheit",
+             sonstiges = "Sonstiges"
+        var id: String { rawValue }
+        var symbol: String {
+            switch self {
+            case .brandschutz: return "flame"
+            case .unfall: return "cross.case"
+            case .verkehr: return "bus"
+            case .natur: return "pawprint"
+            case .gesundheit: return "heart"
+            case .sicherheit: return "person.badge.shield.checkmark"
+            case .sonstiges: return "list.bullet"
+            }
+        }
+        var farbe: Color {
+            switch self {
+            case .brandschutz: return .red
+            case .unfall: return .orange
+            case .verkehr: return .blue
+            case .natur: return .green
+            case .gesundheit: return .pink
+            case .sicherheit: return .purple
+            case .sonstiges: return .gray
+            }
+        }
+    }
+
     private static func sid(_ n: Int) -> UUID { UUID(uuidString: String(format: "B0000000-0000-4000-8000-%012d", n))! }
 
-    static let standard: [Belehrung] = [
-        ("Feueralarm", "Erster Feueralarm innerhalb der ersten 3 Wochen des Schuljahres. Lehrkräfte werden vorher durch die Schulleitung verständigt; Nachprüfung der Feuerlöscher durch die Schulleitung, Richtlinien für das Verhalten in Schulen bei Bränden und sonstigen Gefahren."),
-        ("Gefährlichkeit der Tollwut", ""),
-        ("Unfallgefahren beim Baden", ""),
-        ("Verhinderung und Bekämpfung von Bränden", ""),
-        ("Allgemeine Brandgefahren und Brandgefährdung der Wälder", ""),
-        ("Schulunfälle, Unfallverhütung, Sicherheitserziehung und Schülerunfallversicherung", ""),
-        ("Sicherheit im naturwissenschaftlichen Unterricht", "Verhalten bei Experimenten"),
-        ("Tierschutz", ""),
-        ("Gefahren beim Drachensteigen", ""),
-        ("Verhalten im Straßenverkehr und Benutzung der öffentlichen Verkehrsmittel", ""),
-        ("Verhalten bei der Schülerbeförderung und an Schulbushaltestellen", ""),
-        ("Gefahren beim Betreten zugefrorener Gewässer", ""),
-        ("Gefahren beim Einlassen mit fremden Personen", ""),
-        ("Unfälle durch Sprengstoff", "Umgang mit Räum- und Fundmunition, Umgang mit Zündmitteln und pyrotechnischen Gegenständen"),
-        ("Jugendschutzgesetz", "Jugendschutz in Gaststätten, Verbot der Anwesenheit von Kindern und Jugendlichen unter 16 Jahren bei öffentlichen Tanzveranstaltungen"),
-        ("Suchtgefahr", "Hinweis auf Suchtgefahr, Verhalten im Umgang mit Alkohol, Drogen u. Ä."),
-        ("Naturschutz", "Geschützte Pflanzen und Bäume (z. B. Schneeglöckchen, Palmkätzchen) nicht abbrechen oder abreißen. Schutz der Jungtiere in der Natur, Nistkästen für Vögel anbringen, Nester nicht zerstören, kein Abbrennen von Hecken und Rainen, Schutz der Frühblüher."),
-        ("Hygienische Verhaltensweisen und Verhütung von Erkältungskrankheiten", "")
-    ].enumerated().map { i, t in
-        Belehrung(id: sid(i + 1), titel: t.0, hinweis: t.1, eigene: false, geaendert: Date(timeIntervalSince1970: 0))
-    }
+    /// Belehrungsplan der JPW. Zeitraum und Kategorie sind Vorschläge und lassen sich je Belehrung ändern.
+    static let standard: [Belehrung] = {
+        typealias Z = Zeitraum
+        typealias K = Kategorie
+        let liste: [(String, String, Z, K)] = [
+            ("Feueralarm", "Erster Feueralarm innerhalb der ersten 3 Wochen des Schuljahres. Lehrkräfte werden vorher durch die Schulleitung verständigt; Nachprüfung der Feuerlöscher durch die Schulleitung, Richtlinien für das Verhalten in Schulen bei Bränden und sonstigen Gefahren.", .beginn, .brandschutz),
+            ("Gefährlichkeit der Tollwut", "", .fruehjahr, .natur),
+            ("Unfallgefahren beim Baden", "", .sommer, .unfall),
+            ("Verhinderung und Bekämpfung von Bränden", "", .winter, .brandschutz),
+            ("Allgemeine Brandgefahren und Brandgefährdung der Wälder", "", .sommer, .brandschutz),
+            ("Schulunfälle, Unfallverhütung, Sicherheitserziehung und Schülerunfallversicherung", "", .beginn, .unfall),
+            ("Sicherheit im naturwissenschaftlichen Unterricht", "Verhalten bei Experimenten", .beginn, .unfall),
+            ("Tierschutz", "", .fruehjahr, .natur),
+            ("Gefahren beim Drachensteigen", "", .herbst, .unfall),
+            ("Verhalten im Straßenverkehr und Benutzung der öffentlichen Verkehrsmittel", "", .beginn, .verkehr),
+            ("Verhalten bei der Schülerbeförderung und an Schulbushaltestellen", "", .beginn, .verkehr),
+            ("Gefahren beim Betreten zugefrorener Gewässer", "", .winter, .unfall),
+            ("Gefahren beim Einlassen mit fremden Personen", "", .beginn, .sicherheit),
+            ("Unfälle durch Sprengstoff", "Umgang mit Räum- und Fundmunition, Umgang mit Zündmitteln und pyrotechnischen Gegenständen", .winter, .sicherheit),
+            ("Jugendschutzgesetz", "Jugendschutz in Gaststätten, Verbot der Anwesenheit von Kindern und Jugendlichen unter 16 Jahren bei öffentlichen Tanzveranstaltungen", .winter, .gesundheit),
+            ("Suchtgefahr", "Hinweis auf Suchtgefahr, Verhalten im Umgang mit Alkohol, Drogen u. Ä.", .ganzjaehrig, .gesundheit),
+            ("Naturschutz", "Geschützte Pflanzen und Bäume (z. B. Schneeglöckchen, Palmkätzchen) nicht abbrechen oder abreißen. Schutz der Jungtiere in der Natur, Nistkästen für Vögel anbringen, Nester nicht zerstören, kein Abbrennen von Hecken und Rainen, Schutz der Frühblüher.", .fruehjahr, .natur),
+            ("Hygienische Verhaltensweisen und Verhütung von Erkältungskrankheiten", "", .herbst, .gesundheit)
+        ]
+        return liste.enumerated().map { i, t in
+            Belehrung(id: sid(i + 1), titel: t.0, hinweis: t.1, eigene: false, zeitraum: t.2.rawValue, kategorie: t.3.rawValue,
+                      geaendert: Date(timeIntervalSince1970: 0))
+        }
+    }()
 }
 
 /// Durchgeführte Belehrung in einer Klasse: Datum, fehlende Schüler und deren Nachbelehrung.
@@ -59,7 +139,12 @@ extension SyncStore {
     /// Alle sichtbaren Belehrungen: Standardliste (ggf. bearbeitet), dann eigene.
     var belehrungsListe: [Belehrung] {
         let gespeichert = Dictionary(doc.belehrungen.map { ($0.id, $0) }, uniquingKeysWith: { a, b in a.geaendert > b.geaendert ? a : b })
-        let std = Belehrung.standard.map { gespeichert[$0.id] ?? $0 }.filter { !$0.geloescht }
+        let std = Belehrung.standard.map { st -> Belehrung in
+            guard var g = gespeichert[st.id] else { return st }
+            if g.zeitraum == nil { g.zeitraum = st.zeitraum }
+            if g.kategorie == nil { g.kategorie = st.kategorie }
+            return g
+        }.filter { !$0.geloescht }
         let stdIDs = Set(Belehrung.standard.map(\.id))
         let eigene = doc.belehrungen.aktiv.filter { !stdIDs.contains($0.id) }.sorted { $0.titel.localizedStandardCompare($1.titel) == .orderedAscending }
         return std + eigene
@@ -71,108 +156,183 @@ extension SyncStore {
         return doc.belehrungen.filter { $0.geloescht && stdIDs.contains($0.id) }
     }
 
+    /// Durchführungen im laufenden Schuljahr.
     func belehrungsEintraege(klasse: UUID, belehrung: UUID) -> [BelehrungsEintrag] {
-        doc.belehrungsEintraege.aktiv.filter { $0.klasse == klasse && $0.belehrung == belehrung }.sorted { $0.datum < $1.datum }
+        let ab = Tag.plus(Schuljahr.beginn, -30)
+        return doc.belehrungsEintraege.aktiv.filter { $0.klasse == klasse && $0.belehrung == belehrung && $0.datum >= ab }
+            .sorted { $0.datum < $1.datum }
     }
 }
 
 // MARK: - Modul
 
 struct BelehrungenView: View {
+    enum Ordnung: String, CaseIterable, Identifiable {
+        case zeitraum = "Nach Zeitraum", kategorie = "Nach Kategorie"
+        var id: String { rawValue }
+    }
     @EnvironmentObject private var store: SyncStore
     @AppStorage("v2.belehrungKlasse") private var klasseID = ""
+    @AppStorage("v2.belehrungOrdnung") private var ordnung: Ordnung = .zeitraum
     @State private var detail: Belehrung?
     @State private var neu: Belehrung?
     @State private var vorschau: URL?
 
+    /// Belehrungen gibt es nur für Klassen, in denen ich Klassenleitung bin.
     private var klassen: [Klasse] {
-        store.doc.klassen.aktiv.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        store.doc.klassen.aktiv.filter { $0.klassenleitung == true }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
     private var klasse: Klasse? { klassen.first { $0.id.uuidString == klasseID } ?? klassen.first }
 
     var body: some View {
         Group {
             if let k = klasse {
-                let liste = store.belehrungsListe
-                let erledigt = liste.filter { !store.belehrungsEintraege(klasse: k.id, belehrung: $0.id).isEmpty }.count
-                List {
-                    Section {
-                        Picker("Klasse", selection: Binding(get: { k.id.uuidString }, set: { klasseID = $0 })) {
-                            ForEach(klassen) { Text($0.name).tag($0.id.uuidString) }
+                inhalt(k)
+                    .sheet(item: $detail) { b in BelehrungDetail(belehrung: b, klasse: k) }
+                    .sheet(item: $neu) { b in BelehrungBearbeiten(b: b, istNeu: true) }
+                    .quickLookPreview($vorschau)
+                    .toolbar {
+                        ToolbarItem {
+                            Button { neu = Belehrung(titel: "", kategorie: Belehrung.Kategorie.sonstiges.rawValue) } label: {
+                                Label("Eigene Belehrung", systemImage: "plus")
+                            }
                         }
-                        .pickerStyle(.menu)
-                        ProgressView(value: Double(erledigt), total: Double(max(liste.count, 1))) {
-                            Text("\(erledigt) von \(liste.count) Belehrungen durchgeführt").font(.callout)
-                        }
-                    }
-                    Section("Belehrungen") {
-                        ForEach(liste) { b in
-                            Button { detail = b } label: { zeile(b, k) }
-                                .buttonStyle(.plain)
-                        }
-                    }
-                    if !store.ausgeblendeteBelehrungen.isEmpty {
-                        Section("Ausgeblendet") {
-                            ForEach(store.ausgeblendeteBelehrungen) { b in
-                                HStack {
-                                    Text(b.titel).foregroundStyle(.secondary)
-                                    Spacer()
-                                    Button("Wieder anzeigen") {
-                                        var x = b; x.geloescht = false; store.speichere(x, in: \.belehrungen)
-                                    }
-                                    .buttonStyle(.borderless)
+                        ToolbarItem {
+                            Menu {
+                                Button("Belehrungsnachweis \(k.name) als PDF", systemImage: "doc.richtext") {
+                                    vorschau = BelehrungsNachweis.pdf(store: store, klasse: k)
                                 }
-                            }
+                            } label: { Label("Mehr", systemImage: "ellipsis.circle") }
                         }
                     }
-                }
-                .sheet(item: $detail) { b in BelehrungDetail(belehrung: b, klasse: k) }
-                .sheet(item: $neu) { b in BelehrungBearbeiten(b: b, istNeu: true) }
-                .quickLookPreview($vorschau)
-                .toolbar {
-                    ToolbarItem {
-                        Button { neu = Belehrung(titel: "") } label: { Label("Eigene Belehrung", systemImage: "plus") }
-                    }
-                    ToolbarItem {
-                        Menu {
-                            Button("Belehrungsnachweis \(k.name) als PDF", systemImage: "doc.richtext") {
-                                vorschau = BelehrungsNachweis.pdf(store: store, klasse: k)
-                            }
-                        } label: { Label("Mehr", systemImage: "ellipsis.circle") }
-                    }
-                }
             } else {
-                ContentUnavailableView("Keine Klassen", systemImage: "person.3",
-                                       description: Text("Lege zuerst unter Einstellungen → Klassen eine Klasse an."))
+                ContentUnavailableView("Keine Klasse mit Klassenleitung", systemImage: "person.crop.rectangle.stack",
+                                       description: Text("Belehrungen gibt es für deine eigene Klasse. Öffne Einstellungen → Klassen, wähle deine Klasse und schalte „Ich bin Klassenleitung“ ein."))
             }
         }
         .navigationTitle("Belehrungen")
     }
 
-    private func zeile(_ b: Belehrung, _ k: Klasse) -> some View {
+    private func erledigt(_ b: Belehrung, _ k: Klasse) -> Bool { !store.belehrungsEintraege(klasse: k.id, belehrung: b.id).isEmpty }
+
+    private func inhalt(_ k: Klasse) -> some View {
+        let liste = store.belehrungsListe
+        let fertig = liste.filter { erledigt($0, k) }.count
+        let jetzt = liste.filter { $0.zr != .ganzjaehrig && $0.zr.jetzt && !erledigt($0, k) }
+        let gruppen: [(titel: String, untertitel: String, symbol: String, farbe: Color, eintraege: [Belehrung])] = {
+            switch ordnung {
+            case .zeitraum:
+                return Belehrung.Zeitraum.allCases.compactMap { z in
+                    let e = liste.filter { $0.zr == z }
+                    return e.isEmpty ? nil : (z.rawValue, z.zeit + (z.jetzt && z != .ganzjaehrig ? " · jetzt" : ""), z.symbol,
+                                              z.jetzt && z != .ganzjaehrig ? Color.accentColor : Color.secondary, e)
+                }
+            case .kategorie:
+                return Belehrung.Kategorie.allCases.compactMap { c in
+                    let e = liste.filter { $0.kat == c }
+                    return e.isEmpty ? nil : (c.rawValue, "\(e.filter { erledigt($0, k) }.count) von \(e.count) erledigt", c.symbol, c.farbe, e)
+                }
+            }
+        }()
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 12) {
+                    if klassen.count > 1 {
+                        Picker("Klasse", selection: Binding(get: { k.id.uuidString }, set: { klasseID = $0 })) {
+                            ForEach(klassen) { Text($0.name).tag($0.id.uuidString) }
+                        }
+                        .pickerStyle(.menu).fixedSize()
+                    } else {
+                        Text("Klasse \(k.name)").font(.headline)
+                    }
+                    Picker("Ordnung", selection: $ordnung) {
+                        ForEach(Ordnung.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented).fixedSize()
+                    Spacer()
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    ProgressView(value: Double(fertig), total: Double(max(liste.count, 1)))
+                    Text("\(fertig) von \(liste.count) Belehrungen in diesem Schuljahr durchgeführt").font(.callout).foregroundStyle(.secondary)
+                    if !jetzt.isEmpty {
+                        Label("Jetzt fällig: " + jetzt.map(\.titel).joined(separator: ", "), systemImage: "bell.badge")
+                            .font(.callout.weight(.semibold)).foregroundStyle(.orange)
+                    }
+                }
+                ForEach(gruppen, id: \.titel) { g in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) {
+                            Image(systemName: g.symbol).foregroundStyle(g.farbe)
+                            Text(g.titel).font(.title3.weight(.semibold))
+                            Text(g.untertitel).font(.callout).foregroundStyle(.secondary)
+                        }
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 12)], spacing: 12) {
+                            ForEach(g.eintraege) { b in
+                                Button { detail = b } label: { kachel(b, k) }.buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+                if !store.ausgeblendeteBelehrungen.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Ausgeblendet").font(.headline).foregroundStyle(.secondary)
+                        ForEach(store.ausgeblendeteBelehrungen) { b in
+                            HStack {
+                                Text(b.titel).foregroundStyle(.secondary)
+                                Button("Wieder anzeigen") {
+                                    var x = b; x.geloescht = false; store.speichere(x, in: \.belehrungen)
+                                }
+                                .buttonStyle(.borderless)
+                            }
+                        }
+                    }
+                }
+            }
+            .padding()
+        }
+    }
+
+    private func kachel(_ b: Belehrung, _ k: Klasse) -> some View {
         let e = store.belehrungsEintraege(klasse: k.id, belehrung: b.id)
         let offen = e.flatMap(\.offen).count
-        return HStack(alignment: .top, spacing: 10) {
-            Image(systemName: e.isEmpty ? "circle" : "checkmark.circle.fill")
-                .foregroundStyle(e.isEmpty ? Color.secondary : Color.green)
-                .font(.title3)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(b.titel).fontWeight(.semibold)
-                    if b.eigene { Text("eigene").font(.caption2).padding(.horizontal, 5).background(Capsule().fill(.quaternary)) }
-                }
-                if !b.hinweis.isEmpty { Text(b.hinweis).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+        let faellig = e.isEmpty && b.zr != .ganzjaehrig && b.zr.jetzt
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: b.kat.symbol).foregroundStyle(b.kat.farbe)
+                Text(b.kat.rawValue).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Spacer(minLength: 4)
+                Image(systemName: e.isEmpty ? "circle" : "checkmark.circle.fill")
+                    .foregroundStyle(e.isEmpty ? (faellig ? Color.orange : Color.secondary) : Color.green)
+                    .font(.title3)
             }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 2) {
+            Text(b.titel).font(.subheadline.weight(.semibold)).lineLimit(3).multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                Label(b.zr == .ganzjaehrig ? "ganzjährig" : b.zr.rawValue + " (" + b.zr.zeit + ")", systemImage: b.zr.symbol)
+                    .font(.caption2).foregroundStyle(faellig ? Color.orange : Color.secondary).lineLimit(1)
+                Spacer(minLength: 4)
+                if b.eigene { Text("eigene").font(.caption2).padding(.horizontal, 5).background(Capsule().fill(.quaternary)) }
+            }
+            Divider()
+            HStack {
                 if let letzte = e.last {
-                    Text(letzte.datum.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year())).font(.callout.monospacedDigit())
+                    Text("Belehrt " + letzte.datum.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()))
+                        .font(.caption.monospacedDigit()).foregroundStyle(.green)
                 } else {
-                    Text("offen").font(.callout).foregroundStyle(.secondary)
+                    Text(faellig ? "Jetzt fällig" : "Offen").font(.caption.weight(faellig ? .semibold : .regular))
+                        .foregroundStyle(faellig ? Color.orange : Color.secondary)
                 }
+                Spacer()
                 if offen > 0 { Text("\(offen) nachbelehren").font(.caption.weight(.semibold)).foregroundStyle(.orange) }
             }
         }
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.background.secondary))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .stroke(faellig ? Color.orange.opacity(0.6) : b.kat.farbe.opacity(0.25), lineWidth: faellig ? 1.5 : 1))
         .contentShape(Rectangle())
     }
 }
@@ -196,7 +356,11 @@ struct BelehrungDetail: View {
         let eintraege = store.belehrungsEintraege(klasse: klasse.id, belehrung: b.id)
         NavigationStack {
             Form {
-                if !b.hinweis.isEmpty { Section { Text(b.hinweis) } }
+                Section {
+                    LabeledContent("Zeitraum", value: b.zr == .ganzjaehrig ? "Ganzjährig" : "\(b.zr.rawValue) (\(b.zr.zeit))")
+                    LabeledContent("Kategorie") { Label(b.kat.rawValue, systemImage: b.kat.symbol).foregroundStyle(b.kat.farbe) }
+                    if !b.hinweis.isEmpty { Text(b.hinweis) }
+                }
                 Section {
                     if eintraege.isEmpty { Text("Noch nicht durchgeführt.").foregroundStyle(.secondary) }
                     ForEach(eintraege) { e in
@@ -340,6 +504,16 @@ struct BelehrungBearbeiten: View {
             Form {
                 TextField("Thema", text: $b.titel)
                 TextField("Hinweis (optional)", text: $b.hinweis, axis: .vertical).lineLimit(2...6)
+                Picker("Zeitraum", selection: Binding(get: { b.zr }, set: { b.zeitraum = $0.rawValue })) {
+                    ForEach(Belehrung.Zeitraum.allCases) { z in
+                        Text(z == .ganzjaehrig ? z.rawValue : "\(z.rawValue) (\(z.zeit))").tag(z)
+                    }
+                }
+                .pickerStyle(.menu)
+                Picker("Kategorie", selection: Binding(get: { b.kat }, set: { b.kategorie = $0.rawValue })) {
+                    ForEach(Belehrung.Kategorie.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.menu)
             }
             .formStyle(.grouped)
             .navigationTitle(istNeu ? "Eigene Belehrung" : "Belehrung bearbeiten")
@@ -375,7 +549,7 @@ enum BelehrungsNachweis {
         func name(_ id: UUID) -> String { klasse.schueler?.first { $0.id == id }.map { "\($0.vorname) \($0.nachname)" } ?? "?" }
         return store.belehrungsListe.map { b in
             let e = store.belehrungsEintraege(klasse: klasse.id, belehrung: b.id)
-            return Zeile(id: b.id, titel: b.titel,
+            return Zeile(id: b.id, titel: b.titel + "\n" + b.kat.rawValue + " · " + (b.zr == .ganzjaehrig ? "ganzjährig" : b.zr.rawValue),
                          datum: e.map { $0.datum.formatted(df) }.joined(separator: "\n"),
                          fehlende: e.flatMap(\.fehlende).map(name).joined(separator: ", "),
                          nachbelehrt: e.flatMap { x in x.fehlende.compactMap { f in x.nachbelehrt[f.uuidString].map { "\(name(f)) \($0.formatted(df))" } } }

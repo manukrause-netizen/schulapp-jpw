@@ -20,7 +20,13 @@ struct KlassenView: View {
             ForEach(klassen) { k in
                 Button { bearbeiten = k } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(k.name).font(.headline)
+                        HStack(spacing: 6) {
+                            Text(k.name).font(.headline)
+                            if k.klassenleitung == true {
+                                Text("Klassenleitung").font(.caption2.weight(.semibold)).padding(.horizontal, 6).padding(.vertical, 1)
+                                    .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                            }
+                        }
                         Text("\(k.schueler?.count ?? 0) Schülerinnen und Schüler")
                             .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                     }
@@ -106,6 +112,8 @@ struct KlasseBearbeitenView: View {
         NavigationStack {
             Form {
                 TextField("Name, z. B. 7a", text: $klasse.name)
+                Toggle("Ich bin Klassenleitung", isOn: Binding(get: { klasse.klassenleitung == true },
+                                                                set: { klasse.klassenleitung = $0 ? true : nil }))
                 Section {
                     ForEach(klasse.schuelerSortiert) { s in
                         HStack {
