@@ -551,12 +551,14 @@ struct SyncDocument: Codable, Equatable {
     var taetigkeiten: [Taetigkeit] = []
     var noten: [Note] = []
     var nachweise: [Leistungsnachweis] = []
+    var belehrungen: [Belehrung] = []
+    var belehrungsEintraege: [BelehrungsEintrag] = []
     var schuelerEintraege: [SchuelerEintrag] = []
     var einstellungen = Einstellungen()
 
     init() {}
 
-    enum CodingKeys: String, CodingKey { case format, version, klassen, hausaufgaben, proben, planStunden, termine, aufgaben, listen, lernbereiche, planungen, taetigkeiten, noten, nachweise, schuelerEintraege, einstellungen }
+    enum CodingKeys: String, CodingKey { case format, version, klassen, hausaufgaben, proben, planStunden, termine, aufgaben, listen, lernbereiche, planungen, taetigkeiten, noten, nachweise, belehrungen, belehrungsEintraege, schuelerEintraege, einstellungen }
 
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -574,6 +576,8 @@ struct SyncDocument: Codable, Equatable {
         taetigkeiten = try c.decodeIfPresent([Taetigkeit].self, forKey: .taetigkeiten) ?? []
         noten = try c.decodeIfPresent([Note].self, forKey: .noten) ?? []
         nachweise = try c.decodeIfPresent([Leistungsnachweis].self, forKey: .nachweise) ?? []
+        belehrungen = try c.decodeIfPresent([Belehrung].self, forKey: .belehrungen) ?? []
+        belehrungsEintraege = try c.decodeIfPresent([BelehrungsEintrag].self, forKey: .belehrungsEintraege) ?? []
         schuelerEintraege = try c.decodeIfPresent([SchuelerEintrag].self, forKey: .schuelerEintraege) ?? []
         einstellungen = try c.decodeIfPresent(Einstellungen.self, forKey: .einstellungen) ?? Einstellungen()
     }
@@ -594,6 +598,8 @@ struct SyncDocument: Codable, Equatable {
         m.taetigkeiten = mergeRecords(a.taetigkeiten, b.taetigkeiten)
         m.noten = mergeRecords(a.noten, b.noten)
         m.nachweise = mergeRecords(a.nachweise, b.nachweise)
+        m.belehrungen = mergeRecords(a.belehrungen, b.belehrungen)
+        m.belehrungsEintraege = mergeRecords(a.belehrungsEintraege, b.belehrungsEintraege)
         m.schuelerEintraege = mergeRecords(a.schuelerEintraege, b.schuelerEintraege)
         m.einstellungen = b.einstellungen.geaendert > a.einstellungen.geaendert ? b.einstellungen : a.einstellungen
         return m

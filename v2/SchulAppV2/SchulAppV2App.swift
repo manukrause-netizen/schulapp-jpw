@@ -120,6 +120,7 @@ struct RootView: View {
                 case .hausaufgaben: HausaufgabenView()
                 case .proben: ProbenView()
                 case .kalender: KalenderView()
+                case .belehrungen: BelehrungenView()
                 case .klassen: KlassenView()
                 case .sync: SyncEinstellungenView()
                 case let item:
