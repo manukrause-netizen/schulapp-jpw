@@ -107,7 +107,7 @@ struct LehrnachweisDaten {
         while d <= ende {
             for u in store.unterricht(am: d, index: idx) {
                 out.append(Eintrag(id: u.id, datum: u.datum, sortStunde: u.stunde * 2, std: "\(u.stunde + 1). Std.",
-                                   klasse: store.klassenName(u.klasse), fach: u.fach, thema: u.thema,
+                                   klasse: store.klassenNamen(u.alleKlassen), fach: u.fach, thema: u.thema,
                                    inhalt: u.ausgefallen ? "" : u.inhalt, ausgefallen: u.ausgefallen, istTaetigkeit: false))
             }
             for t in store.taetigkeiten(am: d) {
@@ -156,7 +156,7 @@ struct LehrnachweisDaten {
                     let u = im[i] ? store.unterricht(am: t, index: idx) : []
                     return (0..<Schuljahr.stunden.count).map { st in
                         u.first { $0.stunde == st }.map {
-                            ZelleDaten(kopf: "\(store.klassenName($0.klasse)) · \($0.fach)", thema: $0.thema,
+                            ZelleDaten(kopf: "\(store.klassenNamen($0.alleKlassen)) · \($0.fach)", thema: $0.thema,
                                        inhalt: $0.inhalt, ausgefallen: $0.ausgefallen, farbe: FachFarbe.farbe($0.fach))
                         }
                     }

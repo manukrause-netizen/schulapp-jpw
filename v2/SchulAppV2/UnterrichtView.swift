@@ -150,7 +150,7 @@ struct UnterrichtView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     if let u {
                         HStack(spacing: 4) {
-                            Text("\(store.klassenName(u.klasse)) · \(u.fach)").font(.subheadline.weight(.semibold)).lineLimit(1)
+                            Text("\(store.klassenNamen(u.alleKlassen)) · \(u.fach)").font(.subheadline.weight(.semibold)).lineLimit(1)
                                 .strikethrough(u.ausgefallen)
                             if u.abweichend {
                                 Image(systemName: "arrow.triangle.swap").font(.caption2).foregroundStyle(.orange)
@@ -254,9 +254,15 @@ struct StundeBearbeiten: View {
     private var effKlasse: UUID? { abweichend ? klasse : (vorlage?.klasse ?? auswahl.unterricht?.klasse) }
     private var effFach: String { abweichend ? p.fach : (vorlage?.fach ?? p.fach) }
 
+    /// Alle Klassen dieser Stunde.
+    private var effKlassen: [UUID] {
+        guard let k = effKlasse else { return [] }
+        return [k] + (abweichend ? (p.weitereKlassen ?? []) : (vorlage?.weitereKlassen ?? auswahl.unterricht?.weitereKlassen ?? []))
+    }
+
     /// Hausaufgaben, die in dieser Stunde gestellt wurden.
     private var hausaufgaben: [Hausaufgabe] {
-        store.doc.hausaufgaben.aktiv.filter { $0.klasse == effKlasse && $0.fach == effFach && Tag.gleich($0.gestellt, auswahl.datum) }
+        store.doc.hausaufgaben.aktiv.filter { effKlassen.contains($0.klasse) && $0.fach == effFach && Tag.gleich($0.gestellt, auswahl.datum) }
     }
 
     /// Stunde laut festem Stundenplan an diesem Wochentag.
@@ -273,16 +279,19 @@ struct StundeBearbeiten: View {
                     if abweichend {
                         KlassePicker(klasse: $klasse)
                         FachPicker(klasse: klasse, fach: $p.fach)
+                        WeitereKlassenAuswahl(haupt: klasse, weitere: Binding(get: { p.weitereKlassen ?? [] },
+                                                                             set: { p.weitereKlassen = $0.isEmpty ? nil : $0 }))
                         if let v = vorlage {
-                            Button("Wieder wie im Stundenplan (\(store.klassenName(v.klasse)) · \(v.fach))") {
+                            Button("Wieder wie im Stundenplan (\(store.klassenNamen(v.alleKlassen)) · \(v.fach))") {
                                 p.abweichend = false
+                                p.weitereKlassen = nil
                                 klasse = v.klasse
                                 p.fach = v.fach
                             }
                         }
                     } else if let u = auswahl.unterricht {
-                        LabeledContent("Klasse und Fach", value: "\(store.klassenName(u.klasse)) · \(u.fach)")
-                        Button("Nur an diesem Tag ändern …") { p.abweichend = true }
+                        LabeledContent("Klasse und Fach", value: "\(store.klassenNamen(u.alleKlassen)) · \(u.fach)")
+                        Button("Nur an diesem Tag ändern …") { p.abweichend = true; p.weitereKlassen = u.weitereKlassen.isEmpty ? nil : u.weitereKlassen }
                     }
                 } footer: {
                     if abweichend {
@@ -303,7 +312,7 @@ struct StundeBearbeiten: View {
                         HStack(alignment: .top) {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(h.text)
-                                Text("bis \(Tag.relativ(h.faellig))").font(.caption).foregroundStyle(.secondary)
+                                Text("\(store.klassenName(h.klasse)) · bis \(Tag.relativ(h.faellig))").font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
                             Button(role: .destructive) { store.loesche(h, in: \.hausaufgaben) } label: {
@@ -373,16 +382,21 @@ struct StundeBearbeiten: View {
 
     private func sichern() {
         let text = neueHA.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !text.isEmpty, let k = effKlasse, !effFach.isEmpty {
-            store.speichere(Hausaufgabe(klasse: k, fach: effFach, text: text, gestellt: Tag.start(auswahl.datum),
-                                        faellig: Tag.start(haFaellig)), in: \.hausaufgaben)
+        if !text.isEmpty, !effFach.isEmpty {
+            for k in effKlassen {
+                store.speichere(Hausaufgabe(klasse: k, fach: effFach, text: text, gestellt: Tag.start(auswahl.datum),
+                                            faellig: Tag.start(haFaellig)), in: \.hausaufgaben)
+            }
             neueHA = ""
         }
         if abweichend {
             if let klasse { p.klasse = klasse }
+            p.weitereKlassen = p.weitereKlassen?.filter { $0 != p.klasse }
+            if p.weitereKlassen?.isEmpty == true { p.weitereKlassen = nil }
         } else if let v = vorlage {
             p.klasse = v.klasse
             p.fach = v.fach
+            p.weitereKlassen = nil
         }
         // Leere Stunden ohne Eintrag nicht anlegen; einen vorhandenen leeren Eintrag entfernen.
         if istLeer {

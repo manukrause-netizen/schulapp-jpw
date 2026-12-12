@@ -98,7 +98,7 @@ struct StundenplanVorlageView: View {
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 if let e {
-                    Text(store.klassenName(e.klasse)).font(.headline)
+                    Text(store.klassenNamen(e.alleKlassen)).font(.headline).lineLimit(1)
                     Text(e.fach).font(.caption).lineLimit(1)
                     if !e.raum.isEmpty { Text(e.raum).font(.caption2).foregroundStyle(.secondary) }
                 } else {
@@ -132,6 +132,8 @@ struct PlanStundeBearbeiten: View {
                     LabeledContent("Zeit", value: "\(Tag.wochentage[stunde.wochentag - 1]), \(stunde.stunde + 1). Stunde")
                     KlassePicker(klasse: $klasse)
                     FachPicker(klasse: klasse, fach: $stunde.fach)
+                    WeitereKlassenAuswahl(haupt: klasse, weitere: Binding(get: { stunde.weitereKlassen ?? [] },
+                                                                         set: { stunde.weitereKlassen = $0.isEmpty ? nil : $0 }))
                     TextField("Raum (optional)", text: $stunde.raum)
                 }
                 if !istNeu {
@@ -150,6 +152,8 @@ struct PlanStundeBearbeiten: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") {
                         if let klasse { stunde.klasse = klasse }
+                        stunde.weitereKlassen = stunde.weitereKlassen?.filter { $0 != stunde.klasse }
+                        if stunde.weitereKlassen?.isEmpty == true { stunde.weitereKlassen = nil }
                         store.speichere(stunde, in: \.planStunden)
                         dismiss()
                     }

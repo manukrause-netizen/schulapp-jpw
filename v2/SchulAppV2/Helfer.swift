@@ -206,3 +206,25 @@ struct FachFarbenView: View {
         #endif
     }
 }
+
+/// Weitere Klassen in derselben Stunde (z. B. Sport 8a + 9a), aufklappbar.
+struct WeitereKlassenAuswahl: View {
+    @EnvironmentObject private var store: SyncStore
+    let haupt: UUID?
+    @Binding var weitere: [UUID]
+
+    var body: some View {
+        let andere = store.klassen.filter { $0.id != haupt }
+        if !andere.isEmpty {
+            DisclosureGroup("Weitere Klassen" + (weitere.isEmpty ? "" : ": " + store.klassenNamen(weitere))) {
+                ForEach(andere) { k in
+                    Toggle(k.name, isOn: Binding(
+                        get: { weitere.contains(k.id) },
+                        set: { an in
+                            if an { weitere.append(k.id) } else { weitere.removeAll { $0 == k.id } }
+                        }))
+                }
+            }
+        }
+    }
+}

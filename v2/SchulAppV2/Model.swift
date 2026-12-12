@@ -161,6 +161,8 @@ struct StundenPlanung: SyncRecord {
     var inhalt: String? = nil
     /// true: Klasse/Fach weichen nur an diesem Tag vom festen Stundenplan ab (oder Zusatzstunde).
     var abweichend: Bool? = nil
+    /// Weitere Klassen in dieser Stunde (nur wenn abweichend).
+    var weitereKlassen: [UUID]? = nil
     var geaendert = Date()
     var geloescht = false
 
@@ -292,8 +294,12 @@ struct PlanStunde: SyncRecord {
     var klasse: UUID
     var fach: String
     var raum: String = ""
+    /// Weitere Klassen in derselben Stunde (z. B. Sport 8a + 9a).
+    var weitereKlassen: [UUID]? = nil
     var geaendert = Date()
     var geloescht = false
+
+    var alleKlassen: [UUID] { [klasse] + (weitereKlassen ?? []) }
 }
 
 /// Eigener Termin im Kalender. Nur in der eigenen SchulApp sichtbar, Termine für alle stehen im Schulmanager.
@@ -586,7 +592,7 @@ enum Faecher {
         // beide Schularten
         "Katholische Religionslehre", "Evangelische Religionslehre", "Orthodoxe Religionslehre",
         "Islamischer Unterricht", "Ethik",
-        "Sport", "Musik", "Kunst", "Deutsch als Zweitsprache",
+        "Sport", "Musik", "Kunst", "Informatik", "Deutsch als Zweitsprache",
         // zusätzlich
         "Förderunterricht", "Wochenplan", "Klassenrat", "Sprechstunde"
     ]

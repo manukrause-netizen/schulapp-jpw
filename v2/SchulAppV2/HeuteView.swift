@@ -67,7 +67,7 @@ struct HeuteView: View {
                     Text("\(s.stunde + 1).").font(.headline).frame(width: 26)
                     RoundedRectangle(cornerRadius: 2).fill(FachFarbe.farbe(s.fach)).frame(width: 4, height: 30)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("\(store.klassenName(s.klasse)) · \(s.fach)").fontWeight(laeuft ? .semibold : .regular)
+                        Text("\(store.klassenNamen(s.alleKlassen)) · \(s.fach)").fontWeight(laeuft ? .semibold : .regular)
                             .strikethrough(s.ausgefallen)
                         Text("\(Schuljahr.zeit(z.beginn))–\(Schuljahr.zeit(z.ende))\(s.raum.isEmpty ? "" : " · " + s.raum)\(s.ausgefallen ? " · fällt aus" : (s.thema.isEmpty ? "" : " · " + s.thema))")
                             .font(.caption).foregroundStyle(.secondary).lineLimit(1)

@@ -6,17 +6,22 @@ struct Unterricht: Identifiable, Equatable {
     let datum: Date
     let stunde: Int
     let klasse: UUID
+    var weitereKlassen: [UUID] = []
     let fach: String
     let raum: String
     let planung: StundenPlanung?
     let abweichend: Bool
     var id: String { "\(Tag.iso(datum))-\(stunde)" }
+    var alleKlassen: [UUID] { [klasse] + weitereKlassen }
     var ausgefallen: Bool { planung?.ausgefallen ?? false }
     var thema: String { planung?.thema ?? "" }
     var inhalt: String { planung?.inhalt ?? "" }
 }
 
 extension SyncStore {
+    /// „8a + 9a“
+    func klassenNamen(_ ids: [UUID]) -> String { ids.map { klassenName($0) }.joined(separator: " + ") }
+
     /// Stundeneinträge nach Tag (ISO-Datum), damit lange Zeiträume schnell berechnet werden.
     func planungsIndex() -> [String: [StundenPlanung]] {
         Dictionary(grouping: doc.planungen.aktiv) { Tag.iso($0.datum) }
@@ -39,11 +44,11 @@ extension SyncStore {
             let v = vorlage.first { $0.stunde == st }
             let p = planung(am: tag, stunde: st, index: index)
             if let p, p.abweichend == true {
-                out.append(Unterricht(datum: Tag.start(tag), stunde: st, klasse: p.klasse, fach: p.fach,
-                                      raum: v?.raum ?? "", planung: p, abweichend: true))
+                out.append(Unterricht(datum: Tag.start(tag), stunde: st, klasse: p.klasse, weitereKlassen: p.weitereKlassen ?? [],
+                                      fach: p.fach, raum: v?.raum ?? "", planung: p, abweichend: true))
             } else if let v {
-                out.append(Unterricht(datum: Tag.start(tag), stunde: st, klasse: v.klasse, fach: v.fach,
-                                      raum: v.raum, planung: p, abweichend: false))
+                out.append(Unterricht(datum: Tag.start(tag), stunde: st, klasse: v.klasse, weitereKlassen: v.weitereKlassen ?? [],
+                                      fach: v.fach, raum: v.raum, planung: p, abweichend: false))
             }
         }
         return out
@@ -51,13 +56,13 @@ extension SyncStore {
 
     /// Nächster Tag nach `tag`, an dem die Klasse dieses Fach hat (geänderte Stunden berücksichtigt).
     func naechsteStunde(klasse: UUID, fach: String, nach tag: Date) -> Date? {
-        guard doc.planStunden.aktiv.contains(where: { $0.klasse == klasse && $0.fach == fach })
-                || doc.planungen.aktiv.contains(where: { $0.klasse == klasse && $0.fach == fach && $0.abweichend == true })
+        guard doc.planStunden.aktiv.contains(where: { $0.alleKlassen.contains(klasse) && $0.fach == fach })
+                || doc.planungen.aktiv.contains(where: { ($0.klasse == klasse || ($0.weitereKlassen ?? []).contains(klasse)) && $0.fach == fach && $0.abweichend == true })
         else { return nil }
         let idx = planungsIndex()
         var d = Tag.plus(tag, 1)
         for _ in 0..<70 {
-            if unterricht(am: d, index: idx).contains(where: { $0.klasse == klasse && $0.fach == fach && !$0.ausgefallen }) { return d }
+            if unterricht(am: d, index: idx).contains(where: { $0.alleKlassen.contains(klasse) && $0.fach == fach && !$0.ausgefallen }) { return d }
             d = Tag.plus(d, 1)
         }
         return nil
