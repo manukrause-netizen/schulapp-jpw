@@ -140,6 +140,20 @@ struct SchuelerModulView: View {
     @AppStorage("v2.schuelerKlasse") private var klasseText = ""
     @AppStorage("v2.schuelerTeil") private var teil: Teil = .liste
     @State private var auswahl: Schueler?
+    /// Gewählte Hausaufgabe für die Kontrolle: Kachel antippen = vorgezeigt.
+    @State private var kontrolleID: UUID?
+
+    private func kandidaten(_ k: Klasse) -> [Hausaufgabe] {
+        let heute = Tag.start(Date())
+        return store.doc.hausaufgaben.aktiv
+            .filter { $0.klasse == k.id && $0.faellig >= Tag.plus(heute, -14) && $0.faellig <= Tag.plus(heute, 1) }
+            .sorted { $0.faellig > $1.faellig }
+    }
+
+    private var kontrolle: Hausaufgabe? {
+        guard let kontrolleID, let k = klasse else { return nil }
+        return store.doc.hausaufgaben.aktiv.first { $0.id == kontrolleID && $0.klasse == k.id }
+    }
 
     private var klasse: Klasse? {
         store.klassen.first { $0.id.uuidString == klasseText } ?? store.klassen.first
@@ -159,10 +173,17 @@ struct SchuelerModulView: View {
                                                description: Text("Trage die Schülerinnen und Schüler unter Klassen → \(k.name) ein (einzeln, als Liste oder aus einer Datei)."))
                             .padding(.top, 40)
                     }
+                    if let h = kontrolle, !k.schuelerSortiert.isEmpty {
+                        KontrollLeiste(h: h, schueler: k.schuelerSortiert) { kontrolleID = nil }
+                            .padding([.horizontal, .top])
+                    }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 210, maximum: 320), spacing: 12)], spacing: 12) {
                         ForEach(k.schuelerSortiert) { s in
-                            Button { auswahl = s } label: { SchuelerKachel(s: s) }
-                                .buttonStyle(.plain)
+                            SchuelerKachel(s: s, kontrolle: kontrolle)
+                                .onTapGesture {
+                                    if let h = kontrolle { store.vorgezeigtUmschalten(h.id, s.id) } else { auswahl = s }
+                                }
+                                .accessibilityAddTraits(.isButton)
                         }
                     }
                     .padding()
@@ -181,6 +202,29 @@ struct SchuelerModulView: View {
                 .pickerStyle(.segmented)
                 .fixedSize()
             }
+            if let k = klasse, teil == .liste {
+                ToolbarItem {
+                    Menu {
+                        if kontrolleID != nil {
+                            Button("Kontrolle beenden", systemImage: "xmark") { kontrolleID = nil }
+                            Divider()
+                        }
+                        let liste = kandidaten(k)
+                        if liste.isEmpty { Text("Keine Hausaufgaben in den letzten zwei Wochen") }
+                        ForEach(liste) { h in
+                            Button {
+                                kontrolleID = h.id
+                            } label: {
+                                Text("\(h.fach) · fällig \(Tag.relativ(h.faellig)): \(h.text)")
+                            }
+                        }
+                    } label: {
+                        Label(kontrolle.map { "HA-Kontrolle: \($0.fach)" } ?? "HA-Kontrolle", systemImage: "checklist.checked")
+                            .labelStyle(.titleAndIcon)
+                    }
+                    .help("Hausaufgabe wählen und dann die Kacheln der Schüler antippen, die sie vorgezeigt haben")
+                }
+            }
             if store.klassen.count > 1 {
                 ToolbarItem {
                     Picker("Klasse", selection: Binding(get: { klasse?.id.uuidString ?? "" }, set: { klasseText = $0 })) {
@@ -193,10 +237,101 @@ struct SchuelerModulView: View {
     }
 }
 
+/// Leiste über den Kacheln während der Hausaufgaben-Kontrolle.
+struct KontrollLeiste: View {
+    @EnvironmentObject private var store: SyncStore
+    let h: Hausaufgabe
+    let schueler: [Schueler]
+    let beenden: () -> Void
+
+    var body: some View {
+        let ja = schueler.filter { h.vorgezeigt?[$0.id.uuidString] == true }.count
+        HStack(spacing: 12) {
+            Image(systemName: "checklist.checked").font(.title2).foregroundStyle(Color.accentColor)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(h.fach): \(h.text)").font(.headline).lineLimit(2)
+                Text("Fällig \(Tag.relativ(h.faellig)) · \(ja) von \(schueler.count) vorgezeigt · Kachel antippen zum Abhaken")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Alle vorgezeigt") { store.alleVorgezeigt(h.id, schueler.map(\.id)) }
+            Button {
+                store.haKontrolleAbschliessen(h.id, schueler: schueler)
+                beenden()
+            } label: { Label("Abschließen", systemImage: "checkmark") }
+                .buttonStyle(.borderedProminent)
+                .help("Wer nicht vorgezeigt hat, bekommt „Hausaufgabe vergessen“")
+            Button { beenden() } label: { Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(.secondary) }
+                .buttonStyle(.plain)
+                .help("Kontrolle beenden ohne Einträge")
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.accentColor.opacity(0.10)))
+    }
+}
+
+extension SyncStore {
+    /// Vorgezeigt an/aus. Wer nachträglich vorzeigt, bekommt die vergessene HA als nachgereicht markiert.
+    func vorgezeigtUmschalten(_ ha: UUID, _ schueler: UUID) {
+        let jetzt = Date()
+        aendern { d in
+            guard let i = d.hausaufgaben.firstIndex(where: { $0.id == ha }) else { return }
+            var v = d.hausaufgaben[i].vorgezeigt ?? [:]
+            let neu = !(v[schueler.uuidString] ?? false)
+            v[schueler.uuidString] = neu
+            d.hausaufgaben[i].vorgezeigt = v
+            d.hausaufgaben[i].geaendert = jetzt
+            let h = d.hausaufgaben[i]
+            for j in d.schuelerEintraege.indices where !d.schuelerEintraege[j].geloescht
+                && d.schuelerEintraege[j].schueler == schueler && d.schuelerEintraege[j].art == .hausaufgabe
+                && d.schuelerEintraege[j].fach == h.fach && Tag.gleich(d.schuelerEintraege[j].datum, h.faellig) {
+                d.schuelerEintraege[j].nachgereicht = neu ? jetzt : nil
+                d.schuelerEintraege[j].geaendert = jetzt
+            }
+        }
+    }
+
+    func alleVorgezeigt(_ ha: UUID, _ schueler: [UUID]) {
+        aendern { d in
+            guard let i = d.hausaufgaben.firstIndex(where: { $0.id == ha }) else { return }
+            var v = d.hausaufgaben[i].vorgezeigt ?? [:]
+            for s in schueler { v[s.uuidString] = true }
+            d.hausaufgaben[i].vorgezeigt = v
+            d.hausaufgaben[i].geaendert = Date()
+        }
+    }
+
+    /// Kontrolle abschließen: Wer nicht vorgezeigt hat, bekommt „Hausaufgabe vergessen“ (nicht doppelt).
+    func haKontrolleAbschliessen(_ ha: UUID, schueler: [Schueler]) {
+        let jetzt = Date()
+        aendern { d in
+            guard let i = d.hausaufgaben.firstIndex(where: { $0.id == ha }) else { return }
+            var v = d.hausaufgaben[i].vorgezeigt ?? [:]
+            for s in schueler where v[s.id.uuidString] == nil { v[s.id.uuidString] = false }
+            d.hausaufgaben[i].vorgezeigt = v
+            d.hausaufgaben[i].kontrolliert = true
+            d.hausaufgaben[i].geaendert = jetzt
+            let h = d.hausaufgaben[i]
+            for s in schueler where v[s.id.uuidString] != true {
+                let schon = d.schuelerEintraege.contains {
+                    !$0.geloescht && $0.schueler == s.id && $0.art == .hausaufgabe && $0.fach == h.fach && Tag.gleich($0.datum, h.faellig)
+                }
+                if !schon {
+                    var e = SchuelerEintrag(klasse: h.klasse, schueler: s.id, art: .hausaufgabe, datum: Tag.start(h.faellig), fach: h.fach, text: h.text)
+                    e.geaendert = jetzt
+                    d.schuelerEintraege.append(e)
+                }
+            }
+        }
+    }
+}
+
 /// Kleine Kachel mit Initialen, Name und Hinweisen.
 struct SchuelerKachel: View {
     @EnvironmentObject private var store: SyncStore
     let s: Schueler
+    /// Während der HA-Kontrolle: zeigt, ob vorgezeigt.
+    var kontrolle: Hausaufgabe? = nil
 
     private var initialen: String {
         (s.vorname.prefix(1) + s.nachname.prefix(1)).uppercased()
@@ -208,7 +343,7 @@ struct SchuelerKachel: View {
         let heute = Tag.start(Date())
         let ab = Schuljahr.vorherigerSchultag(vor: heute)
         return store.doc.schuelerEintraege.aktiv
-            .filter { $0.schueler == s.id && $0.art == .hausaufgabe && $0.datum >= ab && $0.datum <= heute }
+            .filter { $0.schueler == s.id && $0.art == .hausaufgabe && $0.nachgereicht == nil && $0.datum >= ab && $0.datum <= heute }
             .sorted { $0.datum < $1.datum }
     }
 
@@ -232,6 +367,12 @@ struct SchuelerKachel: View {
                     Text(s.nachname).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
+                if let h = kontrolle {
+                    let ja = h.vorgezeigt?[s.id.uuidString] == true
+                    Image(systemName: ja ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 30))
+                        .foregroundStyle(ja ? Color.green : Color.secondary.opacity(0.5))
+                }
             }
             if !s.kuerzel.isEmpty {
                 Text(s.kuerzel.joined(separator: " · "))
@@ -241,10 +382,21 @@ struct SchuelerKachel: View {
             if !offen.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(offen) { e in
-                        Label("HA nachreichen: " + (e.fach.isEmpty ? "" : e.fach + " ")
-                              + "(" + e.datum.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "de_DE"))) + ")",
-                              systemImage: "book.closed")
-                            .font(.caption.weight(.semibold)).foregroundStyle(.red).lineLimit(1)
+                        HStack(spacing: 6) {
+                            Label("HA nachreichen: " + (e.fach.isEmpty ? "" : e.fach + " ")
+                                  + "(" + e.datum.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "de_DE"))) + ")",
+                                  systemImage: "book.closed")
+                                .font(.caption.weight(.semibold)).foregroundStyle(.red).lineLimit(1)
+                            Spacer(minLength: 0)
+                            Button {
+                                var n = e; n.nachgereicht = Date(); store.speichere(n, in: \.schuelerEintraege)
+                            } label: {
+                                Image(systemName: "checkmark.circle").font(.title3).foregroundStyle(.green)
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Nachgereicht")
+                            .accessibilityLabel("Nachgereicht")
+                        }
                     }
                 }
                 .padding(6)
@@ -259,7 +411,9 @@ struct SchuelerKachel: View {
         .padding(12)
         .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.background.secondary))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(offen.isEmpty ? Color.clear : Color.red.opacity(0.5), lineWidth: 1.5))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .stroke(kontrolle.map { $0.vorgezeigt?[s.id.uuidString] == true } == true ? Color.green
+                    : (offen.isEmpty ? Color.clear : Color.red.opacity(0.5)), lineWidth: kontrolle == nil ? 1.5 : 2.5))
         .contentShape(Rectangle())
     }
 }

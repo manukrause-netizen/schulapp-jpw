@@ -159,7 +159,8 @@ struct EintraegeAbschnitt: View {
                         Image(systemName: x.art.symbol).foregroundStyle(.secondary).frame(width: 20)
                         VStack(alignment: .leading, spacing: 1) {
                             Text([x.datum.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year(.twoDigits)),
-                                  arten.count > 1 ? x.art.rawValue : nil, x.fach.isEmpty ? nil : x.fach]
+                                  arten.count > 1 ? x.art.rawValue : nil, x.fach.isEmpty ? nil : x.fach,
+                                  x.nachgereicht.map { "nachgereicht " + $0.formatted(.dateTime.day(.twoDigits).month(.twoDigits)) }]
                                     .compactMap { $0 }.joined(separator: " · "))
                                 .font(.caption).foregroundStyle(.secondary)
                             if !x.text.isEmpty { Text(x.text).lineLimit(4) }

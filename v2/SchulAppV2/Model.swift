@@ -320,6 +320,8 @@ struct SchuelerEintrag: SyncRecord {
     var datum: Date
     var fach: String = ""
     var text: String = ""
+    /// Vergessene Hausaufgabe wurde nachgereicht (am …).
+    var nachgereicht: Date? = nil
     var geaendert = Date()
     var geloescht = false
 }

@@ -41,6 +41,17 @@ struct SchulAppV2App: App {
             }
         }
         #endif
+
+        #if os(macOS)
+        // Korrigieren im eigenen Fenster: lässt sich mit dem grünen Knopf in den Vollbildmodus schalten.
+        Window("Korrigieren", id: "korrigieren") {
+            KorrekturView()
+                .schriftgroesse()
+                .environmentObject(store)
+                .environmentObject(abo)
+        }
+        .defaultSize(width: 1400, height: 900)
+        #endif
     }
 }
 
