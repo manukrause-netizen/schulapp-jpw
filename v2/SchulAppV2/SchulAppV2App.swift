@@ -89,7 +89,7 @@ struct RootView: View {
                 }
                 Section("Einstellungen") {
                     ForEach(Item.einstellungen) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
-                    Button { anpassen = true } label: { Label("Module anpassen …", systemImage: "slider.horizontal.3") }
+                    Button { anpassen = true } label: { Label("Eigenschaften", systemImage: "slider.horizontal.3") }
                         .buttonStyle(.plain)
                 }
             }
@@ -97,7 +97,7 @@ struct RootView: View {
             .safeAreaInset(edge: .bottom) { SyncStatusLeiste().padding(10) }
             .sheet(isPresented: $anpassen) {
                 let e = store.doc.einstellungen
-                ReihenfolgeAnpassen(titel: "Module anpassen",
+                ReihenfolgeAnpassen(titel: "Eigenschaften: Module",
                                     eintraege: Item.module.map { .init(id: $0.rawValue, name: $0.rawValue, symbol: $0.symbol) },
                                     reihenfolge: ReihenfolgeAnpassen.ordnen(Item.module.map(\.rawValue), gespeichert: e.modulReihenfolge),
                                     aus: Set(e.moduleAus ?? [])) { r, a in
