@@ -5,7 +5,8 @@ struct HausaufgabenView: View {
     @State private var filter: UUID?
     @State private var bearbeiten: Hausaufgabe?
     @State private var alteZeigen = false
-    @AppStorage("v2.haAnsicht") private var ansicht = "kacheln"
+    /// Nur noch Kachelansicht (Manu 12.12.); die Liste bleibt im Code, ist aber nicht mehr wählbar.
+    private let ansicht = "kacheln"
     @AppStorage("v2.haKlasse") private var kachelKlasse = ""
 
     private var klasseFuerKacheln: Klasse? {
@@ -48,14 +49,6 @@ struct HausaufgabenView: View {
         }
         .navigationTitle("Hausaufgaben")
         .toolbar {
-            ToolbarItem {
-                Picker("Ansicht", selection: $ansicht) {
-                    Label("Schüler", systemImage: "square.grid.2x2").tag("kacheln")
-                    Label("Liste", systemImage: "list.bullet").tag("liste")
-                }
-                .pickerStyle(.segmented)
-                .help("Schülerkacheln zum Abhaken oder Liste aller Hausaufgaben")
-            }
             if ansicht == "kacheln" {
                 if store.klassen.count > 1 {
                     ToolbarItem {
