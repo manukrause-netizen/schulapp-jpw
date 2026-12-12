@@ -1,9 +1,11 @@
 import SwiftUI
+import QuickLook
 
 /// Noten einer Schülerin / eines Schülers, nach Fach gruppiert mit gewichtetem Schnitt (nur Ansicht;
 /// eingetragen wird im Modul Noten).
 struct NotenAbschnitt: View {
     @EnvironmentObject private var store: SyncStore
+    @State private var vorschau: URL?
     @Environment(\.modulOeffnen) private var modulOeffnen
     @Environment(\.dismiss) private var dismiss
     @AppStorage("v2.notenKlasse") private var notenKlasse = ""
@@ -73,12 +75,20 @@ struct NotenAbschnitt: View {
                     }
                 }
             }
+            Button("Notenbericht als PDF (mit Verlauf)", systemImage: "chart.xyaxis.line") {
+                if let k = store.doc.klassen.first(where: { $0.id == klasse }),
+                   let s = k.schueler?.first(where: { $0.id == schueler }) {
+                    vorschau = NotenBericht.pdf(store: store, klasse: k, schueler: [s])
+                }
+            }
+            .disabled(alle.isEmpty)
             Button("Noten eintragen im Modul Noten", systemImage: "list.number") { oeffnen(faecher.first ?? "") }
         } header: {
             Text("Noten")
         } footer: {
             Text("Standard: Probe 2- oder 3-fach, Kurzprobe und Mündlich 1-fach, Sonstiges 0,5-fach. Beim Eintragen änderbar.")
         }
+        .quickLookPreview($vorschau)
     }
 }
 

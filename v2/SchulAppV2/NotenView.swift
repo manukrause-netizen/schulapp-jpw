@@ -318,6 +318,15 @@ struct NotenVerwaltungView: View {
             .pickerStyle(.inline)
             Divider()
             Button("Als PDF exportieren", systemImage: "doc.richtext") { vorschau = t.pdf() }
+            Menu("Notenbericht einzelner Schüler (PDF)", systemImage: "chart.xyaxis.line") {
+                ForEach(t.schueler) { s in
+                    Button("\(s.nachname), \(s.vorname)") { vorschau = NotenBericht.pdf(store: store, klasse: t.klasse, schueler: [s]) }
+                }
+            }
+            Button("Notenberichte der ganzen Klasse (PDF)", systemImage: "doc.on.doc") {
+                vorschau = NotenBericht.pdf(store: store, klasse: t.klasse, schueler: t.schueler)
+            }
+            Divider()
             Button("Als CSV (Excel) exportieren", systemImage: "tablecells") {
                 csv = CSVDatei(text: t.csv()); csvExport = true
             }
@@ -382,6 +391,12 @@ struct NotenVerwaltungView: View {
                         }
                     }
                     .frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
+                    .contentShape(Rectangle())
+                    .contextMenu {
+                        Button("Notenbericht als PDF", systemImage: "chart.xyaxis.line") {
+                            vorschau = NotenBericht.pdf(store: store, klasse: t.klasse, schueler: [s])
+                        }
+                    }
                     Button { einzel = s } label: {
                         Text(t.einzel(s).isEmpty ? "+" : NotenTabelle.einzelText(t.einzel(s)))
                             .font(.callout.monospacedDigit()).lineLimit(1)
