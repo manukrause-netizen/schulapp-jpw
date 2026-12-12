@@ -123,6 +123,7 @@ struct DriveWebView: UIViewRepresentable {
 
 struct DriveView: View {
     @ObservedObject private var browser = DriveBrowser.shared
+    @State private var korrigieren = false
 
     var body: some View {
         DriveWebView(browser: browser)
@@ -142,7 +143,16 @@ struct DriveView: View {
                         Label("Austeilen", systemImage: "square.and.arrow.up.on.square")
                     }
                     .help("Austeiltool öffnen: Ordner anlegen, Dateien austeilen, Abgaben prüfen")
+                    Button { korrigieren = true } label: {
+                        Label("Korrigieren", systemImage: "pencil.and.scribble")
+                    }
+                    .help("Abgaben der Schüler nacheinander in der App korrigieren")
                 }
             }
+            #if os(macOS)
+            .sheet(isPresented: $korrigieren) { KorrekturView() }
+            #else
+            .fullScreenCover(isPresented: $korrigieren) { KorrekturView() }
+            #endif
     }
 }
