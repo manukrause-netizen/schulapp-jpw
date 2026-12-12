@@ -75,8 +75,8 @@ struct KlasseBearbeitenView: View {
     private func einlesen(_ url: URL) {
         let zugriff = url.startAccessingSecurityScopedResource()
         defer { if zugriff { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? Data(contentsOf: url) else { meldung = "Die Datei konnte nicht gelesen werden."; return }
-        let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252) ?? ""
+        let text: String
+        do { text = try DateiLeser.text(aus: url) } catch { meldung = error.localizedDescription; return }
         let e = SchuelerImport.lesen(text)
         if e.schueler.isEmpty { meldung = "In der Datei wurden keine Namen gefunden." } else { vorschau = ImportDaten(ergebnis: e) }
     }
@@ -150,7 +150,7 @@ struct KlasseBearbeitenView: View {
                 } footer: {
                     Text(einfuegen
                          ? "Eine Person pro Zeile oder eine Tabelle mit Kopfzeile (z. B. Nachname, Vorname, Geschlecht, Geburtsdatum, Straße, PLZ, Ort, Telefon) aus Excel kopieren."
-                         : "Einzeln eintragen, eine Liste einfügen oder eine Datei einlesen (CSV aus Excel/Numbers oder der Schulverwaltung; die Spalten werden an der Kopfzeile erkannt, du siehst vorher eine Vorschau). Tippe auf einen Namen für Geburtsdatum, Kontakt, Adresse und Besonderheiten. Alles liegt verschlüsselt in deiner Sync-Datei.")
+                         : "Einzeln eintragen, eine Liste einfügen oder eine Datei einlesen (Excel, PDF oder CSV; die Spalten werden an der Kopfzeile erkannt, du siehst vorher eine Vorschau). Tippe auf einen Namen für Geburtsdatum, Kontakt, Adresse und Besonderheiten. Alles liegt verschlüsselt in deiner Sync-Datei.")
                 }
             }
             .formStyle(.grouped)
@@ -174,7 +174,7 @@ struct KlasseBearbeitenView: View {
             } message: {
                 Text("Mit „Abbrechen“ oben links kannst du das noch rückgängig machen, solange du nicht auf „Fertig“ tippst.")
             }
-            .fileImporter(isPresented: $dateiWaehlen, allowedContentTypes: [.plainText, .commaSeparatedText, .tabSeparatedText, .text]) { r in
+            .fileImporter(isPresented: $dateiWaehlen, allowedContentTypes: DateiLeser.typen) { r in
                 if case .success(let url) = r { einlesen(url) }
             }
             .navigationTitle(klasse.name.isEmpty ? "Neue Klasse" : klasse.name)

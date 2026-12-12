@@ -58,6 +58,11 @@ enum SchuelerImport {
 
     static func datum(_ s: String) -> Date? {
         let t = s.trimmingCharacters(in: .whitespaces)
+        // Excel speichert Datumswerte als fortlaufende Zahl (Tage seit 30.12.1899).
+        if let n = Double(t), n > 3000, n < 80000,
+           let basis = Tag.cal.date(from: DateComponents(year: 1899, month: 12, day: 30)) {
+            return Tag.plus(basis, Int(n))
+        }
         for f in ["dd.MM.yyyy", "d.M.yyyy", "dd.MM.yy", "d.M.yy", "yyyy-MM-dd", "dd/MM/yyyy"] {
             let df = DateFormatter()
             df.locale = Locale(identifier: "de_DE")
@@ -92,9 +97,17 @@ enum SchuelerImport {
     }
 
     static func lesen(_ text: String) -> Ergebnis {
-        let zeilen = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        let alle = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
             .components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-        guard let erste = zeilen.first else { return Ergebnis(schueler: [], erkannteSpalten: []) }
+        guard !alle.isEmpty else { return Ergebnis(schueler: [], erkannteSpalten: []) }
+        // Kopfzeile suchen (bei PDF oder Excel stehen oft Titelzeilen darüber).
+        let istKopf: (String) -> Bool = { z in
+            let f = [";", "\t", ","].flatMap { t in felder(z, trenner: Character(t)).map(feld) }
+            return f.contains(.nachname) || f.contains(.vorname) || f.contains(.name)
+        }
+        let kopfIndex = alle.prefix(15).firstIndex(where: istKopf) ?? 0
+        let zeilen = Array(alle[kopfIndex...])
+        let erste = zeilen[0]
         let trenner: Character = [";", "\t", ","].max { a, b in
             erste.filter { $0 == a }.count < erste.filter { $0 == b }.count
         } ?? ";"
@@ -131,7 +144,9 @@ enum SchuelerImport {
                 case .plzOrt:
                     let teile = w.split(separator: " ", maxSplits: 1).map(String.init)
                     if teile.count == 2, teile[0].allSatisfy(\.isNumber) { s.plz = teile[0]; s.ort = teile[1] } else { s.ort = w }
-                case .telefon: telefone.append(w)
+                case .telefon:
+                    // Excel lässt bei Zahlen die führende 0 weg (09521… → 9521…).
+                    telefone.append(w.allSatisfy(\.isNumber) && !w.hasPrefix("0") ? "0" + w : w)
                 }
             }
             s.telefon1 = telefone.first
