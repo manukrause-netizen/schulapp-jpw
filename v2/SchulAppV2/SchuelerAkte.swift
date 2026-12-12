@@ -101,7 +101,7 @@ struct NoteBearbeiten: View {
     var body: some View {
         NavigationStack {
             Form {
-                FachPicker(klasse: n.klasse, fach: $n.fach)
+                FachPicker(klasse: n.klasse, fach: $n.fach, nurMitNoten: true)
                 Picker("Art", selection: $n.art) {
                     ForEach(Note.Art.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }

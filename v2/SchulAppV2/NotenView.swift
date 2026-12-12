@@ -114,6 +114,7 @@ extension SyncStore {
         f.formUnion(doc.noten.aktiv.filter { $0.klasse == klasse }.map(\.fach))
         f.formUnion(doc.nachweise.aktiv.filter { $0.klasse == klasse }.map(\.fach))
         f.remove("")
+        f.subtract(Faecher.ohneNoten)
         return f.sorted { (Faecher.alle.firstIndex(of: $0) ?? 999, $0) < (Faecher.alle.firstIndex(of: $1) ?? 999, $1) }
     }
 }
@@ -326,7 +327,7 @@ struct NotenVerwaltungView: View {
     }
     private var klasse: Klasse? { klassen.first { $0.id.uuidString == klasseID } ?? klassen.first }
     private func fach(_ k: Klasse) -> String {
-        if !fachWahl.isEmpty { return fachWahl }
+        if !fachWahl.isEmpty && !Faecher.ohneNoten.contains(fachWahl) { return fachWahl }
         return store.notenFaecher(klasse: k.id).first ?? ""
     }
 
@@ -377,7 +378,7 @@ struct NotenVerwaltungView: View {
                         Section("Unterrichtet") { ForEach(unterrichtet, id: \.self) { Text($0).tag($0) } }
                     }
                     Section("Alle Fächer") {
-                        ForEach(Faecher.alle.filter { !unterrichtet.contains($0) }, id: \.self) { Text($0).tag($0) }
+                        ForEach(Faecher.mitNoten.filter { !unterrichtet.contains($0) }, id: \.self) { Text($0).tag($0) }
                     }
                 }
                 .pickerStyle(.menu).fixedSize()

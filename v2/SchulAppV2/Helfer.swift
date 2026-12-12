@@ -57,12 +57,15 @@ struct KlassePicker: View {
 struct FachPicker: View {
     let klasse: UUID?
     @Binding var fach: String
+    /// Nur Fächer mit Noten (ohne Sprechstunde, Wochenplan, Förderunterricht).
+    var nurMitNoten = false
 
     var body: some View {
+        let liste = nurMitNoten ? Faecher.mitNoten : Faecher.alle
         Picker("Fach", selection: $fach) {
             if fach.isEmpty { Text("Bitte wählen").tag("") }
-            ForEach(Faecher.alle, id: \.self) { Text($0).tag($0) }
-            if !fach.isEmpty && !Faecher.alle.contains(fach) { Text(fach).tag(fach) }
+            ForEach(liste, id: \.self) { Text($0).tag($0) }
+            if !fach.isEmpty && !liste.contains(fach) { Text(fach).tag(fach) }
         }
         .pickerStyle(.menu)
     }

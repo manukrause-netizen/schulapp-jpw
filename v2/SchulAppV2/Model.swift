@@ -650,6 +650,10 @@ extension Array where Element: SyncRecord {
 /// Fächer der bayerischen Grund- und Mittelschule nach LehrplanPLUS (Auswahl für die Klassen),
 /// dazu Förderunterricht, Wochenplan, Klassenrat und Sprechstunde.
 enum Faecher {
+    /// Im Stundenplan nötig, aber ohne Noten.
+    static let ohneNoten: Set<String> = ["Sprechstunde", "Wochenplan", "Förderunterricht"]
+    static var mitNoten: [String] { alle.filter { !ohneNoten.contains($0) } }
+
     static let alle = [
         "Deutsch", "Mathematik", "Englisch",
         // Grundschule
