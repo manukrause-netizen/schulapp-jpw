@@ -238,6 +238,15 @@ struct Note: SyncRecord {
         init(from d: Decoder) throws {
             self = Art(rawValue: try d.singleValueContainer().decode(String.self)) ?? .sonstiges
         }
+        /// Kürzel für Spaltenköpfe der Notentabelle.
+        var kurz: String {
+            switch self {
+            case .probe: return "P"
+            case .kurzprobe: return "KP"
+            case .muendlich: return "M"
+            case .sonstiges: return "S"
+            }
+        }
         func gewicht(probe: Int) -> Double {
             switch self {
             case .probe: return Double(probe)
@@ -252,6 +261,20 @@ struct Note: SyncRecord {
     var fach: String
     var art: Art
     var note: Int
+    var datum: Date
+    var thema: String = ""
+    /// Zugehöriger Leistungsnachweis (Spalte der Notentabelle); nil = Einzelnote.
+    var nachweis: UUID? = nil
+    var geaendert = Date()
+    var geloescht = false
+}
+
+/// Leistungsnachweis einer Klasse in einem Fach (z. B. Probe vom 12.03.) = eine Spalte der Notentabelle.
+struct Leistungsnachweis: SyncRecord {
+    var id = UUID()
+    var klasse: UUID
+    var fach: String
+    var art: Note.Art
     var datum: Date
     var thema: String = ""
     var geaendert = Date()
@@ -390,6 +413,8 @@ struct Einstellungen: Codable, Equatable {
     var fachFarben: [String: String]?
     /// Gewicht einer Probe (2- oder 3-fach), nil = 2.
     var probenGewicht: Int?
+    /// Gewicht einer Probe je Klasse und Fach (Schlüssel „Klassen-ID|Fach“), sonst probenGewicht.
+    var probenGewichtJe: [String: Int]?
     /// Reihenfolge und ausgeblendete Karten auf „Heute“ bzw. Module in der Seitenleiste.
     var heuteReihenfolge: [String]?
     var heuteAus: [String]?
@@ -513,12 +538,13 @@ struct SyncDocument: Codable, Equatable {
     var planungen: [StundenPlanung] = []
     var taetigkeiten: [Taetigkeit] = []
     var noten: [Note] = []
+    var nachweise: [Leistungsnachweis] = []
     var schuelerEintraege: [SchuelerEintrag] = []
     var einstellungen = Einstellungen()
 
     init() {}
 
-    enum CodingKeys: String, CodingKey { case format, version, klassen, hausaufgaben, proben, planStunden, termine, aufgaben, listen, lernbereiche, planungen, taetigkeiten, noten, schuelerEintraege, einstellungen }
+    enum CodingKeys: String, CodingKey { case format, version, klassen, hausaufgaben, proben, planStunden, termine, aufgaben, listen, lernbereiche, planungen, taetigkeiten, noten, nachweise, schuelerEintraege, einstellungen }
 
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -535,6 +561,7 @@ struct SyncDocument: Codable, Equatable {
         planungen = try c.decodeIfPresent([StundenPlanung].self, forKey: .planungen) ?? []
         taetigkeiten = try c.decodeIfPresent([Taetigkeit].self, forKey: .taetigkeiten) ?? []
         noten = try c.decodeIfPresent([Note].self, forKey: .noten) ?? []
+        nachweise = try c.decodeIfPresent([Leistungsnachweis].self, forKey: .nachweise) ?? []
         schuelerEintraege = try c.decodeIfPresent([SchuelerEintrag].self, forKey: .schuelerEintraege) ?? []
         einstellungen = try c.decodeIfPresent(Einstellungen.self, forKey: .einstellungen) ?? Einstellungen()
     }
@@ -554,6 +581,7 @@ struct SyncDocument: Codable, Equatable {
         m.planungen = mergeRecords(a.planungen, b.planungen)
         m.taetigkeiten = mergeRecords(a.taetigkeiten, b.taetigkeiten)
         m.noten = mergeRecords(a.noten, b.noten)
+        m.nachweise = mergeRecords(a.nachweise, b.nachweise)
         m.schuelerEintraege = mergeRecords(a.schuelerEintraege, b.schuelerEintraege)
         m.einstellungen = b.einstellungen.geaendert > a.einstellungen.geaendert ? b.einstellungen : a.einstellungen
         return m

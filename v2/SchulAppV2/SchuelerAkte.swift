@@ -1,22 +1,35 @@
 import SwiftUI
 
-/// Noten einer Schülerin / eines Schülers, nach Fach gruppiert mit gewichtetem Schnitt.
+/// Noten einer Schülerin / eines Schülers, nach Fach gruppiert mit gewichtetem Schnitt (nur Ansicht;
+/// eingetragen wird im Modul Noten).
 struct NotenAbschnitt: View {
     @EnvironmentObject private var store: SyncStore
+    @Environment(\.modulOeffnen) private var modulOeffnen
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("v2.notenKlasse") private var notenKlasse = ""
+    @AppStorage("v2.notenFach") private var notenFach = ""
+    @AppStorage("v2.notenTeil") private var notenTeil = "Notenverwaltung"
     let klasse: UUID
     let schueler: UUID
-    @State private var bearbeiten: Note?
-    @State private var istNeu = false
 
     private var noten: [Note] {
-        store.doc.noten.aktiv.filter { $0.schueler == schueler }.sorted { $0.datum < $1.datum }
+        let geloescht = Set(store.doc.nachweise.filter(\.geloescht).map(\.id))
+        return store.doc.noten.aktiv.filter { $0.schueler == schueler && !geloescht.contains($0.nachweis ?? UUID()) }
+            .sorted { $0.datum < $1.datum }
     }
-    private var probe: Int { store.doc.einstellungen.probenGewicht ?? 2 }
 
     static func schnitt(_ n: [Note], probe: Int) -> Double? {
         let w = n.reduce(0.0) { $0 + $1.art.gewicht(probe: probe) }
         guard w > 0 else { return nil }
         return n.reduce(0.0) { $0 + Double($1.note) * $1.art.gewicht(probe: probe) } / w
+    }
+
+    private func oeffnen(_ fach: String) {
+        notenKlasse = klasse.uuidString
+        notenFach = fach
+        notenTeil = "Notenverwaltung"
+        dismiss()
+        modulOeffnen(.noten)
     }
 
     var body: some View {
@@ -26,59 +39,37 @@ struct NotenAbschnitt: View {
             if alle.isEmpty { Text("Noch keine Noten.").foregroundStyle(.secondary) }
             ForEach(faecher, id: \.self) { f in
                 let nf = alle.filter { $0.fach == f }
+                let probe = store.probenGewicht(klasse: klasse, fach: f)
                 DisclosureGroup {
                     ForEach(nf) { n in
-                        Button { istNeu = false; bearbeiten = n } label: {
-                            HStack {
-                                Text("\(n.note)").font(.headline.monospacedDigit()).frame(width: 24)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(n.art.rawValue + (n.thema.isEmpty ? "" : " · " + n.thema)).lineLimit(1)
-                                    Text(n.datum.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year(.twoDigits)))
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
+                        HStack {
+                            Text("\(n.note)").font(.headline.monospacedDigit()).frame(width: 24)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(n.art.rawValue + (n.thema.isEmpty ? "" : " · " + n.thema)).lineLimit(1)
+                                Text(n.datum.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year(.twoDigits)))
+                                    .font(.caption).foregroundStyle(.secondary)
                             }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .contextMenu {
-                            Button("Löschen", systemImage: "trash", role: .destructive) { store.loesche(n, in: \.noten) }
+                            Spacer()
                         }
                     }
+                    Button("Im Notentool öffnen", systemImage: "arrow.up.forward.app") { oeffnen(f) }
                 } label: {
                     HStack {
                         Circle().fill(FachFarbe.farbe(f)).frame(width: 10, height: 10)
                         Text(f)
                         Spacer()
                         if let s = Self.schnitt(nf, probe: probe) {
-                            Text("Ø " + s.formatted(.number.precision(.fractionLength(2)).locale(Locale(identifier: "de_DE"))))
-                                .font(.callout.monospacedDigit().weight(.semibold))
+                            Text("Ø " + NotenTabelle.zahl(s)).font(.callout.monospacedDigit().weight(.semibold))
                         }
                     }
                 }
             }
-            Button("Note eintragen", systemImage: "plus") {
-                istNeu = true
-                bearbeiten = Note(klasse: klasse, schueler: schueler, fach: "", art: .probe, note: 3, datum: Tag.start(Date()))
-            }
+            Button("Noten eintragen im Modul Noten", systemImage: "list.number") { oeffnen(faecher.first ?? "") }
         } header: {
-            HStack {
-                Text("Noten")
-                Spacer()
-                Picker("Probe zählt", selection: Binding(
-                    get: { probe },
-                    set: { g in store.aendern { d in d.einstellungen.probenGewicht = g; d.einstellungen.geaendert = Date() } })) {
-                    Text("Probe 2-fach").tag(2)
-                    Text("Probe 3-fach").tag(3)
-                }
-                .pickerStyle(.menu)
-                .labelsHidden()
-                .fixedSize()
-            }
+            Text("Noten")
         } footer: {
-            Text("Gewichtung: Probe \(probe)-fach, Kurzprobe und Mündlich 1-fach, Sonstiges 0,5-fach.")
+            Text("Gewichtung: Probe 2- oder 3-fach (je Klasse und Fach im Modul Noten), Kurzprobe und Mündlich 1-fach, Sonstiges 0,5-fach.")
         }
-        .sheet(item: $bearbeiten) { n in NoteBearbeiten(n: n, istNeu: istNeu) }
     }
 }
 

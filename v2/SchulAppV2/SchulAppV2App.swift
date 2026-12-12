@@ -110,6 +110,7 @@ struct RootView: View {
             }
         } detail: {
             NavigationStack {
+                Group {
                 switch selection ?? .heute {
                 case .heute: HeuteView()
                 case .unterricht: UnterrichtView()
@@ -125,6 +126,8 @@ struct RootView: View {
                     ContentUnavailableView(item.rawValue, systemImage: item.symbol,
                                            description: Text("Kommt in einer der nächsten Phasen."))
                 }
+                }
+                .environment(\.modulOeffnen) { selection = $0 }
             }
         }
     }
@@ -153,5 +156,17 @@ struct SyncStatusLeiste: View {
         }
         .font(.caption)
         .foregroundStyle(.secondary)
+    }
+}
+
+/// Aus einem Modul in ein anderes springen (z. B. Schülerübersicht → Noten).
+struct ModulOeffnenKey: EnvironmentKey {
+    static let defaultValue: (RootView.Item) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+    var modulOeffnen: (RootView.Item) -> Void {
+        get { self[ModulOeffnenKey.self] }
+        set { self[ModulOeffnenKey.self] = newValue }
     }
 }
