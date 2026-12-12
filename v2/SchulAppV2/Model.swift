@@ -265,8 +265,18 @@ struct Note: SyncRecord {
     var thema: String = ""
     /// Zugehöriger Leistungsnachweis (Spalte der Notentabelle); nil = Einzelnote.
     var nachweis: UUID? = nil
+    /// Beim Eintragen gewählte Gewichtung; nil = Standard der Art.
+    var gewicht: Double? = nil
     var geaendert = Date()
     var geloescht = false
+
+    func faktor(probe: Int) -> Double { gewicht ?? art.gewicht(probe: probe) }
+
+    /// Wählbare Gewichtungen beim Eintragen.
+    static let gewichte: [Double] = [0.5, 1, 2, 3]
+    static func gewichtText(_ g: Double) -> String {
+        g == 0.5 ? "0,5-fach" : "\(Int(g))-fach"
+    }
 }
 
 /// Leistungsnachweis einer Klasse in einem Fach (z. B. Probe vom 12.03.) = eine Spalte der Notentabelle.
@@ -277,6 +287,8 @@ struct Leistungsnachweis: SyncRecord {
     var art: Note.Art
     var datum: Date
     var thema: String = ""
+    /// Beim Eintragen gewählte Gewichtung; nil = Standard der Art.
+    var gewicht: Double? = nil
     var geaendert = Date()
     var geloescht = false
 }

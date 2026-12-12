@@ -19,9 +19,9 @@ struct NotenAbschnitt: View {
     }
 
     static func schnitt(_ n: [Note], probe: Int) -> Double? {
-        let w = n.reduce(0.0) { $0 + $1.art.gewicht(probe: probe) }
+        let w = n.reduce(0.0) { $0 + $1.faktor(probe: probe) }
         guard w > 0 else { return nil }
-        return n.reduce(0.0) { $0 + Double($1.note) * $1.art.gewicht(probe: probe) } / w
+        return n.reduce(0.0) { $0 + Double($1.note) * $1.faktor(probe: probe) } / w
     }
 
     private func oeffnen(_ fach: String) {
@@ -45,7 +45,7 @@ struct NotenAbschnitt: View {
                         HStack {
                             Text("\(n.note)").font(.headline.monospacedDigit()).frame(width: 24)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(n.art.rawValue + (n.thema.isEmpty ? "" : " · " + n.thema)).lineLimit(1)
+                                Text(n.art.rawValue + (n.gewicht.map { " (" + Note.gewichtText($0) + ")" } ?? "") + (n.thema.isEmpty ? "" : " · " + n.thema)).lineLimit(1)
                                 Text(n.datum.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year(.twoDigits)))
                                     .font(.caption).foregroundStyle(.secondary)
                             }
@@ -68,7 +68,7 @@ struct NotenAbschnitt: View {
         } header: {
             Text("Noten")
         } footer: {
-            Text("Gewichtung: Probe 2- oder 3-fach (je Klasse und Fach im Modul Noten), Kurzprobe und Mündlich 1-fach, Sonstiges 0,5-fach.")
+            Text("Standard: Probe 2- oder 3-fach, Kurzprobe und Mündlich 1-fach, Sonstiges 0,5-fach. Beim Eintragen änderbar.")
         }
     }
 }
@@ -87,6 +87,8 @@ struct NoteBearbeiten: View {
                     ForEach(Note.Art.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.menu)
+                .onChange(of: n.art) { _, _ in n.gewicht = nil }
+                GewichtPicker(gewicht: $n.gewicht, standard: n.art.gewicht(probe: store.probenGewicht(klasse: n.klasse, fach: n.fach)))
                 Picker("Note", selection: $n.note) {
                     ForEach(1...6, id: \.self) { Text("\($0)").tag($0) }
                 }

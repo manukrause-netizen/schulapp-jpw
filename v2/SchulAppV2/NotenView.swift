@@ -82,10 +82,11 @@ extension SyncStore {
                         d.noten[i].note = wert
                     }
                     d.noten[i].art = n.art; d.noten[i].datum = n.datum; d.noten[i].thema = n.thema; d.noten[i].fach = n.fach
+                    d.noten[i].gewicht = n.gewicht
                     d.noten[i].geaendert = jetzt
                 } else if wert > 0 {
                     d.noten.append(Note(klasse: n.klasse, schueler: schueler, fach: n.fach, art: n.art, note: wert,
-                                        datum: n.datum, thema: n.thema, nachweis: n.id, geaendert: jetzt))
+                                        datum: n.datum, thema: n.thema, nachweis: n.id, gewicht: n.gewicht, geaendert: jetzt))
                 }
             }
         }
@@ -160,6 +161,8 @@ struct NotenTabelle {
         return d.formatted(.number.precision(.fractionLength(2)).locale(Locale(identifier: "de_DE")))
     }
 
+    static func faktorText(_ g: Double) -> String { g == 0.5 ? "½" : "\(Int(g))" }
+
     static func datum(_ d: Date) -> String { d.formatted(.dateTime.day(.twoDigits).month(.twoDigits)) }
 
     static func einzelText(_ n: [Note]) -> String { n.map { "\($0.note)" + $0.art.kurz.lowercased() }.joined(separator: " ") }
@@ -169,7 +172,7 @@ struct NotenTabelle {
         func feld(_ s: String) -> String { s.contains(";") || s.contains("\"") ? "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : s }
         let df = Date.FormatStyle().day(.twoDigits).month(.twoDigits).year()
         var kopf = ["Nachname", "Vorname", "Besonderheiten"]
-        kopf += nachweise.map { "\($0.art.rawValue) \($0.datum.formatted(df))" + ($0.thema.isEmpty ? "" : " " + $0.thema) }
+        kopf += nachweise.map { "\($0.art.rawValue) \(Note.gewichtText($0.gewicht ?? $0.art.gewicht(probe: probe))) \($0.datum.formatted(df))" + ($0.thema.isEmpty ? "" : " " + $0.thema) }
         kopf += ["Einzelnoten", "Schnitt"]
         var zeilen = [kopf.map(feld).joined(separator: ";")]
         for s in schueler {
@@ -276,7 +279,6 @@ struct NotenVerwaltungView: View {
 
     private func kopfzeile(_ k: Klasse, _ f: String) -> some View {
         let unterrichtet = store.notenFaecher(klasse: k.id)
-        let mitAussetzung = k.schuelerSortiert.filter { $0.notenaussetzung == true }
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
                 Picker("Klasse", selection: Binding(get: { k.id.uuidString },
@@ -301,11 +303,6 @@ struct NotenVerwaltungView: View {
                 } label: { Label("Leistungsnachweis", systemImage: "plus") }
                     .buttonStyle(.borderedProminent)
                     .disabled(f.isEmpty || (k.schueler ?? []).isEmpty)
-            }
-            if !mitAussetzung.isEmpty {
-                Label("Notenaussetzung: " + mitAussetzung.map { "\($0.vorname) \($0.nachname)" }.joined(separator: ", ")
-                      + " – Förderplan bzw. Zeugniskommentar nicht vergessen!", systemImage: "info.circle")
-                    .font(.callout).foregroundStyle(.orange)
             }
         }
         .padding(.horizontal).padding(.vertical, 10)
@@ -337,7 +334,7 @@ struct NotenVerwaltungView: View {
                     ForEach(t.nachweise) { nw in
                         Button { istNeu = false; bearbeiten = nw } label: {
                             VStack(spacing: 1) {
-                                Text(nw.art.kurz).font(.caption.weight(.bold))
+                                Text(nw.art.kurz + " ×" + NotenTabelle.faktorText(nw.gewicht ?? nw.art.gewicht(probe: t.probe))).font(.caption.weight(.bold))
                                 Text(NotenTabelle.datum(nw.datum)).font(.caption2.monospacedDigit())
                             }
                             .frame(width: zelle - 4, height: 36)
@@ -396,7 +393,7 @@ struct NotenVerwaltungView: View {
                 Text("Lege mit „+ Leistungsnachweis“ die erste Probe, Kurzprobe oder mündliche Note für die ganze Klasse an. Einzelne Noten trägst du in der Spalte „Einzeln“ ein.")
                     .font(.callout).foregroundStyle(.secondary).padding()
             }
-            Text("Gewichtung: Probe \(t.probe)-fach, Kurzprobe und Mündlich 1-fach, Sonstiges 0,5-fach. Spaltenkopf antippen zum Bearbeiten, Notenspiegel und Löschen.")
+            Text("Gewichtung steht im Spaltenkopf (×2 = 2-fach) und wird beim Eintragen festgelegt. Standard: Probe \(t.probe)-fach, Kurzprobe und Mündlich 1-fach, Sonstiges 0,5-fach. Spaltenkopf antippen zum Bearbeiten, Notenspiegel und Löschen.")
                 .font(.caption).foregroundStyle(.secondary).padding(.horizontal)
         }
     }
@@ -449,6 +446,8 @@ struct NachweisBearbeiten: View {
                         ForEach(Note.Art.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
                     .pickerStyle(.menu)
+                    .onChange(of: nw.art) { _, _ in nw.gewicht = nil }
+                    GewichtPicker(gewicht: $nw.gewicht, standard: nw.art.gewicht(probe: store.probenGewicht(klasse: nw.klasse, fach: nw.fach)))
                     DatePicker("Datum", selection: $nw.datum, displayedComponents: .date)
                     TextField("Thema (optional)", text: $nw.thema)
                 } footer: {
@@ -565,7 +564,7 @@ struct EinzelnotenView: View {
                             HStack {
                                 Text("\(n.note)").font(.headline.monospacedDigit()).frame(width: 24)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(n.art.rawValue + (n.thema.isEmpty ? "" : " · " + n.thema)).lineLimit(1)
+                                    Text(n.art.rawValue + (n.gewicht.map { " (" + Note.gewichtText($0) + ")" } ?? "") + (n.thema.isEmpty ? "" : " · " + n.thema)).lineLimit(1)
                                     Text(n.datum.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year(.twoDigits)))
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
@@ -630,7 +629,7 @@ struct NotenlisteSeite: View {
                     Text("Name").font(.system(size: schrift, weight: .bold)).frame(width: 170, alignment: .leading)
                     ForEach(t.nachweise) { nw in
                         VStack(spacing: 0) {
-                            Text(nw.art.kurz).font(.system(size: schrift, weight: .bold))
+                            Text(nw.art.kurz + " ×" + NotenTabelle.faktorText(nw.gewicht ?? nw.art.gewicht(probe: t.probe))).font(.system(size: schrift, weight: .bold))
                             Text(NotenTabelle.datum(nw.datum)).font(.system(size: 7))
                         }
                         .frame(width: zelle)
@@ -680,5 +679,19 @@ struct NotenlisteSeite: View {
         .padding(28)
         .foregroundStyle(.black)
         .background(.white)
+    }
+}
+
+/// Gewichtung beim Eintragen wählen; „Standard“ folgt der Art (Probe je Klasse und Fach).
+struct GewichtPicker: View {
+    @Binding var gewicht: Double?
+    let standard: Double
+
+    var body: some View {
+        Picker("Gewichtung", selection: Binding(get: { gewicht ?? -1 }, set: { gewicht = $0 < 0 ? nil : $0 })) {
+            Text("Standard (\(Note.gewichtText(standard)))").tag(-1.0)
+            ForEach(Note.gewichte, id: \.self) { Text(Note.gewichtText($0)).tag($0) }
+        }
+        .pickerStyle(.menu)
     }
 }
