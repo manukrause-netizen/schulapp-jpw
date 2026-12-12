@@ -197,6 +197,28 @@ struct KorrekturSitzung: View {
     private static let farben: [Color] = [.red, .green, .blue, .black]
 
     private var schluessel: String { "v2.korrigiert" }
+    @State private var markiert: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "v2.korrFehlt") ?? [])
+    private func mKey(_ s: DriveSpace) -> String { s.id + "|" + datei }
+    private func istMarkiert(_ s: DriveSpace) -> Bool { markiert.contains(mKey(s)) }
+
+    /// Arbeit von Hand als „fehlt“ markieren (z. B. leer abgegeben) oder die Markierung aufheben.
+    private func fehltUmschalten(_ s: DriveSpace) {
+        if istMarkiert(s) {
+            markiert.remove(mKey(s))
+            if s.id == schueler[safe: index]?.id {
+                status[s.id] = seiten.isEmpty ? .fehlt : .abgegeben
+                if meldung == "Als fehlt markiert" { meldung = nil }
+            } else {
+                status[s.id] = .abgegeben
+                Task { await statusPruefen() }
+            }
+        } else {
+            markiert.insert(mKey(s))
+            status[s.id] = .fehlt
+            if s.id == schueler[safe: index]?.id { meldung = "Als fehlt markiert" }
+        }
+        UserDefaults.standard.set(Array(markiert), forKey: "v2.korrFehlt")
+    }
     private func gespeicherteEtags() -> [String: String] {
         UserDefaults.standard.dictionary(forKey: schluessel) as? [String: String] ?? [:]
     }
@@ -242,6 +264,10 @@ struct KorrekturSitzung: View {
                     }
                     .buttonStyle(.plain)
                     .listRowBackground(i == index ? Color.accentColor.opacity(0.15) : Color.clear)
+                    .contextMenu {
+                        Button(istMarkiert(s) ? "Markierung „fehlt“ aufheben" : "Als fehlt markieren",
+                               systemImage: "xmark.circle") { fehltUmschalten(s) }
+                    }
                 }
             } header: {
                 Text("Klasse \(klasse)")
@@ -305,6 +331,14 @@ struct KorrekturSitzung: View {
                     .pickerStyle(.menu)
                     .fixedSize()
                 }
+                if let s = schueler[safe: index] {
+                    Button { fehltUmschalten(s) } label: {
+                        Label(istMarkiert(s) ? "Fehlt" : "Als fehlt markieren",
+                              systemImage: istMarkiert(s) ? "xmark.circle.fill" : "xmark.circle")
+                    }
+                    .tint(.red)
+                    .help("Arbeit als fehlend markieren, z. B. wenn nichts oder leer abgegeben wurde")
+                }
                 Button { Task { await wechseln(-1) } } label: { Label("Vorheriger", systemImage: "chevron.left") }
                     .disabled(index == 0 || speichert)
                 Button { Task { await speichernUndWeiter() } } label: {
@@ -347,6 +381,7 @@ struct KorrekturSitzung: View {
     private func statusPruefen() async {
         let gespeichert = gespeicherteEtags()
         for s in schueler {
+            if istMarkiert(s) { status[s.id] = .fehlt; continue }
             do {
                 let liste = try await DriveAPI.liste(s, ordner) ?? []
                 if let e = liste.first(where: { $0.name == name }) {
@@ -376,7 +411,8 @@ struct KorrekturSitzung: View {
             original = d
             seiten = sz
             marken = Array(repeating: SeitenMarken(), count: sz.count)
-            if status[s.id] == .korrigiert { meldung = "Schon korrigiert" }
+            if istMarkiert(s) { meldung = "Als fehlt markiert" }
+            else if status[s.id] == .korrigiert { meldung = "Schon korrigiert" }
         } catch DriveFehler.http(404, _) {
             meldung = "Keine Abgabe: Die Datei fehlt im Ordner dieses Schülers."
             status[s.id] = .fehlt

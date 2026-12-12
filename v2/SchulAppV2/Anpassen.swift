@@ -9,6 +9,8 @@ struct ReihenfolgeAnpassen: View {
     let eintraege: [Eintrag]
     @State var reihenfolge: [String]
     @State var aus: Set<String>
+    /// Zusätzlicher Bereich oben (z. B. Schriftgröße in den Eigenschaften).
+    var zusatz: AnyView? = nil
     let speichern: ([String], [String]) -> Void
 
     /// Gespeicherte Reihenfolge mit neuen Einträgen am Ende.
@@ -27,6 +29,7 @@ struct ReihenfolgeAnpassen: View {
     var body: some View {
         NavigationStack {
             List {
+                if let zusatz { zusatz }
                 Section {
                     ForEach(reihenfolge, id: \.self) { id in
                         if let e = eintrag(id) {

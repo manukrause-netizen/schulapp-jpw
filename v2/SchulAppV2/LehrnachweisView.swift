@@ -2,7 +2,7 @@ import SwiftUI
 import QuickLook
 
 /// Lehrnachweis: alle Stunden aller Klassen und Fächer laut Stundenplan mit Thema und Inhalt
-/// sowie die sonstigen Tätigkeiten (Elterngespräche, Vertretungen …), als Vorschau und als PDF
+/// sowie die sonstigen Tätigkeiten (Elterngespräche, Vertretungen …) als PDF mit Deckblatt
 /// (A4 quer) zum Teilen, Drucken oder Ablegen im ByCS-Drive.
 struct LehrnachweisView: View {
     @EnvironmentObject private var store: SyncStore
@@ -39,24 +39,7 @@ struct LehrnachweisView: View {
                         ShareLink(item: pdf) { Label("PDF teilen oder sichern", systemImage: "square.and.arrow.up") }
                     }
                 } footer: {
-                    Text("Das PDF hat pro Woche eine Querseite im Stundenraster mit Thema und Inhalt jeder Stunde und den sonstigen Tätigkeiten.")
-                }
-                Section("Vorschau") {
-                    if eintraege.isEmpty { Text("Keine Einträge im Zeitraum.").foregroundStyle(.secondary) }
-                    ForEach(eintraege) { e in
-                        HStack(alignment: .top) {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(e.datum.formatted(.dateTime.day().month(.twoDigits).year(.twoDigits)))
-                                Text(e.std).foregroundStyle(.secondary)
-                            }
-                            .font(.callout.monospacedDigit()).frame(width: 90, alignment: .leading)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(e.kopf).font(.caption).foregroundStyle(.secondary)
-                                Text(e.titel).foregroundStyle(e.ausgefallen ? .orange : .primary)
-                                if !e.inhalt.isEmpty { Text(e.inhalt).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
-                            }
-                        }
-                    }
+                    Text("Das PDF beginnt mit einem Deckblatt (Zeitraum, Übersicht, Datum und Unterschrift). Danach folgt pro Woche eine Querseite im Stundenraster mit Thema und Inhalt jeder Stunde und den sonstigen Tätigkeiten.")
                 }
             }
             .formStyle(.grouped)
@@ -175,7 +158,7 @@ struct LehrnachweisDaten {
         return out
     }
 
-    func pdf(_: [Eintrag]) -> URL? {
+    func pdf(_ eintraege: [Eintrag]) -> URL? {
         let seiten = wochen()
         guard !seiten.isEmpty else { return nil }
         let df = Date.FormatStyle().day(.twoDigits).month(.twoDigits).year()
@@ -183,6 +166,18 @@ struct LehrnachweisDaten {
             .appendingPathComponent("Lehrnachweis \(Tag.iso(von)) bis \(Tag.iso(bis)).pdf")
         var box = CGRect(x: 0, y: 0, width: Self.breite, height: Self.hoehe)
         guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else { return nil }
+        let stunden = eintraege.filter { !$0.istTaetigkeit }
+        let deckblatt = LehrnachweisDeckblatt(
+            zeitraum: "\(von.formatted(df)) – \(min(bis, Date()).formatted(df))", lehrkraft: lehrkraft,
+            werte: [("Gehaltene Stunden", "\(stunden.filter { !$0.ausgefallen }.count)"),
+                    ("Ausgefallene Stunden", "\(stunden.filter(\.ausgefallen).count)"),
+                    ("Sonstige Tätigkeiten", "\(eintraege.filter(\.istTaetigkeit).count)"),
+                    ("Wochen", "\(seiten.count)")])
+        ImageRenderer(content: deckblatt.frame(width: Self.breite, height: Self.hoehe)).render { _, zeichne in
+            ctx.beginPDFPage(nil)
+            zeichne(ctx)
+            ctx.endPDFPage()
+        }
         for (i, w) in seiten.enumerated() {
             let kw = Tag.cal.component(.weekOfYear, from: w.tage[0])
             let seite = LehrnachweisSeite(
@@ -290,12 +285,10 @@ struct LehrnachweisSeite: View {
             .frame(height: taetHoehe)
             Spacer(minLength: 4)
             HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 1) { Rectangle().frame(width: 170, height: 0.6); Text("Datum, Unterschrift Lehrkraft").font(.system(size: 7)) }
                 Spacer()
-                Text("Seite \(seite) von \(von) · erstellt mit SchulApp am \(Date().formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()))")
+                Text("Woche \(seite) von \(von) · erstellt mit SchulApp am \(Date().formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()))")
                     .font(.system(size: 6.5)).foregroundStyle(.gray)
                 Spacer()
-                VStack(alignment: .leading, spacing: 1) { Rectangle().frame(width: 170, height: 0.6); Text("Kenntnisnahme Schulleitung").font(.system(size: 7)) }
             }
             .frame(height: 26)
         }
@@ -326,5 +319,59 @@ struct LehrnachweisSeite: View {
             if let z, aktiv { Rectangle().fill(z.farbe).frame(width: 2) }
         }
         .overlay(Rectangle().stroke(Color.gray.opacity(0.4), lineWidth: 0.5))
+    }
+}
+
+/// Deckblatt des Lehrnachweises mit Übersicht, Datum und Unterschriften (nur für das PDF).
+struct LehrnachweisDeckblatt: View {
+    let zeitraum: String
+    let lehrkraft: String
+    let werte: [(String, String)]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Johann-Peter-Wagner-Mittelschule Theres").font(.system(size: 12, weight: .semibold))
+                    Text("Schuljahr 2026/27").font(.system(size: 11))
+                }
+                Spacer()
+                Image("SchulLogo").resizable().interpolation(.high).scaledToFit().frame(height: 70)
+            }
+            Spacer()
+            VStack(spacing: 10) {
+                Text("Lehrnachweis").font(.system(size: 34, weight: .bold))
+                Text(zeitraum).font(.system(size: 16))
+                if !lehrkraft.isEmpty { Text("Lehrkraft: \(lehrkraft)").font(.system(size: 14)) }
+            }
+            Spacer().frame(height: 36)
+            Grid(alignment: .leading, horizontalSpacing: 40, verticalSpacing: 8) {
+                ForEach(Array(werte.enumerated()), id: \.offset) { _, w in
+                    GridRow {
+                        Text(w.0).font(.system(size: 12))
+                        Text(w.1).font(.system(size: 12, weight: .semibold)).gridColumnAlignment(.trailing)
+                    }
+                }
+            }
+            .padding(.horizontal, 30).padding(.vertical, 16)
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.gray.opacity(0.5), lineWidth: 0.6))
+            Spacer()
+            HStack(alignment: .bottom, spacing: 60) {
+                unterschrift("Datum, Unterschrift Lehrkraft")
+                unterschrift("Datum, Kenntnisnahme Schulleitung")
+            }
+            .padding(.bottom, 10)
+        }
+        .padding(48)
+        .foregroundStyle(.black)
+        .background(.white)
+        .environment(\.colorScheme, .light)
+    }
+
+    private func unterschrift(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Rectangle().frame(width: 260, height: 0.7)
+            Text(text).font(.system(size: 9))
+        }
     }
 }

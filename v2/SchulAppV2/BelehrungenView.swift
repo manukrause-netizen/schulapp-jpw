@@ -559,11 +559,9 @@ enum BelehrungsNachweis {
 
     static func pdf(store: SyncStore, klasse: Klasse) -> URL? {
         let alle = zeilen(store: store, klasse: klasse)
-        let teile = stride(from: 0, to: max(alle.count, 1), by: 14).map { Array(alle[$0..<min($0 + 14, alle.count)]) }
-        let seiten = teile.enumerated().map { i, t in
-            AnyView(BelehrungsSeite(klasse: klasse.name, zeilen: t, seite: i + 1, von: teile.count))
-        }
-        return PDFSchreiber.schreibe("Belehrungsnachweis \(klasse.name)", quer: false, seiten: seiten)
+        // Alle Belehrungen auf einer Seite; bei vielen Einträgen wird die Schrift kleiner.
+        let seite = AnyView(BelehrungsSeite(klasse: klasse.name, zeilen: alle, seite: 1, von: 1))
+        return PDFSchreiber.schreibe("Belehrungsnachweis \(klasse.name)", quer: false, seiten: [seite])
     }
 }
 
@@ -572,6 +570,13 @@ struct BelehrungsSeite: View {
     let zeilen: [BelehrungsNachweis.Zeile]
     let seite: Int
     let von: Int
+
+    /// Verkleinerung, damit alle Zeilen auf eine A4-Seite passen.
+    private var f: CGFloat {
+        let zusatz = zeilen.reduce(0) { $0 + max(0, max($1.datum.split(separator: "\n").count, ($1.fehlende.count + $1.nachbelehrt.count) / 60) - 1) }
+        let last = CGFloat(zeilen.count) + CGFloat(zusatz) * 0.5
+        return last > 16 ? max(0.55, 16 / last) : 1
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -598,14 +603,14 @@ struct BelehrungsSeite: View {
                 Rectangle().fill(.black).frame(height: 0.8).gridCellUnsizedAxes(.horizontal)
                 ForEach(Array(zeilen.enumerated()), id: \.element.id) { i, z in
                     GridRow {
-                        Text(z.titel).font(.system(size: 8.5, weight: .semibold)).frame(width: 190, alignment: .leading)
+                        Text(z.titel).font(.system(size: 8.5 * f, weight: .semibold)).frame(width: 190, alignment: .leading)
                         Text(z.datum.isEmpty ? "—" : z.datum).frame(width: 50, alignment: .leading)
                         Text(z.fehlende).frame(width: 130, alignment: .leading)
                         Text(z.nachbelehrt).frame(width: 140, alignment: .leading)
                     }
-                    .font(.system(size: 8))
+                    .font(.system(size: 8 * f))
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.vertical, 5)
+                    .padding(.vertical, 5 * f)
                     .background(i % 2 == 1 ? Color.gray.opacity(0.12) : Color.clear)
                 }
             }
@@ -613,7 +618,7 @@ struct BelehrungsSeite: View {
             HStack {
                 Text("Erster Feueralarm innerhalb der ersten 3 Wochen des Schuljahres.")
                 Spacer()
-                Text("Seite \(seite) von \(von)")
+                if von > 1 { Text("Seite \(seite) von \(von)") }
             }
             .font(.system(size: 7)).foregroundStyle(.gray)
         }

@@ -5,6 +5,8 @@ struct HeuteView: View {
     @EnvironmentObject private var store: SyncStore
     @EnvironmentObject private var abo: KalenderAbo
     @State private var neuesTodo = ""
+    /// Gerade abgehakte To-dos bleiben kurz sichtbar und verschwinden dann.
+    @State private var geradeErledigt: Set<UUID> = []
     @State private var jetzt = Date()
     @State private var anpassen = false
 
@@ -193,13 +195,19 @@ struct HeuteView: View {
     }
 
     private var todoKarte: some View {
-        let offen = store.doc.aufgaben.aktiv.filter { !$0.erledigt }
-        let erledigt = store.doc.aufgaben.aktiv.filter { $0.erledigt }.sorted { $0.geaendert > $1.geaendert }.prefix(3)
+        let offen = store.doc.aufgaben.aktiv.filter { !$0.erledigt || geradeErledigt.contains($0.id) }
         return Karte(titel: "To-dos", symbol: "checklist") {
-            ForEach(offen + Array(erledigt)) { a in
+            ForEach(offen) { a in
                 HStack {
                     Button {
                         var n = a; n.erledigt.toggle(); store.speichere(n, in: \.aufgaben)
+                        if n.erledigt {
+                            geradeErledigt.insert(a.id)
+                            Task {
+                                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                                _ = withAnimation { geradeErledigt.remove(a.id) }
+                            }
+                        } else { geradeErledigt.remove(a.id) }
                     } label: {
                         Image(systemName: a.erledigt ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(a.erledigt ? Color.accentColor : .secondary)

@@ -15,6 +15,7 @@ struct SchulAppV2App: App {
                 case .bereit: RootView()
                 }
             }
+            .schriftgroesse()
             .environmentObject(store)
             .environmentObject(abo)
             .task { await store.start() }
@@ -101,7 +102,8 @@ struct RootView: View {
                 ReihenfolgeAnpassen(titel: "Eigenschaften: Module",
                                     eintraege: Item.module.map { .init(id: $0.rawValue, name: $0.rawValue, symbol: $0.symbol) },
                                     reihenfolge: ReihenfolgeAnpassen.ordnen(Item.module.map(\.rawValue), gespeichert: e.modulReihenfolge),
-                                    aus: Set(e.moduleAus ?? [])) { r, a in
+                                    aus: Set(e.moduleAus ?? []),
+                                    zusatz: AnyView(SchriftgroesseWahl())) { r, a in
                     store.aendern { d in
                         d.einstellungen.modulReihenfolge = r
                         d.einstellungen.moduleAus = a

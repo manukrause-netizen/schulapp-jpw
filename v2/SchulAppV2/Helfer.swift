@@ -231,3 +231,8 @@ struct WeitereKlassenAuswahl: View {
         }
     }
 }
+
+extension Array {
+    /// Element oder nil, wenn der Index nicht existiert.
+    subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil }
+}
