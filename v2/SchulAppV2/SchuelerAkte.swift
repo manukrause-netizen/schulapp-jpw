@@ -23,7 +23,7 @@ struct NotenAbschnitt: View {
     /// Gesamtschnitt: Für jede Gewichtung den Teilschnitt bilden, mit der Gewichtung multiplizieren,
     /// addieren und durch die Summe der vorkommenden Gewichtungen teilen.
     /// Beispiel: Proben Ø 2,5 (2-fach), Mündlich Ø 3,0 (1-fach) → (2,5·2 + 3,0·1) / (2 + 1) = 2,67.
-    static func schnitt(_ n: [Note], probe: Int) -> Double? {
+    nonisolated static func schnitt(_ n: [Note], probe: Int) -> Double? {
         let gruppen = Dictionary(grouping: n) { $0.faktor(probe: probe) }.filter { $0.key > 0 }
         guard !gruppen.isEmpty else { return nil }
         var summe = 0.0, gewichte = 0.0
