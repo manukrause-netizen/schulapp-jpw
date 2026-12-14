@@ -536,22 +536,55 @@ struct WeitereHinweis: View {
 
 /// Spalten wie bei den Widgets: Spaltenzahl nach Breite, jede Kachel so hoch wie ihr Inhalt.
 /// Kacheln kommen der Reihe nach in die jeweils kürzeste Spalte (ohne Lücken).
+/// Wie viele Spalten eine Kachel im Raster belegt (1 oder 2).
+struct KachelSpalten: LayoutValueKey { static let defaultValue = 1 }
+
+/// Raster im Stil der Apple-Widgets: feste Spalten, Kacheln über 1 oder 2 Spalten,
+/// alle Kacheln einer Zeile gleich hoch (die Höhe richtet sich nach dem längsten Inhalt der Zeile).
+/// Passt eine breite Kachel nicht mehr in die Zeile, rückt eine spätere schmale Kachel nach.
 struct KachelRaster: Layout {
-    var minBreite: CGFloat = 320
+    var minBreite: CGFloat = 240
     var abstand: CGFloat = 16
 
     private func anordnen(_ subviews: Subviews, breite: CGFloat) -> (rahmen: [CGRect], hoehe: CGFloat) {
         let n = max(1, Int((breite + abstand) / (minBreite + abstand)))
-        let spaltenBreite = (breite - CGFloat(n - 1) * abstand) / CGFloat(n)
-        var hoehen = Array(repeating: CGFloat(0), count: n)
-        var rahmen: [CGRect] = []
-        for v in subviews {
-            let h = v.sizeThatFits(ProposedViewSize(width: spaltenBreite, height: nil)).height
-            let s = hoehen.indices.min { hoehen[$0] < hoehen[$1] } ?? 0
-            rahmen.append(CGRect(x: CGFloat(s) * (spaltenBreite + abstand), y: hoehen[s], width: spaltenBreite, height: h))
-            hoehen[s] += h + abstand
+        let spalte = (breite - CGFloat(n - 1) * abstand) / CGFloat(n)
+        func weite(_ k: Int) -> CGFloat { CGFloat(k) * spalte + CGFloat(k - 1) * abstand }
+        let spannen = subviews.map { min(max($0[KachelSpalten.self], 1), n) }
+
+        // Zeilen bilden: der Reihe nach füllen, Lücken mit späteren Kacheln auffüllen.
+        var offen = Array(subviews.indices)
+        var zeilen: [[Int]] = []
+        while !offen.isEmpty {
+            var zeile: [Int] = []
+            var frei = n
+            var i = 0
+            while i < offen.count && frei > 0 {
+                if spannen[offen[i]] <= frei {
+                    frei -= spannen[offen[i]]
+                    zeile.append(offen.remove(at: i))
+                } else if zeile.isEmpty {
+                    zeile.append(offen.remove(at: i)); frei = 0
+                } else {
+                    i += 1
+                }
+            }
+            zeilen.append(zeile)
         }
-        return (rahmen, max((hoehen.max() ?? 0) - abstand, 0))
+
+        var rahmen = Array(repeating: CGRect.zero, count: subviews.count)
+        var y: CGFloat = 0
+        for zeile in zeilen {
+            let h = zeile.map { subviews[$0].sizeThatFits(ProposedViewSize(width: weite(spannen[$0]), height: nil)).height }.max() ?? 0
+            var x: CGFloat = 0
+            for idx in zeile {
+                let w = weite(spannen[idx])
+                rahmen[idx] = CGRect(x: x, y: y, width: w, height: h)
+                x += w + abstand
+            }
+            y += h + abstand
+        }
+        return (rahmen, max(y - abstand, 0))
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -583,9 +616,9 @@ struct KachelBearbeiten: ViewModifier {
                 .overlay {
                     // Deckt den Inhalt ab, damit im Bearbeitungsmodus nichts versehentlich angetippt wird.
                     ZStack {
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
                             .fill(Color.accentColor.opacity(ziel ? 0.12 : 0.001))
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
                             .strokeBorder(Color.accentColor.opacity(ziel ? 1 : 0.5), style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
                     }
                     .contentShape(Rectangle())
