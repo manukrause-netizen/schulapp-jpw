@@ -13,7 +13,10 @@ struct ReihenfolgeAnpassen: View {
     var zusatz: AnyView? = nil
     /// Was „Standard wiederherstellen“ ausblendet.
     var standardAus: Set<String> = []
-    let speichern: ([String], [String]) -> Void
+    /// Größe je Eintrag (Rohwert von KachelGroesse), nur wenn `mitGroesse`.
+    @State var groessen: [String: String] = [:]
+    var mitGroesse = false
+    let speichern: ([String], [String], [String: String]) -> Void
 
     /// Gespeicherte Reihenfolge mit neuen Einträgen am Ende.
     static func ordnen(_ alle: [String], gespeichert: [String]?) -> [String] {
@@ -40,6 +43,15 @@ struct ReihenfolgeAnpassen: View {
                                                      set: { an in if an { aus.remove(id) } else { aus.insert(id) } })) {
                                     Label(e.name, systemImage: e.symbol)
                                 }
+                                if mitGroesse {
+                                    Picker("Größe", selection: Binding(
+                                        get: { groessen[id].flatMap(KachelGroesse.init(rawValue:)) ?? .klein },
+                                        set: { groessen[id] = $0 == .klein ? nil : $0.rawValue })) {
+                                        ForEach(KachelGroesse.allCases) { Text($0.name).tag($0) }
+                                    }
+                                    .labelsHidden().pickerStyle(.menu).fixedSize()
+                                    .accessibilityLabel("Größe \(e.name)")
+                                }
                                 Button { schiebe(id, um: -1) } label: { Image(systemName: "chevron.up") }
                                     .buttonStyle(.borderless).disabled(reihenfolge.first == id)
                                     .accessibilityLabel("\(e.name) nach oben")
@@ -51,12 +63,13 @@ struct ReihenfolgeAnpassen: View {
                     }
                     .onMove { reihenfolge.move(fromOffsets: $0, toOffset: $1) }
                 } footer: {
-                    Text("Schalter: ein- oder ausblenden. Pfeile oder Ziehen: Reihenfolge ändern. Gilt auf allen deinen Geräten.")
+                    Text(mitGroesse ? "Schalter: ein- oder ausblenden. Menü: Größe der Kachel. Pfeile oder Ziehen: Reihenfolge ändern. Gilt auf allen deinen Geräten." : "Schalter: ein- oder ausblenden. Pfeile oder Ziehen: Reihenfolge ändern. Gilt auf allen deinen Geräten.")
                 }
                 Section {
                     Button("Standard wiederherstellen") {
                         reihenfolge = eintraege.map(\.id)
                         aus = standardAus
+                        groessen = [:]
                     }
                 }
             }
@@ -64,7 +77,7 @@ struct ReihenfolgeAnpassen: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { speichern(reihenfolge, Array(aus)); dismiss() }
+                    Button("Fertig") { speichern(reihenfolge, Array(aus), groessen); dismiss() }
                 }
             }
         }

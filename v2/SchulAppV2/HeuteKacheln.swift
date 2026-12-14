@@ -191,56 +191,211 @@ struct HausaufgabenHeuteKachel: View {
     }
 }
 
-/// Kachel für ein Modul ohne eigene Inhaltskachel: Symbol, kurze Info, antippen öffnet das Modul.
-struct ModulKachel: View {
+/// Offene Abhaklisten (nicht archiviert, noch nicht alle abgehakt). Antippen öffnet die Liste zum Abhaken.
+struct OffeneListenKachel: View {
     @EnvironmentObject private var store: SyncStore
-    @Environment(\.modulOeffnen) private var modulOeffnen
-    let modul: RootView.Item
-    let heute: Date
+    @State private var offen: Liste?
 
     var body: some View {
-        Button { modulOeffnen(modul) } label: {
-            VStack(alignment: .leading, spacing: 12) {
-                Image(systemName: modul.symbol)
-                    .font(.system(size: 40))
-                    .foregroundStyle(Color.accentColor)
-                Text(modul.rawValue).font(.title3.bold())
-                if let info { Text(info).foregroundStyle(.secondary).lineLimit(3) }
-                Spacer(minLength: 0)
-                Label("Öffnen", systemImage: "arrow.right.circle").font(.callout).foregroundStyle(Color.accentColor)
+        let listen = store.doc.listen.aktiv
+            .filter { !($0.archiviert ?? false) && stand($0).fertig < stand($0).gesamt }
+            .sorted { $0.erstellt > $1.erstellt }
+        VStack(alignment: .leading, spacing: 8) {
+            if listen.isEmpty { Text("Keine offenen Listen.").foregroundStyle(.secondary) }
+            ForEach(listen) { l in
+                let st = stand(l)
+                Button { offen = l } label: {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(l.titel).lineLimit(1)
+                            Text(store.klassenName(l.klasse)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text("\(st.fertig)/\(st.gesamt)")
+                            .font(.caption.bold().monospacedDigit())
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                    }
+                    .padding(.vertical, 2)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .sheet(item: $offen) { l in
+            NavigationStack {
+                ListeDetail(id: l.id)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { offen = nil } } }
+            }
+            #if os(macOS)
+            .frame(minWidth: 480, minHeight: 560)
+            #endif
+        }
+    }
+
+    private func stand(_ l: Liste) -> (fertig: Int, gesamt: Int) {
+        let s = store.klasse(l.klasse)?.schueler ?? []
+        return (s.filter { l.haken[$0.id.uuidString] == true }.count, s.count)
+    }
+}
+
+/// Belehrungen, die jetzt im Schuljahr anstehen und in der eigenen Klasse noch fehlen,
+/// sowie offene Nachbelehrungen. Antippen öffnet die Belehrung zum Eintragen.
+struct BelehrungenKachel: View {
+    @EnvironmentObject private var store: SyncStore
+    @State private var auswahl: Auswahl?
+
+    struct Auswahl: Identifiable {
+        let belehrung: Belehrung
+        let klasse: Klasse
+        var id: String { belehrung.id.uuidString + klasse.id.uuidString }
+    }
+
+    private var klassen: [Klasse] {
+        store.doc.klassen.aktiv.filter { $0.klassenleitung == true }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if klassen.isEmpty {
+                Text("Nur für die eigene Klasse: unter Klassen „Ich bin Klassenleitung“ einschalten.").foregroundStyle(.secondary)
+            }
+            ForEach(klassen) { k in
+                let liste = store.belehrungsListe
+                let faellig = liste.filter { $0.zr != .ganzjaehrig && $0.zr.jetzt && store.belehrungsEintraege(klasse: k.id, belehrung: $0.id).isEmpty }
+                let nach = liste.compactMap { b -> (belehrung: Belehrung, offen: Int)? in
+                    let n = store.belehrungsEintraege(klasse: k.id, belehrung: b.id).reduce(0) { $0 + $1.offen.count }
+                    return n > 0 ? (b, n) : nil
+                }
+                if klassen.count > 1 { Text(k.name).font(.subheadline.bold()) }
+                if faellig.isEmpty && nach.isEmpty {
+                    Label("Alles erledigt, was gerade ansteht.", systemImage: "checkmark.circle").foregroundStyle(.green)
+                }
+                ForEach(faellig) { b in
+                    zeile(b.titel, detail: b.zr.zeit, symbol: b.zr.symbol, farbe: .accentColor) { auswahl = .init(belehrung: b, klasse: k) }
+                }
+                ForEach(nach, id: \.belehrung.id) { p in
+                    zeile(p.belehrung.titel, detail: "\(p.offen) Nachbelehrung\(p.offen == 1 ? "" : "en") offen",
+                          symbol: "person.badge.clock", farbe: .orange) {
+                        auswahl = .init(belehrung: p.belehrung, klasse: k)
+                    }
+                }
+            }
+        }
+        .sheet(item: $auswahl) { a in BelehrungDetail(belehrung: a.belehrung, klasse: a.klasse) }
+    }
+
+    private func zeile(_ titel: String, detail: String, symbol: String, farbe: Color, aktion: @escaping () -> Void) -> some View {
+        Button(action: aktion) {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).foregroundStyle(farbe).frame(width: 22)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(titel).lineLimit(2)
+                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+            }
+            .padding(.vertical, 2)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
+}
 
-    /// Kurze Info je Modul; neue Module zeigen ohne Eintrag hier nur Symbol und Namen.
-    private var info: String? {
-        switch modul {
-        case .unterricht:
-            let n = store.unterricht(am: heute).filter { !$0.ausgefallen }.count
-            return n == 0 ? "Heute keine Stunden." : "Heute \(n) Stunde\(n == 1 ? "" : "n")."
-        case .schueler:
-            let n = store.doc.schuelerEintraege.aktiv.filter { Tag.gleich($0.datum, heute) && $0.art != .hausaufgabe }.count
-            return n == 0 ? "Heute noch keine Beobachtungen." : "Heute \(n) Beobachtung\(n == 1 ? "" : "en")."
-        case .noten:
-            return "Noten eintragen und Notenlisten."
-        case .listen:
-            let n = store.doc.listen.aktiv.count
-            return n == 0 ? "Noch keine Listen." : "\(n) Liste\(n == 1 ? "" : "n")."
-        case .belehrungen:
-            return "Belehrungen der Klassenleitung."
-        case .drive:
-            return "Austeilen und Korrigieren."
-        case .hausaufgaben:
-            return "Hausaufgaben kontrollieren."
-        case .proben:
-            return "Klassenarbeiten aus dem Schulmanager."
-        case .kalender:
-            return "Termine und Schulmanager-Kalender."
-        default:
-            return nil
+// MARK: - Kachelgröße und Raster
+
+/// Größe einer Kachel auf „Heute“ in Rasterfeldern (Breite × Höhe).
+enum KachelGroesse: String, CaseIterable, Identifiable {
+    case klein, breit, hoch, gross
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .klein: return "Klein"
+        case .breit: return "Breit"
+        case .hoch: return "Hoch"
+        case .gross: return "Groß"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .klein: return "square"
+        case .breit: return "rectangle"
+        case .hoch: return "rectangle.portrait"
+        case .gross: return "square.grid.2x2"
+        }
+    }
+    var spanne: KachelSpanne.Wert {
+        switch self {
+        case .klein: return .init(breite: 1, hoehe: 1)
+        case .breit: return .init(breite: 2, hoehe: 1)
+        case .hoch: return .init(breite: 1, hoehe: 2)
+        case .gross: return .init(breite: 2, hoehe: 2)
+        }
+    }
+}
+
+struct KachelSpanne: LayoutValueKey {
+    struct Wert: Equatable { var breite: Int; var hoehe: Int }
+    static let defaultValue = Wert(breite: 1, hoehe: 1)
+}
+
+/// Raster wie bei den Widgets: Spaltenzahl nach Breite, Kacheln belegen 1–2 Spalten und 1–2 Zeilen
+/// und werden lückenlos von oben links aufgefüllt.
+struct KachelRaster: Layout {
+    var minBreite: CGFloat = 320
+    var zeilenHoehe: CGFloat
+    var abstand: CGFloat = 16
+
+    private struct Platz { var spalte: Int; var zeile: Int; var breite: Int; var hoehe: Int }
+
+    private func spalten(_ breite: CGFloat) -> Int { max(1, Int((breite + abstand) / (minBreite + abstand))) }
+
+    private func anordnen(_ subviews: Subviews, spalten n: Int) -> (plaetze: [Platz], zeilen: Int) {
+        var belegt: [[Bool]] = []
+        var plaetze: [Platz] = []
+        func frei(_ z: Int, _ s: Int, _ b: Int, _ h: Int) -> Bool {
+            for zz in z..<(z + h) where zz < belegt.count {
+                for ss in s..<(s + b) where belegt[zz][ss] { return false }
+            }
+            return true
+        }
+        for v in subviews {
+            let w = v[KachelSpanne.self]
+            let b = min(max(w.breite, 1), n), h = max(w.hoehe, 1)
+            var z = 0
+            suche: while true {
+                for s in 0...(n - b) where frei(z, s, b, h) {
+                    while belegt.count < z + h { belegt.append(Array(repeating: false, count: n)) }
+                    for zz in z..<(z + h) { for ss in s..<(s + b) { belegt[zz][ss] = true } }
+                    plaetze.append(Platz(spalte: s, zeile: z, breite: b, hoehe: h))
+                    break suche
+                }
+                z += 1
+            }
+        }
+        return (plaetze, belegt.count)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let breite = proposal.width ?? minBreite
+        let zeilen = anordnen(subviews, spalten: spalten(breite)).zeilen
+        let hoehe = zeilen == 0 ? 0 : CGFloat(zeilen) * zeilenHoehe + CGFloat(zeilen - 1) * abstand
+        return CGSize(width: breite, height: hoehe)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let n = spalten(bounds.width)
+        let spaltenBreite = (bounds.width - CGFloat(n - 1) * abstand) / CGFloat(n)
+        let plaetze = anordnen(subviews, spalten: n).plaetze
+        for (v, p) in zip(subviews, plaetze) {
+            let w = CGFloat(p.breite) * spaltenBreite + CGFloat(p.breite - 1) * abstand
+            let h = CGFloat(p.hoehe) * zeilenHoehe + CGFloat(p.hoehe - 1) * abstand
+            v.place(at: CGPoint(x: bounds.minX + CGFloat(p.spalte) * (spaltenBreite + abstand),
+                                y: bounds.minY + CGFloat(p.zeile) * (zeilenHoehe + abstand)),
+                    proposal: ProposedViewSize(width: w, height: h))
         }
     }
 }

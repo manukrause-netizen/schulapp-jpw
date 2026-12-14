@@ -461,8 +461,8 @@ struct Einstellungen: Codable, Equatable {
     /// Reihenfolge und ausgeblendete Karten auf „Heute“ bzw. Module in der Seitenleiste.
     var heuteReihenfolge: [String]?
     var heuteAus: [String]?
-    /// Eingeblendete Modulkacheln auf „Heute“ (Modulkacheln sind sonst aus).
-    var heuteAn: [String]?
+    /// Größe der Kacheln auf „Heute“ (Kachel → Rohwert von KachelGroesse; fehlt = klein).
+    var heuteGroessen: [String: String]?
     var modulReihenfolge: [String]?
     var moduleAus: [String]?
     /// Schule, Schulleitung, Zeugnisdaten und „-/-“ für die Zeugniserstellung.

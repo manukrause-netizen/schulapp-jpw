@@ -56,8 +56,8 @@ struct SchulAppV2App: App {
 }
 
 /// Seitenleiste wie in Apples Apps. `Item` ist das zentrale Modul-Register:
-/// ein neues Modul hier eintragen, dann erscheint es in der Seitenleiste, in den Eigenschaften
-/// und als Kachel unter „Heute anpassen“.
+/// ein neues Modul hier eintragen, dann erscheint es in der Seitenleiste und in den Eigenschaften.
+/// Hat es Inhalt für die Startseite, zusätzlich in HeuteView.KarteTyp eine Kachel ergänzen.
 struct RootView: View {
     enum Item: String, CaseIterable, Identifiable {
         case heute = "Heute", unterricht = "Unterricht", schueler = "Schüler", noten = "Noten", hausaufgaben = "Hausaufgaben",
@@ -82,8 +82,6 @@ struct RootView: View {
         }
         static let module: [Item] = [.heute, .unterricht, .schueler, .noten, .hausaufgaben, .proben, .listen, .kalender, .belehrungen, .drive]
         static let einstellungen: [Item] = [.klassen, .sync]
-        /// Module mit eigener Inhaltskachel auf „Heute“ (bekommen keine zusätzliche Modulkachel).
-        static let mitHeuteKarte: Set<Item> = [.heute, .hausaufgaben, .proben, .kalender]
     }
 
     @EnvironmentObject private var store: SyncStore
@@ -118,7 +116,7 @@ struct RootView: View {
                                     eintraege: Item.module.map { .init(id: $0.rawValue, name: $0.rawValue, symbol: $0.symbol) },
                                     reihenfolge: ReihenfolgeAnpassen.ordnen(Item.module.map(\.rawValue), gespeichert: e.modulReihenfolge),
                                     aus: Set(e.moduleAus ?? []),
-                                    zusatz: AnyView(SchriftgroesseWahl())) { r, a in
+                                    zusatz: AnyView(SchriftgroesseWahl())) { r, a, _ in
                     store.aendern { d in
                         d.einstellungen.modulReihenfolge = r
                         d.einstellungen.moduleAus = a
