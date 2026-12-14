@@ -46,7 +46,8 @@ struct UnterrichtView: View {
                             Button("Stundenplan festlegen …") { blatt = .vorlage }.buttonStyle(.borderedProminent)
                         }
                         // iPad hochkant mit Seitenleiste: Woche seitlich verschiebbar statt aus dem Bild zu laufen.
-                        SeitlichVerschiebbar { raster }
+                        // Woche passt sich der Fensterbreite an; erst unter 560 pt seitlich verschiebbar.
+                        SeitlichVerschiebbar(minBreite: 560) { raster }
                     }
                     .padding()
                 }

@@ -302,11 +302,19 @@ extension Array {
 /// Breite Tabellen (Wochenraster, Notentabellen): passen sie nicht in die Breite (z. B. iPad hochkant mit Seitenleiste),
 /// werden sie seitlich verschiebbar, statt aus dem Bild zu laufen oder sich zu überlagern.
 struct SeitlichVerschiebbar<Inhalt: View>: View {
+    /// Mit Mindestbreite: Der Inhalt passt sich der Fensterbreite an und wird erst darunter seitlich verschiebbar.
+    /// Ohne: Er wird verschiebbar, sobald seine natürliche Breite nicht mehr passt.
+    var minBreite: CGFloat? = nil
     @ViewBuilder let inhalt: () -> Inhalt
+
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            inhalt()
-            ScrollView(.horizontal) { inhalt().padding(.bottom, 4) }
+            if let m = minBreite {
+                inhalt().frame(minWidth: m, idealWidth: m, maxWidth: .infinity)
+            } else {
+                inhalt()
+            }
+            ScrollView(.horizontal) { inhalt().frame(minWidth: minBreite).padding(.bottom, 4) }
         }
     }
 }
