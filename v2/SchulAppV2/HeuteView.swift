@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Startseite aus Kacheln (Größe je Kachel wählbar): Tag mit Countdown und nächster Stunde, Stunden und Aufsichten,
+/// Startseite aus Kacheln (Höhe nach Inhalt, Sortieren durch Ziehen im Bearbeitungsmodus): Tag mit Countdown und nächster Stunde, Stunden und Aufsichten,
 /// Hausaufgaben heute, schnelle Schülerbeobachtung, offene Listen, Belehrungen, Proben, Termine und To-dos.
 struct HeuteView: View {
     @EnvironmentObject private var store: SyncStore
@@ -10,15 +10,14 @@ struct HeuteView: View {
     /// Gerade abgehakte To-dos bleiben kurz sichtbar und verschwinden dann.
     @State private var geradeErledigt: Set<UUID> = []
     @State private var jetzt = Date()
-    @State private var anpassen = false
-    /// Höhe einer Kachel der Größe „Klein“; wächst mit der Schriftgröße.
-    @ScaledMetric(relativeTo: .body) private var kachelHoehe: CGFloat = 280
+    /// Bearbeitungsmodus: Kacheln ziehen zum Sortieren, ⊖ zum Ausblenden, unten wieder einblenden.
+    @State private var bearbeiten = false
     /// Jahrgangsstufe aus dem Modul Probentermine (0 = alle abonnierten).
     @AppStorage("v2.probenJahrgang") private var probenJahrgang = 0
 
     /// Kacheln der Startseite. Nur Module mit Inhalt oder Handlungsmöglichkeit (keine reinen Links).
     /// Bekommt ein Modul eine Kachel, hier einen Fall mit `modul` ergänzen: Er erscheint dann
-    /// automatisch unter „Heute anpassen“ (neue Kacheln werden hinten angehängt).
+    /// automatisch auf „Heute“ (neue Kacheln werden hinten angehängt).
     enum KarteTyp: String, CaseIterable {
         case tag, stunden, hausaufgaben, beobachtung, listen, belehrungen, proben, termine, todo, mail
         var name: String {
@@ -73,23 +72,41 @@ struct HeuteView: View {
             .filter { !aus.contains($0) }.compactMap(KarteTyp.init(rawValue:))
     }
 
-    private func groesse(_ k: KarteTyp) -> KachelGroesse {
-        store.doc.einstellungen.heuteGroessen?[k.rawValue].flatMap(KachelGroesse.init(rawValue:)) ?? .klein
-    }
+    /// Kacheln richten ihre Höhe nach dem Inhalt (Wunsch Manu 14.12.); alle in derselben Darstellung.
+    private func groesse(_ k: KarteTyp) -> KachelGroesse { .hoch }
 
-    private func setzeGroesse(_ g: KachelGroesse, fuer k: KarteTyp) {
-        store.aendern { d in
-            var m = d.einstellungen.heuteGroessen ?? [:]
-            m[k.rawValue] = g == .klein ? nil : g.rawValue
-            d.einstellungen.heuteGroessen = m
-            d.einstellungen.geaendert = Date()
+    private func ausblenden(_ k: KarteTyp) {
+        withAnimation {
+            store.aendern { d in
+                d.einstellungen.heuteAus = Array(Set(d.einstellungen.heuteAus ?? []).union([k.rawValue]))
+                d.einstellungen.geaendert = Date()
+            }
         }
     }
 
-    private func ausblenden(_ k: KarteTyp) {
-        store.aendern { d in
-            d.einstellungen.heuteAus = Array(Set(d.einstellungen.heuteAus ?? []).union([k.rawValue]))
-            d.einstellungen.geaendert = Date()
+    private func einblenden(_ k: KarteTyp) {
+        withAnimation {
+            store.aendern { d in
+                d.einstellungen.heuteAus = (d.einstellungen.heuteAus ?? []).filter { $0 != k.rawValue }
+                d.einstellungen.geaendert = Date()
+            }
+        }
+    }
+
+    /// Gezogene Kachel vor die Zielkachel setzen.
+    private func verschiebe(_ id: String, vor ziel: KarteTyp) {
+        guard id != ziel.rawValue else { return }
+        var r = ReihenfolgeAnpassen.ordnen(KarteTyp.allCases.map(\.rawValue), gespeichert: store.doc.einstellungen.heuteReihenfolge)
+        guard let von = r.firstIndex(of: id) else { return }
+        r.remove(at: von)
+        let nach = r.firstIndex(of: ziel.rawValue) ?? r.count
+        // Nach hinten gezogen: hinter das Ziel, sonst davor.
+        r.insert(id, at: von <= nach ? min(nach + 1, r.count) : nach)
+        withAnimation {
+            store.aendern { d in
+                d.einstellungen.heuteReihenfolge = r
+                d.einstellungen.geaendert = Date()
+            }
         }
     }
 
@@ -122,43 +139,32 @@ struct HeuteView: View {
 
     var body: some View {
         ScrollView {
-            KachelRaster(zeilenHoehe: kachelHoehe) {
+            KachelRaster {
                 ForEach(karten, id: \.self) { k in
                     karte(k)
                         .environment(\.kachelGroesse, groesse(k))
+                        .modifier(KachelBearbeiten(aktiv: bearbeiten, id: k.rawValue,
+                                                   ausblenden: { ausblenden(k) },
+                                                   ablegen: { verschiebe($0, vor: k) }))
                         .contextMenu {
-                            Picker("Größe", selection: Binding(get: { groesse(k) }, set: { setzeGroesse($0, fuer: k) })) {
-                                ForEach(KachelGroesse.allCases) { Label($0.name, systemImage: $0.symbol).tag($0) }
+                            if !bearbeiten {
+                                Button("Bearbeiten", systemImage: "square.grid.2x2") { withAnimation { bearbeiten = true } }
+                                Button("Ausblenden", systemImage: "eye.slash") { ausblenden(k) }
                             }
-                            Button("Ausblenden", systemImage: "eye.slash") { ausblenden(k) }
-                            Button("Anpassen …", systemImage: "slider.horizontal.3") { anpassen = true }
                         }
-                        .layoutValue(key: KachelSpanne.self, value: groesse(k).spanne)
                 }
             }
             .padding()
             .animation(.default, value: karten)
-            .animation(.default, value: store.doc.einstellungen.heuteGroessen)
+
+            if bearbeiten { ausgeblendeteKacheln.padding([.horizontal, .bottom]) }
         }
         .navigationTitle("Heute")
         .toolbar {
-            Button { anpassen = true } label: { Label("Anpassen", systemImage: "slider.horizontal.3") }
-                .help("Kacheln ein-/ausblenden, sortieren und Größe wählen")
-        }
-        .sheet(isPresented: $anpassen) {
-            ReihenfolgeAnpassen(titel: "Heute anpassen",
-                                eintraege: KarteTyp.allCases.map { .init(id: $0.rawValue, name: $0.name, symbol: $0.symbol) },
-                                reihenfolge: ReihenfolgeAnpassen.ordnen(KarteTyp.allCases.map(\.rawValue), gespeichert: store.doc.einstellungen.heuteReihenfolge),
-                                aus: ausgeblendet,
-                                groessen: store.doc.einstellungen.heuteGroessen ?? [:],
-                                mitGroesse: true) { r, a, g in
-                store.aendern { d in
-                    d.einstellungen.heuteReihenfolge = r
-                    d.einstellungen.heuteAus = a
-                    d.einstellungen.heuteGroessen = g
-                    d.einstellungen.geaendert = Date()
-                }
+            Button { withAnimation { bearbeiten.toggle() } } label: {
+                if bearbeiten { Text("Fertig").bold() } else { Label("Bearbeiten", systemImage: "square.grid.2x2") }
             }
+            .help(bearbeiten ? "Bearbeiten beenden" : "Kacheln verschieben, aus- und einblenden")
         }
         .task(id: store.doc.einstellungen.aktiveAbos) { await abo.laden(store.doc.einstellungen.aktiveAbos) }
         .task {
@@ -169,6 +175,35 @@ struct HeuteView: View {
                 jetzt = Date()
             }
         }
+    }
+
+    /// Im Bearbeitungsmodus: ausgeblendete Kacheln zum Wiedereinblenden.
+    private var ausgeblendeteKacheln: some View {
+        let aus = KarteTyp.allCases.filter { ausgeblendet.contains($0.rawValue) }
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Ziehe eine Kachel an eine andere Stelle, um sie zu verschieben. Mit ⊖ blendest du sie aus.")
+                .font(.callout).foregroundStyle(.secondary)
+            if !aus.isEmpty {
+                Text("Ausgeblendet").font(.headline).padding(.top, 6)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 10)], alignment: .leading, spacing: 10) {
+                    ForEach(aus, id: \.self) { k in
+                        Button { einblenden(k) } label: {
+                            HStack {
+                                Image(systemName: "plus.circle.fill").foregroundStyle(.green).font(.title3)
+                                Label(k.name, systemImage: k.symbol)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(12)
+                            .frame(minHeight: 44)
+                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.background.secondary))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Karten
@@ -446,8 +481,7 @@ struct HeuteView: View {
     }
 }
 
-/// Karte im Stil der Apple-Widgets. Füllt die Fläche, die das Kachelraster ihr gibt;
-/// was nicht hineinpasst, scrollt innerhalb der Karte.
+/// Karte im Stil der Apple-Widgets. Die Höhe richtet sich nach dem Inhalt.
 struct Karte<Inhalt: View>: View {
     var titel: String?
     var symbol: String?
@@ -474,13 +508,9 @@ struct Karte<Inhalt: View>: View {
                     Label(titel, systemImage: symbol ?? "circle").font(.headline).foregroundStyle(.secondary)
                 }
             }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 10) { inhalt }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .scrollBounceBehavior(.basedOnSize)
+            inhalt
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .padding(16)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.background.secondary))
     }

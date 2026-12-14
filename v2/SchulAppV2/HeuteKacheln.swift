@@ -386,56 +386,30 @@ struct BelehrungenKachel: View {
     }
 }
 
-// MARK: - Kachelgröße und Raster
+// MARK: - Darstellung und Raster
 
-/// Größe einer Kachel auf „Heute“ in Rasterfeldern (Breite × Höhe).
+/// Darstellung des Kachelinhalts. Auf „Heute“ richten sich die Kacheln nach ihrem Inhalt
+/// (Entscheidung Manu 14.12.: keine wählbaren Größen) und nutzen `.hoch` = ausführlich.
+/// Die übrigen Fälle bleiben für kompakte Darstellungen (z. B. spätere Widgets).
 enum KachelGroesse: String, CaseIterable, Identifiable {
     case klein, breit, hoch, gross
     var id: String { rawValue }
-    var name: String {
-        switch self {
-        case .klein: return "Klein"
-        case .breit: return "Breit"
-        case .hoch: return "Hoch"
-        case .gross: return "Groß"
-        }
-    }
-    var symbol: String {
-        switch self {
-        case .klein: return "square"
-        case .breit: return "rectangle"
-        case .hoch: return "rectangle.portrait"
-        case .gross: return "square.grid.2x2"
-        }
-    }
-    var spanne: KachelSpanne.Wert {
-        switch self {
-        case .klein: return .init(breite: 1, hoehe: 1)
-        case .breit: return .init(breite: 2, hoehe: 1)
-        case .hoch: return .init(breite: 1, hoehe: 2)
-        case .gross: return .init(breite: 2, hoehe: 2)
-        }
-    }
-}
-
-extension KachelGroesse {
-    /// Zwei Spalten breit.
+    /// Zwei Spalten nebeneinander.
     var istBreit: Bool { self == .breit || self == .gross }
-    /// Zwei Zeilen hoch.
+    /// Ausführlich (ganzer Tag, längere Texte).
     var istHoch: Bool { self == .hoch || self == .gross }
-    /// Wie viele Zeilen eine Liste in der Kachel zeigt, bevor „+ N weitere“ erscheint.
+    /// Wie viele Zeilen eine Liste zeigt, bevor „+ N weitere“ erscheint.
     var listenZeilen: Int {
         switch self {
         case .klein: return 3
         case .breit: return 4
-        case .hoch: return 9
-        case .gross: return 12
+        case .hoch, .gross: return 50
         }
     }
 }
 
-/// Größe der Kachel, in der eine Ansicht steht (für Inhalte, die sich an die Größe anpassen).
-private struct KachelGroesseKey: EnvironmentKey { static let defaultValue = KachelGroesse.klein }
+/// Darstellung der Kachel, in der eine Ansicht steht.
+private struct KachelGroesseKey: EnvironmentKey { static let defaultValue = KachelGroesse.hoch }
 extension EnvironmentValues {
     var kachelGroesse: KachelGroesse {
         get { self[KachelGroesseKey.self] }
@@ -455,65 +429,83 @@ struct WeitereHinweis: View {
     }
 }
 
-struct KachelSpanne: LayoutValueKey {
-    struct Wert: Equatable { var breite: Int; var hoehe: Int }
-    static let defaultValue = Wert(breite: 1, hoehe: 1)
-}
-
-/// Raster wie bei den Widgets: Spaltenzahl nach Breite, Kacheln belegen 1–2 Spalten und 1–2 Zeilen
-/// und werden lückenlos von oben links aufgefüllt.
+/// Spalten wie bei den Widgets: Spaltenzahl nach Breite, jede Kachel so hoch wie ihr Inhalt.
+/// Kacheln kommen der Reihe nach in die jeweils kürzeste Spalte (ohne Lücken).
 struct KachelRaster: Layout {
     var minBreite: CGFloat = 320
-    var zeilenHoehe: CGFloat
     var abstand: CGFloat = 16
 
-    private struct Platz { var spalte: Int; var zeile: Int; var breite: Int; var hoehe: Int }
-
-    private func spalten(_ breite: CGFloat) -> Int { max(1, Int((breite + abstand) / (minBreite + abstand))) }
-
-    private func anordnen(_ subviews: Subviews, spalten n: Int) -> (plaetze: [Platz], zeilen: Int) {
-        var belegt: [[Bool]] = []
-        var plaetze: [Platz] = []
-        func frei(_ z: Int, _ s: Int, _ b: Int, _ h: Int) -> Bool {
-            for zz in z..<(z + h) where zz < belegt.count {
-                for ss in s..<(s + b) where belegt[zz][ss] { return false }
-            }
-            return true
-        }
+    private func anordnen(_ subviews: Subviews, breite: CGFloat) -> (rahmen: [CGRect], hoehe: CGFloat) {
+        let n = max(1, Int((breite + abstand) / (minBreite + abstand)))
+        let spaltenBreite = (breite - CGFloat(n - 1) * abstand) / CGFloat(n)
+        var hoehen = Array(repeating: CGFloat(0), count: n)
+        var rahmen: [CGRect] = []
         for v in subviews {
-            let w = v[KachelSpanne.self]
-            let b = min(max(w.breite, 1), n), h = max(w.hoehe, 1)
-            var z = 0
-            suche: while true {
-                for s in 0...(n - b) where frei(z, s, b, h) {
-                    while belegt.count < z + h { belegt.append(Array(repeating: false, count: n)) }
-                    for zz in z..<(z + h) { for ss in s..<(s + b) { belegt[zz][ss] = true } }
-                    plaetze.append(Platz(spalte: s, zeile: z, breite: b, hoehe: h))
-                    break suche
-                }
-                z += 1
-            }
+            let h = v.sizeThatFits(ProposedViewSize(width: spaltenBreite, height: nil)).height
+            let s = hoehen.indices.min { hoehen[$0] < hoehen[$1] } ?? 0
+            rahmen.append(CGRect(x: CGFloat(s) * (spaltenBreite + abstand), y: hoehen[s], width: spaltenBreite, height: h))
+            hoehen[s] += h + abstand
         }
-        return (plaetze, belegt.count)
+        return (rahmen, max((hoehen.max() ?? 0) - abstand, 0))
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let breite = proposal.width ?? minBreite
-        let zeilen = anordnen(subviews, spalten: spalten(breite)).zeilen
-        let hoehe = zeilen == 0 ? 0 : CGFloat(zeilen) * zeilenHoehe + CGFloat(zeilen - 1) * abstand
-        return CGSize(width: breite, height: hoehe)
+        return CGSize(width: breite, height: anordnen(subviews, breite: breite).hoehe)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let n = spalten(bounds.width)
-        let spaltenBreite = (bounds.width - CGFloat(n - 1) * abstand) / CGFloat(n)
-        let plaetze = anordnen(subviews, spalten: n).plaetze
-        for (v, p) in zip(subviews, plaetze) {
-            let w = CGFloat(p.breite) * spaltenBreite + CGFloat(p.breite - 1) * abstand
-            let h = CGFloat(p.hoehe) * zeilenHoehe + CGFloat(p.hoehe - 1) * abstand
-            v.place(at: CGPoint(x: bounds.minX + CGFloat(p.spalte) * (spaltenBreite + abstand),
-                                y: bounds.minY + CGFloat(p.zeile) * (zeilenHoehe + abstand)),
-                    proposal: ProposedViewSize(width: w, height: h))
+        for (v, r) in zip(subviews, anordnen(subviews, breite: bounds.width).rahmen) {
+            v.place(at: CGPoint(x: bounds.minX + r.minX, y: bounds.minY + r.minY),
+                    proposal: ProposedViewSize(width: r.width, height: r.height))
+        }
+    }
+}
+
+/// Bearbeitungsmodus einer Kachel: gestrichelter Rahmen, ⊖ zum Ausblenden,
+/// Ziehen auf eine andere Kachel verschiebt sie dorthin. Inhalt ist dabei nicht antippbar.
+struct KachelBearbeiten: ViewModifier {
+    let aktiv: Bool
+    let id: String
+    let ausblenden: () -> Void
+    let ablegen: (String) -> Void
+    @State private var ziel = false
+
+    func body(content: Content) -> some View {
+        if aktiv {
+            content
+                .overlay {
+                    // Deckt den Inhalt ab, damit im Bearbeitungsmodus nichts versehentlich angetippt wird.
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(Color.accentColor.opacity(ziel ? 0.12 : 0.001))
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .strokeBorder(Color.accentColor.opacity(ziel ? 1 : 0.5), style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
+                    }
+                    .contentShape(Rectangle())
+                }
+                .overlay(alignment: .topLeading) {
+                    Button(action: ausblenden) {
+                        Image(systemName: "minus.circle.fill")
+                            .font(.title)
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(.white, .red)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .offset(x: -14, y: -14)
+                    .accessibilityLabel("Kachel ausblenden")
+                }
+                .scaleEffect(ziel ? 0.97 : 1)
+                .draggable(id)
+                .dropDestination(for: String.self) { ids, _ in
+                    guard let g = ids.first else { return false }
+                    ablegen(g)
+                    return true
+                } isTargeted: { ziel = $0 }
+        } else {
+            content
         }
     }
 }

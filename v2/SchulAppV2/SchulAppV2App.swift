@@ -124,7 +124,7 @@ struct RootView: View {
                                     eintraege: Item.module.map { .init(id: $0.rawValue, name: $0.rawValue, symbol: $0.symbol) },
                                     reihenfolge: ReihenfolgeAnpassen.ordnen(Item.module.map(\.rawValue), gespeichert: e.modulReihenfolge),
                                     aus: Set(e.moduleAus ?? []),
-                                    zusatz: AnyView(SchriftgroesseWahl())) { r, a, _ in
+                                    zusatz: AnyView(SchriftgroesseWahl())) { r, a in
                     store.aendern { d in
                         d.einstellungen.modulReihenfolge = r
                         d.einstellungen.moduleAus = a
