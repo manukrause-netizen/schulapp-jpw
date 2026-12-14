@@ -37,6 +37,10 @@ struct SchnelleBeobachtungKachel: View {
     /// Fach der laufenden Stunde, wenn sie zur gewählten Klasse gehört.
     private var fach: String {
         guard let s = laufendeStunde, let k = klasse, s.alleKlassen.contains(k.id) else { return "" }
+        // Mehrere Fächer (z. B. ES / TE): das Fach, das der gewählte Schüler belegt.
+        if s.alleFaecher.count > 1, let sid = schuelerID,
+           let sch = k.schueler?.first(where: { $0.id == sid }),
+           let f = s.alleFaecher.first(where: { sch.belegt($0) }) { return f }
         return s.fach
     }
 

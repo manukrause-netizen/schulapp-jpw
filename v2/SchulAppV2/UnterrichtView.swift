@@ -155,13 +155,13 @@ struct UnterrichtView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     if let u {
                         HStack(spacing: 4) {
-                            Text("\(store.klassenNamen(u.alleKlassen)) · \(u.fach)").font(.subheadline.weight(.semibold)).lineLimit(1)
+                            Text("\(store.klassenNamen(u.alleKlassen)) · \(u.fachText)").font(.subheadline.weight(.semibold)).lineLimit(1)
                                 .strikethrough(u.ausgefallen)
                             if u.abweichend {
                                 Image(systemName: "arrow.triangle.swap").font(.caption2).foregroundStyle(.orange)
                                     .help("Nur an diesem Tag geändert")
                             }
-                            if store.doc.hausaufgaben.aktiv.contains(where: { $0.klasse == u.klasse && $0.fach == u.fach && Tag.gleich($0.gestellt, tag) }) {
+                            if store.doc.hausaufgaben.aktiv.contains(where: { u.alleKlassen.contains($0.klasse) && u.alleFaecher.contains($0.fach) && Tag.gleich($0.gestellt, tag) }) {
                                 Image(systemName: "pencil.and.list.clipboard").font(.caption2).foregroundStyle(.secondary)
                                     .help("Hausaufgabe gestellt")
                             }
@@ -239,11 +239,14 @@ struct StundeBearbeiten: View {
     @Environment(\.dismiss) private var dismiss
     let auswahl: StundeAuswahl
     @State private var p: StundenPlanung
-    @State private var klasse: UUID?
+    @State private var klassen: [UUID]
+    @State private var faecher: [String]
     @State private var fragen = false
     @State private var meldung: String?
     @State private var neueHA = ""
     @State private var haFaellig: Date
+    /// Fach der neuen Hausaufgabe bei mehreren Fächern ("" = für alle Fächer der Stunde).
+    @State private var haFach = ""
 
     init(auswahl: StundeAuswahl) {
         self.auswahl = auswahl
@@ -251,23 +254,26 @@ struct StundeBearbeiten: View {
         var p = u?.planung ?? StundenPlanung(klasse: u?.klasse ?? UUID(), fach: u?.fach ?? "", datum: auswahl.datum, stunde: auswahl.stunde)
         if u == nil { p.abweichend = true }
         _p = State(initialValue: p)
-        _klasse = State(initialValue: u?.klasse)
+        _klassen = State(initialValue: u?.alleKlassen ?? [])
+        _faecher = State(initialValue: (u?.alleFaecher ?? []).filter { !$0.isEmpty })
         _haFaellig = State(initialValue: Schuljahr.naechsterSchultag(nach: auswahl.datum))
     }
 
-    /// Klasse und Fach, die an diesem Tag tatsächlich gelten.
-    private var effKlasse: UUID? { abweichend ? klasse : (vorlage?.klasse ?? auswahl.unterricht?.klasse) }
-    private var effFach: String { abweichend ? p.fach : (vorlage?.fach ?? p.fach) }
-
-    /// Alle Klassen dieser Stunde.
+    /// Alle Klassen und Fächer, die an diesem Tag tatsächlich gelten.
     private var effKlassen: [UUID] {
-        guard let k = effKlasse else { return [] }
-        return [k] + (abweichend ? (p.weitereKlassen ?? []) : (vorlage?.weitereKlassen ?? auswahl.unterricht?.weitereKlassen ?? []))
+        abweichend ? klassen : (vorlage?.alleKlassen ?? auswahl.unterricht?.alleKlassen ?? [])
     }
+    private var effFaecher: [String] {
+        (abweichend ? faecher : (vorlage?.alleFaecher ?? auswahl.unterricht?.alleFaecher ?? [p.fach])).filter { !$0.isEmpty }
+    }
+    private var effKlasse: UUID? { effKlassen.first }
+    private var effFach: String { effFaecher.first ?? "" }
+    /// Fächer, für die eine neue Hausaufgabe gilt.
+    private var haFaecher: [String] { haFach.isEmpty || !effFaecher.contains(haFach) ? effFaecher : [haFach] }
 
     /// Hausaufgaben, die in dieser Stunde gestellt wurden.
     private var hausaufgaben: [Hausaufgabe] {
-        store.doc.hausaufgaben.aktiv.filter { effKlassen.contains($0.klasse) && $0.fach == effFach && Tag.gleich($0.gestellt, auswahl.datum) }
+        store.doc.hausaufgaben.aktiv.filter { effKlassen.contains($0.klasse) && effFaecher.contains($0.fach) && Tag.gleich($0.gestellt, auswahl.datum) }
     }
 
     /// Stunde laut festem Stundenplan an diesem Wochentag.
@@ -282,21 +288,25 @@ struct StundeBearbeiten: View {
             Form {
                 Section {
                     if abweichend {
-                        KlassePicker(klasse: $klasse)
-                        FachPicker(klasse: klasse, fach: $p.fach)
-                        WeitereKlassenAuswahl(haupt: klasse, weitere: Binding(get: { p.weitereKlassen ?? [] },
-                                                                             set: { p.weitereKlassen = $0.isEmpty ? nil : $0 }))
+                        KlassenAuswahl(klassen: $klassen)
+                        FaecherAuswahl(faecher: $faecher)
                         if let v = vorlage {
-                            Button("Wieder wie im Stundenplan (\(store.klassenNamen(v.alleKlassen)) · \(v.fach))") {
+                            Button("Wieder wie im Stundenplan (\(store.klassenNamen(v.alleKlassen)) · \(Faecher.text(v.alleFaecher)))") {
                                 p.abweichend = false
                                 p.weitereKlassen = nil
-                                klasse = v.klasse
+                                p.weitereFaecher = nil
+                                klassen = v.alleKlassen
+                                faecher = v.alleFaecher
                                 p.fach = v.fach
                             }
                         }
                     } else if let u = auswahl.unterricht {
-                        LabeledContent("Klasse und Fach", value: "\(store.klassenNamen(u.alleKlassen)) · \(u.fach)")
-                        Button("Nur an diesem Tag ändern …") { p.abweichend = true; p.weitereKlassen = u.weitereKlassen.isEmpty ? nil : u.weitereKlassen }
+                        LabeledContent("Klasse und Fach", value: "\(store.klassenNamen(u.alleKlassen)) · \(u.fachText)")
+                        Button("Nur an diesem Tag ändern …") {
+                            p.abweichend = true
+                            klassen = u.alleKlassen
+                            faecher = u.alleFaecher.filter { !$0.isEmpty }
+                        }
                     }
                 } footer: {
                     if abweichend {
@@ -317,7 +327,7 @@ struct StundeBearbeiten: View {
                         HStack(alignment: .top) {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(h.text)
-                                Text("\(store.klassenName(h.klasse)) · bis \(Tag.relativ(h.faellig))").font(.caption).foregroundStyle(.secondary)
+                                Text("\(store.klassenName(h.klasse))\(effFaecher.count > 1 ? " · " + h.fach : "") · bis \(Tag.relativ(h.faellig))").font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
                             Button(role: .destructive) { store.loesche(h, in: \.hausaufgaben) } label: {
@@ -333,6 +343,13 @@ struct StundeBearbeiten: View {
                     } else {
                         TextField("Neue Hausaufgabe", text: $neueHA, prompt: Text("z. B. Buch S. 42 Nr. 3"), axis: .vertical)
                             .lineLimit(2...5)
+                        if effFaecher.count > 1 {
+                            Picker("Für Fach", selection: $haFach) {
+                                Text("Alle Fächer der Stunde").tag("")
+                                ForEach(effFaecher, id: \.self) { Text($0).tag($0) }
+                            }
+                            .pickerStyle(.menu)
+                        }
                         DatePicker("Fällig am", selection: $haFaellig, in: auswahl.datum..., displayedComponents: .date)
                     }
                 }
@@ -343,9 +360,9 @@ struct StundeBearbeiten: View {
                     } label: {
                         Label("Auf nächste Stunde übertragen", systemImage: "arrow.turn.down.right")
                     }
-                    .disabled(p.inhaltsTeil.istLeer || p.fach.isEmpty || (abweichend && klasse == nil))
+                    .disabled(p.inhaltsTeil.istLeer || effFach.isEmpty || effKlasse == nil)
                 } footer: {
-                    Text("Thema und Inhalt wandern in die nächste \(p.fach.isEmpty ? "" : p.fach + "-")Stunde dieser Klasse. Alle danach geplanten Stunden rutschen automatisch eine Stunde nach hinten.")
+                    Text("Thema und Inhalt wandern in die nächste \(effFach.isEmpty ? "" : Faecher.text(effFaecher) + "-")Stunde dieser Klasse. Alle danach geplanten Stunden rutschen automatisch eine Stunde nach hinten.")
                 }
             }
             .formStyle(.grouped)
@@ -357,17 +374,18 @@ struct StundeBearbeiten: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") { sichern(); dismiss() }
-                        .disabled(abweichend && (klasse == nil || p.fach.isEmpty))
+                        .disabled(abweichend && (klassen.isEmpty || faecher.isEmpty))
                 }
             }
             .confirmationDialog("Auf nächste Stunde übertragen?", isPresented: $fragen, titleVisibility: .visible) {
                 Button("Übertragen") { uebertragen() }
                 Button("Abbrechen", role: .cancel) {}
             } message: {
-                Text("Diese Stunde wird leer, alle folgenden \(p.fach)-Stunden rutschen eins nach hinten.")
+                Text("Diese Stunde wird leer, alle folgenden \(Faecher.text(effFaecher))-Stunden rutschen eins nach hinten.")
             }
             .onAppear { faelligVorschlagen() }
             .onChange(of: effFach) { _, _ in faelligVorschlagen() }
+            .onChange(of: haFach) { _, _ in faelligVorschlagen() }
             .alert("Übertragen", isPresented: Binding(get: { meldung != nil }, set: { if !$0 { meldung = nil; dismiss() } })) {
                 Button("OK") {}
             } message: {
@@ -380,8 +398,8 @@ struct StundeBearbeiten: View {
     }
 
     private func faelligVorschlagen() {
-        guard let k = effKlasse, !effFach.isEmpty,
-              let n = store.naechsteStunde(klasse: k, fach: effFach, nach: auswahl.datum) else { return }
+        guard let k = effKlasse, let f = haFaecher.first,
+              let n = store.naechsteStunde(klasse: k, fach: f, nach: auswahl.datum) else { return }
         haFaellig = n
     }
 
@@ -389,19 +407,23 @@ struct StundeBearbeiten: View {
         let text = neueHA.trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.isEmpty, !effFach.isEmpty {
             for k in effKlassen {
-                store.speichere(Hausaufgabe(klasse: k, fach: effFach, text: text, gestellt: Tag.start(auswahl.datum),
-                                            faellig: Tag.start(haFaellig)), in: \.hausaufgaben)
+                for f in haFaecher {
+                    store.speichere(Hausaufgabe(klasse: k, fach: f, text: text, gestellt: Tag.start(auswahl.datum),
+                                                faellig: Tag.start(haFaellig)), in: \.hausaufgaben)
+                }
             }
             neueHA = ""
         }
         if abweichend {
-            if let klasse { p.klasse = klasse }
-            p.weitereKlassen = p.weitereKlassen?.filter { $0 != p.klasse }
-            if p.weitereKlassen?.isEmpty == true { p.weitereKlassen = nil }
+            if let k = klassen.first { p.klasse = k }
+            p.weitereKlassen = klassen.count > 1 ? Array(klassen.dropFirst()) : nil
+            if let f = faecher.first { p.fach = f }
+            p.weitereFaecher = faecher.count > 1 ? Array(faecher.dropFirst()) : nil
         } else if let v = vorlage {
             p.klasse = v.klasse
             p.fach = v.fach
             p.weitereKlassen = nil
+            p.weitereFaecher = nil
         }
         // Leere Stunden ohne Eintrag nicht anlegen; einen vorhandenen leeren Eintrag entfernen.
         if istLeer {
@@ -415,8 +437,8 @@ struct StundeBearbeiten: View {
         sichern()
         guard let u = store.unterricht(am: auswahl.datum).first(where: { $0.stunde == auswahl.stunde }) else { return }
         let n = store.verschiebeNachHinten(ab: u)
-        meldung = n > 1 ? "\(n) Stunden sind eine \(u.fach)-Stunde nach hinten gerutscht."
-                        : "Der Inhalt steht jetzt in der nächsten \(u.fach)-Stunde."
+        meldung = n > 1 ? "\(n) Stunden sind eine \(u.fachText)-Stunde nach hinten gerutscht."
+                        : "Der Inhalt steht jetzt in der nächsten \(u.fachText)-Stunde."
     }
 }
 
