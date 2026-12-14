@@ -273,7 +273,7 @@ enum Bausteine {
         ])
     ]
 
-    /// Kompetenzbereiche nach LehrplanPLUS Mittelschule (wie in der edoop-Vorlage).
+    /// Kompetenzbereiche nach LehrplanPLUS Mittelschule.
     static let kompetenzen: [String: [String]] = [
         "Deutsch": ["Sprechen und Zuhören", "Lesen – mit Texten und weiteren Medien umgehen", "Schreiben", "Sprachgebrauch"],
         "Mathematik": ["Zahlen und Operationen", "Sachaufgaben", "Größen und Messen", "Raum und Form", "Funktionaler Zusammenhang", "Daten und Zufall"],
@@ -527,11 +527,11 @@ extension ZeugnisEintrag {
     func istGeaendert(_ feld: String) -> Bool { texte[feld] != nil }
 }
 
-// MARK: - Kommentare zur Auswahl (edoop-Bausteine, Standard, eigene)
+// MARK: - Kommentare zur Auswahl (eingebaute und eigene)
 
 /// Ein auswählbarer Kommentar für eine Stufe eines Teilbereichs.
 struct Kommentar: Identifiable, Hashable {
-    enum Quelle: String { case edoop = "edoop", standard = "Standard", eigen = "Eigener" }
+    enum Quelle: String { case standard = "Standard", eigen = "Eigener" }
     let id: String
     let praesens: String
     let praeteritum: String
@@ -539,79 +539,26 @@ struct Kommentar: Identifiable, Hashable {
     func text(_ p: Bool) -> String { p || praeteritum.isEmpty ? praesens : praeteritum }
 }
 
-/// Zeugnisbausteine aus edoop (Datei „edoop-bausteine.json“ im SchulApp-Ordner, nicht im Repository).
-struct EdoopKatalog: Codable {
-    struct Eintrag: Codable {
-        let v: Int
-        let pos: Int?
-        let p: String
-        let t: String
-        let jg: [Int]?
-    }
-    var quelle: String?
-    var stand: String?
-    var bereiche: [String: [Eintrag]]
-
-    static let dateiname = "edoop-bausteine.json"
-
-    /// edoop-Platzhalter: „?“ und „?n“ = Name im Nominativ, „?d“ = Dativ.
-    static func umwandeln(_ s: String) -> String {
-        var t = s.trimmingCharacters(in: .whitespacesAndNewlines)
-        t = t.replacingOccurrences(of: "?d", with: "[D]")
-        t = t.replacingOccurrences(of: "?n", with: "[N]")
-        t = t.replacingOccurrences(of: "?", with: "[N]")
-        if let l = t.last, !".!".contains(l) { t += "." }
-        return t
-    }
-
-    /// edoop kennt die Werte 1–5; 5 steht für 5a und 5b.
-    static func passt(_ v: Int, stufe: String) -> Bool {
-        v <= 4 ? stufe == String(v) : (stufe == "5a" || stufe == "5b")
-    }
-
-    static func fach(_ f: String) -> String {
-        switch f {
-        case "Katholische Religionslehre": return "Religionslehre (RK)"
-        case "Evangelische Religionslehre": return "Religionslehre (EV)"
-        case "Orthodoxe Religionslehre": return "Religionslehre (Orth.)"
-        case "Islamischer Unterricht": return "Religionslehre (IU)"
-        case "Geschichte/Politik/Geographie": return "Geschichte / Politik / Geographie"
-        default: return f
-        }
-    }
-
-    /// Name des edoop-Bereichs zu einem Teilbereich der App.
-    static func bereich(_ tb: String) -> String? {
-        if let t = Bausteine.sozial.first(where: { $0.id == tb }) { return "Sozialverhalten / " + t.name }
-        if let t = Bausteine.lernArbeit.first(where: { $0.id == tb }) { return "Lern- und Arbeitsverhalten / " + t.name }
-        if tb == "engagement" { return "Zusätzliches Engagement" }
-        if tb.hasPrefix("k.") {
-            let teile = tb.dropFirst(2).split(separator: ".")
-            guard teile.count == 2, let i = Int(teile[1]), let ks = Bausteine.kompetenzen[String(teile[0])], ks.indices.contains(i) else { return nil }
-            return fach(String(teile[0])) + " / " + ks[i].replacingOccurrences(of: "–", with: "-")
-        }
-        if tb.hasPrefix("f.") { return fach(String(tb.dropFirst(2))) + " / Bemerkungen" }
-        return nil
-    }
-}
-
 extension Bausteine {
-    /// Eingebaute Kommentare für eine Stufe (je Teilbereich zwei Varianten).
+    /// Eingebaute Kommentare für eine Stufe (je Teilbereich mindestens drei).
     static func standard(_ tb: String, stufe: String) -> [(String, String)] {
         if let t = (sozial + lernArbeit).first(where: { $0.id == tb }) {
-            return [t.bausteine[stufe], zusatz[tb]?[stufe]].compactMap { $0 }
+            let eigen: [Paar] = [t.bausteine[stufe], zusatz[tb]?[stufe]].compactMap { $0 }
+            return eigen + weitere(tb, stufe: stufe)
         }
         if tb.hasPrefix("k.") {
             let teile = tb.dropFirst(2).split(separator: ".")
             guard teile.count == 2, let i = Int(teile[1]), let ks = kompetenzen[String(teile[0])], ks.indices.contains(i) else { return [] }
             let k = "„\(kurz(ks[i]))“"
-            return [kompetenzSatz[stufe], kompetenzSatz2[stufe]].compactMap { $0 }
+            let allgemein: [Paar] = [kompetenzSatz[stufe], kompetenzSatz2[stufe]].compactMap { $0 }
                 .map { ($0.0.replacingOccurrences(of: "{K}", with: k), $0.1.replacingOccurrences(of: "{K}", with: k)) }
+            return weitere(tb, stufe: stufe) + allgemein
         }
         if tb.hasPrefix("f.") {
             let f = Zeugnis.fachName(String(tb.dropFirst(2)))
-            return [fachSatz[stufe], fachSatz2[stufe]].compactMap { $0 }
+            let allgemein: [Paar] = [fachSatz[stufe], fachSatz2[stufe]].compactMap { $0 }
                 .map { ($0.0.replacingOccurrences(of: "{F}", with: f), $0.1.replacingOccurrences(of: "{F}", with: f)) }
+            return allgemein + weitere(tb, stufe: stufe)
         }
         return []
     }
@@ -706,17 +653,9 @@ extension Bausteine {
 }
 
 extension SyncStore {
-    /// Alle Kommentare für Teilbereich und Stufe: zuerst edoop (passende Jahrgangsstufe), dann Standard, dann eigene.
+    /// Alle Kommentare für Teilbereich und Stufe: zuerst die eingebauten, dann eigene.
     func kommentare(_ tb: String, stufe: String, jahrgang: Int?) -> [Kommentar] {
         var k: [Kommentar] = []
-        if let name = EdoopKatalog.bereich(tb), let eintraege = edoopKatalog?.bereiche[name] {
-            let passend = eintraege.filter { EdoopKatalog.passt($0.v, stufe: stufe) }
-            let jg = passend.filter { e in jahrgang.map { (e.jg ?? []).contains($0) } ?? true }
-            for e in (jg.isEmpty ? passend : jg) {
-                let p = EdoopKatalog.umwandeln(e.p), t = EdoopKatalog.umwandeln(e.t)
-                if !k.contains(where: { $0.praesens == p }) { k.append(Kommentar(id: "edoop:" + p, praesens: p, praeteritum: t, quelle: .edoop)) }
-            }
-        }
         for (i, s) in Bausteine.standard(tb, stufe: stufe).enumerated() {
             k.append(Kommentar(id: "std:\(i)", praesens: s.0, praeteritum: s.1, quelle: .standard))
         }
@@ -725,17 +664,6 @@ extension SyncStore {
             let f = tb.hasPrefix("f.") ? Zeugnis.fachName(String(tb.dropFirst(2))) : ""
             k.append(Kommentar(id: "e:" + b.id.uuidString, praesens: b.praesens.replacingOccurrences(of: "{F}", with: f),
                                praeteritum: b.praeteritum.replacingOccurrences(of: "{F}", with: f), quelle: .eigen))
-        }
-        return k
-    }
-
-    /// Kommentare für „Zusätzliches Engagement“ aus edoop.
-    func edoopEngagement() -> [Kommentar] {
-        guard let e = edoopKatalog?.bereiche["Zusätzliches Engagement"] else { return [] }
-        var k: [Kommentar] = []
-        for x in e {
-            let p = EdoopKatalog.umwandeln(x.p)
-            if !k.contains(where: { $0.praesens == p }) { k.append(Kommentar(id: "edoop:" + p, praesens: p, praeteritum: EdoopKatalog.umwandeln(x.t), quelle: .edoop)) }
         }
         return k
     }
@@ -807,7 +735,7 @@ enum Zeugnis {
     static let wahlpflicht: Set<String> = ["Technik", "Wirtschaft und Kommunikation", "Ernährung und Soziales"]
     static let notenWahl = ["1", "2", "3", "4", "5", "6", "i. L.", "–"]
 
-    /// Im Zeugnis unter „Wahlpflichtfächer“ (ab Jgst. 7 auch Musik und Kunst, wie im edoop-Zeugnis).
+    /// Im Zeugnis unter „Wahlpflichtfächer“ (ab Jgst. 7 auch Musik und Kunst, wie im bisherigen Zeugnis).
     static func istWahlpflicht(_ f: String, jahrgang: Int?) -> Bool {
         wahlpflicht.contains(f) || ((jahrgang ?? 0) >= 7 && (f == "Musik" || f == "Kunst"))
     }

@@ -60,7 +60,7 @@ struct ZeugnisInhalt {
             .filter { !$0.isEmpty }.map { $0.hasSuffix("-/-") ? $0 : $0 + " -/-" }.joined(separator: "\n")
     }
 
-    /// Ganzer Text (z. B. zum Kopieren für edoop).
+    /// Ganzer Text (z. B. zum Kopieren).
     var gesamttext: String {
         var t: [String] = ["\(titel) \(schuljahr) – \(name), Klasse \(klasse)"]
         if !sozial.isEmpty { t += ["Sozialverhalten", absatz(sozial)] }
@@ -309,7 +309,7 @@ final class PDFSatz {
         #endif
     }
 
-    /// „-/-“ im Text grau setzen (wie im edoop-Zeugnis).
+    /// „-/-“ im Text grau setzen (wie im bisherigen Zeugnis).
     static func strichGrau(_ a: NSAttributedString) -> NSAttributedString {
         let m = NSMutableAttributedString(attributedString: a)
         let ns = m.string as NSString
@@ -322,7 +322,7 @@ final class PDFSatz {
         return m
     }
 
-    /// Fachname links, Note rechts in einem grau hinterlegten Feld (Design edoop-Zeugnis).
+    /// Fachname links, Note rechts in einem grau hinterlegten Feld (Design wie bisheriges Zeugnis).
     func fachZeile(_ name: NSAttributedString, note: String) {
         let feldH: CGFloat = 17
         let n = Self.text(note, groesse: 10, ausrichtung: .mitte)
@@ -340,7 +340,7 @@ final class PDFSatz {
         y += h
     }
 
-    /// Unterschriften wie im edoop-Zeugnis: Name, darunter Funktion, zentriert in zwei Spalten.
+    /// Unterschriften wie im bisherigen Zeugnis: Name, darunter Funktion, zentriert in zwei Spalten.
     func unterschriftenMitte(_ namen: [(String, String)]) {
         brauche(70)
         y += 34
@@ -432,7 +432,7 @@ enum ZeugnisPDF {
         s.block(PDFSatz.strichGrau(PDFSatz.text(z.absatz(t), groesse: groesse, abstand: 3)))
     }
 
-    /// Zeugnis im Aufbau des edoop-Zeugnisses (Vorlage 2025_26_ZZ_8): Kopf zentriert, Text ohne Überschriften,
+    /// Zeugnis im Aufbau des bisherigen Schulzeugnisses: Kopf zentriert, Text ohne Überschriften,
     /// Fächer ohne Linien, Noten in grau hinterlegten Feldern, Folgeseiten mit Kopfzeile.
     private static func zeugnis(_ z: ZeugnisInhalt, _ s: PDFSatz) {
         let art: String

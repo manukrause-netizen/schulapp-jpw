@@ -27,8 +27,6 @@ final class SyncStore: ObservableObject {
     @Published private(set) var letzterSync: Date?
     @Published private(set) var syncFehler: String?
     @Published private(set) var ordnerName: String?
-    /// Zeugnisbausteine aus edoop (Datei im SchulApp-Ordner, nicht im Repository).
-    @Published private(set) var edoopKatalog: EdoopKatalog?
 
     nonisolated static let dateiname = "SchulApp.sync"
     private static let bookmarkKey = "v2.syncOrdner"
@@ -54,49 +52,6 @@ final class SyncStore: ObservableObject {
         await lokalLaden()
         zustand = .bereit
         await sync()
-        await edoopLaden()
-    }
-
-    // MARK: edoop-Bausteine
-
-    /// Liest „edoop-bausteine.json“ aus dem SchulApp-Ordner (sonst die lokale Kopie).
-    func edoopLaden() async {
-        let ordner = self.ordner
-        let lokal = Self.lokaleEdoopDatei
-        let k = await Task.detached { () -> EdoopKatalog? in
-            var daten: Data?
-            if let ordner {
-                let ok = ordner.startAccessingSecurityScopedResource()
-                defer { if ok { ordner.stopAccessingSecurityScopedResource() } }
-                daten = try? Self.lesen(ordner.appendingPathComponent(EdoopKatalog.dateiname))
-                if let daten { try? daten.write(to: lokal, options: .atomic) }
-            }
-            if daten == nil { daten = try? Data(contentsOf: lokal) }
-            return daten.flatMap { try? JSONDecoder().decode(EdoopKatalog.self, from: $0) }
-        }.value
-        if let k { edoopKatalog = k }
-    }
-
-    /// Übernimmt eine gewählte Datei in den SchulApp-Ordner (damit auch das iPad sie hat).
-    func edoopImportieren(_ url: URL) async throws {
-        let ok = url.startAccessingSecurityScopedResource()
-        defer { if ok { url.stopAccessingSecurityScopedResource() } }
-        let daten = try Data(contentsOf: url)
-        _ = try JSONDecoder().decode(EdoopKatalog.self, from: daten)
-        if let ordner {
-            let o = ordner.startAccessingSecurityScopedResource()
-            defer { if o { ordner.stopAccessingSecurityScopedResource() } }
-            try Self.schreiben(daten, nach: ordner.appendingPathComponent(EdoopKatalog.dateiname), neu: false)
-        }
-        try daten.write(to: Self.lokaleEdoopDatei, options: .atomic)
-        await edoopLaden()
-    }
-
-    nonisolated private static var lokaleEdoopDatei: URL {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("SchulAppV2", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent(EdoopKatalog.dateiname)
     }
 
     // MARK: Einrichtung

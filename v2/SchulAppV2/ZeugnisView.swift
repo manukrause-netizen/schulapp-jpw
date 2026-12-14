@@ -412,14 +412,6 @@ struct ZeugnisFormular: View {
                 .lineLimit(1...8).textFieldStyle(.roundedBorder)
             HStack {
                 Menu {
-                    let edoop = store.edoopEngagement()
-                    if !edoop.isEmpty {
-                        Section("edoop") {
-                            ForEach(edoop) { k in
-                                Button(sprache.setze(k.text(art.praesens))) { anhaengen(k.text(art.praesens), an: \.engagement) }
-                            }
-                        }
-                    }
                     ForEach(Bausteine.engagement, id: \.0) { m in
                         Button(m.0) { anhaengen(art.praesens ? m.1 : m.2, an: \.engagement) }
                     }
@@ -644,7 +636,7 @@ struct StufenZeile: View {
                                     Text(sprache.platzhalter(k.text(praesens)))
                                         .multilineTextAlignment(.leading)
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                    if k.quelle != .edoop {
+                                    if k.quelle == .eigen {
                                         Text(k.quelle.rawValue).font(.caption2).foregroundStyle(.tertiary)
                                     }
                                 }
@@ -710,8 +702,6 @@ struct ZeugnisVorgabenView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var v = ZeugnisVorgaben()
     @State private var bearbeiten: ZeugnisBaustein?
-    @State private var edoopImport = false
-    @State private var edoopFehler: String?
 
     var body: some View {
         NavigationStack {
@@ -730,17 +720,6 @@ struct ZeugnisVorgabenView: View {
                     }
                 } header: { Text("Zeugnisdatum") } footer: {
                     Text("Zwischenzeugnis: letzter Unterrichtstag der 2. vollen Unterrichtswoche im Februar (19.02.2027). Jahreszeugnis: letzter Unterrichtstag (30.07.2027).")
-                }
-                Section {
-                    if let k = store.edoopKatalog {
-                        LabeledContent("Geladen", value: "\(k.bereiche.count) Bereiche" + (k.stand.map { ", Stand \($0)" } ?? ""))
-                    } else {
-                        Text("Noch keine edoop-Bausteine geladen.").foregroundStyle(.secondary)
-                    }
-                    Button("Datei „edoop-bausteine.json“ wählen …") { edoopImport = true }
-                    if let f = edoopFehler { Text(f).foregroundStyle(.red).font(.caption) }
-                } header: { Text("edoop-Bausteine") } footer: {
-                    Text("Die Datei liegt im SchulApp-Ordner im ByCS-Drive und wird von dort auf allen Geräten geladen. Sie gehört nicht ins öffentliche Repository.")
                 }
                 Section {
                     Toggle("Nach jedem Absatz „-/-“", isOn: $v.strichStrich)
@@ -774,13 +753,6 @@ struct ZeugnisVorgabenView: View {
             }
             .onAppear { v = store.zeugnisVorgaben }
             .sheet(item: $bearbeiten) { b in BausteinBearbeiten(b: b) }
-            .fileImporter(isPresented: $edoopImport, allowedContentTypes: [.json]) { r in
-                guard case .success(let url) = r else { return }
-                Task {
-                    do { try await store.edoopImportieren(url); edoopFehler = nil }
-                    catch { edoopFehler = "Datei nicht lesbar: \(error.localizedDescription)" }
-                }
-            }
         }
         .frame(minWidth: 520, minHeight: 560)
     }
