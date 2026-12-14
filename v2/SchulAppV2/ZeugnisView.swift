@@ -86,11 +86,11 @@ struct ZeugnisErstellungView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(s.nachname), \(s.vorname)").frame(maxWidth: .infinity, alignment: .leading)
-                        if !s.kuerzel.isEmpty { Text(s.kuerzel.joined(separator: " ")).font(.caption2).foregroundStyle(.orange) }
+                        if !s.kuerzel.isEmpty { Text(s.kuerzel.joined(separator: " ")).font(.caption2).foregroundStyle(Palette.kupfer) }
                     }
                     Spacer()
                     if e?.fertig == true {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.salbei)
                     } else if e != nil {
                         Image(systemName: "pencil.circle").foregroundStyle(.secondary)
                     }
@@ -247,12 +247,12 @@ struct ZeugnisFormular: View {
 
     private func hinweise(_ w: [String]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            ForEach(w, id: \.self) { Label($0, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
+            ForEach(w, id: \.self) { Label($0, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Palette.kupfer) }
         }
         .font(.callout)
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.orange.opacity(0.1)))
+        .background(RoundedRectangle(cornerRadius: 12).fill(Palette.kupfer.opacity(0.1)))
     }
 
     // MARK: Bausteine
@@ -493,7 +493,7 @@ struct ZeugnisFormular: View {
             }
             if let ok = r.ergebnis {
                 Label(ok ? "erreicht" : "nicht erreicht", systemImage: ok ? "checkmark.seal.fill" : "xmark.octagon.fill")
-                    .foregroundStyle(ok ? .green : .red).font(.headline)
+                    .foregroundStyle(ok ? Palette.salbei : Palette.terrakotta).font(.headline)
             }
             if art == .zwischen || art == .leg {
                 let vorschlag = ZeugnisRechner.gefaehrdungVorschlag(r, noten: noten)
@@ -512,7 +512,7 @@ struct ZeugnisFormular: View {
                 if let s = e.gefaehrdung?.satz(jahrgang: klasse.jahrgang) { Text(s).font(.callout).italic() }
                 if (klasse.jahrgang ?? 0) >= 9, e.gefaehrdung != nil {
                     Label("Jgst. 9: Zusätzlich ein gesondertes Schreiben an die Erziehungsberechtigten (MSO § 18 Abs. 7).",
-                          systemImage: "envelope").font(.caption).foregroundStyle(.orange)
+                          systemImage: "envelope").font(.caption).foregroundStyle(Palette.kupfer)
                 }
             }
             Text("Hinweis: Die Entscheidung bleibt bei Klassenleitung und Lehrerkonferenz.").font(.caption).foregroundStyle(.secondary)

@@ -124,7 +124,7 @@ struct KalenderView: View {
             }
             .buttonStyle(.borderless)
             if let f = abo.fehler {
-                Label(f, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.caption)
+                Label(f, systemImage: "exclamationmark.triangle").foregroundStyle(Palette.kupfer).font(.caption)
             } else if store.doc.einstellungen.aktiveAbos.isEmpty {
                 Button { aboZeigen = true } label: { Label("Schulmanager-Kalender einbinden …", systemImage: "link") }
                     .buttonStyle(.borderless).font(.callout)
@@ -147,9 +147,9 @@ struct KalenderQuelle {
     func eintraege(am tag: Date, ferienNurBeginn: Bool = false) -> [Eintrag] {
         var z: [Eintrag] = []
         if let f = Schuljahr.ferien(am: tag), !ferienNurBeginn || Tag.gleich(f.von, tag) || Tag.gleich(tag, fokus) {
-            z.append(KalenderView.Eintrag(id: "f" + f.id + Tag.iso(tag), titel: f.name, detail: "bis \(Tag.relativ(f.bis))", farbe: .green))
+            z.append(KalenderView.Eintrag(id: "f" + f.id + Tag.iso(tag), titel: f.name, detail: "bis \(Tag.relativ(f.bis))", farbe: Palette.salbei))
         }
-        let terminFarbe = KalenderFarbe.farbe(store.doc.einstellungen.eigeneTerminFarbe, standard: .blue)
+        let terminFarbe = KalenderFarbe.farbe(store.doc.einstellungen.eigeneTerminFarbe, standard: Palette.graublau)
         for t in store.doc.termine.aktiv where t.findetStatt(am: tag) {
             var b: Date?
             if let u = t.uhrzeit {
@@ -165,7 +165,7 @@ struct KalenderQuelle {
             if !e.ort.isEmpty { teile.append(e.ort) }
             z.append(KalenderView.Eintrag(id: "sm" + e.id, titel: e.istProbe ? "Klassenarbeit: \(e.titel)" : e.titel,
                              detail: teile.joined(separator: " · "),
-                             farbe: KalenderFarbe.farbe(e.farbe, standard: e.istProbe ? .red : .orange),
+                             farbe: KalenderFarbe.farbe(e.farbe, standard: e.istProbe ? Palette.terrakotta : Palette.kupfer),
                              beginn: e.ganztags ? nil : e.beginn, ende: e.ganztags ? nil : e.ende))
         }
         return z.sorted { a, b in
@@ -313,7 +313,7 @@ struct TagAnsicht: View {
                         }
                         if Tag.gleich(tag, Date()) {
                             let y = (CGFloat(Tag.minutenSeitMitternacht()) / 60 - CGFloat(von)) * proStunde
-                            if y >= 0 { Rectangle().fill(.red).frame(height: 2).padding(.leading, links - 2).offset(y: y) }
+                            if y >= 0 { Rectangle().fill(Palette.terrakotta).frame(height: 2).padding(.leading, links - 2).offset(y: y) }
                         }
                         ForEach(mitZeit) { p in
                             let w = breite / CGFloat(p.spalten)
@@ -354,7 +354,7 @@ struct WochenAnsicht: View {
                                     .fontWeight(.semibold)
                                     .foregroundStyle(heute ? .white : .primary)
                                     .padding(.horizontal, 6).padding(.vertical, 2)
-                                    .background(Capsule().fill(heute ? Color.red : .clear))
+                                    .background(Capsule().fill(heute ? Palette.terrakotta : .clear))
                             }
                             .font(.subheadline)
                         }
@@ -417,7 +417,7 @@ struct MonatsAnsicht: View {
                 .font(.caption.weight(heute ? .bold : .regular))
                 .foregroundStyle(heute ? .white : (imMonat ? .primary : .secondary))
                 .padding(.horizontal, 5).padding(.vertical, 1)
-                .background(Capsule().fill(heute ? Color.red : .clear))
+                .background(Capsule().fill(heute ? Palette.terrakotta : .clear))
             ForEach(z.prefix(3)) { e in EintragChip(e: e, kompakt: true) }
             if z.count > 3 { Text("+\(z.count - 3) weitere").font(.caption2).foregroundStyle(.secondary) }
             Spacer(minLength: 0)
@@ -577,7 +577,7 @@ struct KalenderAboView: View {
                     Section {
                         ForEach($kategorien) { $k in
                             HStack(spacing: 12) {
-                                FarbMenu(schluessel: $k.farbe, standard: k.istProbe ? .red : .orange)
+                                FarbMenu(schluessel: $k.farbe, standard: k.istProbe ? Palette.terrakotta : Palette.kupfer)
                                 Toggle(isOn: $k.aktiv) {
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(k.name)
@@ -594,7 +594,7 @@ struct KalenderAboView: View {
                     }
                     Section {
                         HStack(spacing: 12) {
-                            FarbMenu(schluessel: $eigeneFarbe, standard: .blue)
+                            FarbMenu(schluessel: $eigeneFarbe, standard: Palette.graublau)
                             Text("Eigene Termine")
                         }
                     }

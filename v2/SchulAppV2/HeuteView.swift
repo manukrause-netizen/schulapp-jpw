@@ -35,6 +35,22 @@ struct HeuteView: View {
             case .links: return "Direktlinks"
             }
         }
+        /// Gedeckte Akzentfarbe für Symbol und Titel der Kachel.
+        var farbe: Color {
+            switch self {
+            case .tag: return Palette.terrakotta
+            case .stunden: return Palette.graublau
+            case .hausaufgaben: return Palette.flieder
+            case .beobachtung: return Palette.salbei
+            case .listen: return Palette.altrosa
+            case .belehrungen: return Palette.senf
+            case .proben: return Palette.indigo
+            case .termine: return Palette.terrakotta
+            case .todo: return Palette.kupfer
+            case .mail: return Palette.himmel
+            case .links: return Palette.blau
+            }
+        }
         var symbol: String {
             switch self {
             case .tag: return "hourglass"
@@ -147,6 +163,7 @@ struct HeuteView: View {
                 ForEach(karten, id: \.self) { k in
                     karte(k)
                         .environment(\.kachelGroesse, groesse(k))
+                        .environment(\.kachelFarbe, k.farbe)
                         .modifier(KachelBearbeiten(aktiv: bearbeiten, id: k.rawValue,
                                                    ausblenden: { ausblenden(k) },
                                                    ablegen: { verschiebe($0, vor: k) }))
@@ -163,6 +180,7 @@ struct HeuteView: View {
 
             if bearbeiten { ausgeblendeteKacheln.padding([.horizontal, .bottom]) }
         }
+        .background(Palette.grund.ignoresSafeArea())
         .navigationTitle("Heute")
         .toolbar {
             Button { withAnimation { bearbeiten.toggle() } } label: {
@@ -193,7 +211,7 @@ struct HeuteView: View {
                     ForEach(aus, id: \.self) { k in
                         Button { einblenden(k) } label: {
                             HStack {
-                                Image(systemName: "plus.circle.fill").foregroundStyle(.green).font(.title3)
+                                Image(systemName: "plus.circle.fill").foregroundStyle(Palette.salbei).font(.title3)
                                 Label(k.name, systemImage: k.symbol)
                                 Spacer(minLength: 0)
                             }
@@ -234,7 +252,7 @@ struct HeuteView: View {
         Text(jetzt.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(Locale(identifier: "de_DE"))))
             .font(g == .gross ? .largeTitle.bold() : .title2.bold())
         if let f = Schuljahr.ferien(am: heute) {
-            Label("\(f.name) bis \(Tag.relativ(f.bis))", systemImage: "sun.max.fill").foregroundStyle(.green)
+            Label("\(f.name) bis \(Tag.relativ(f.bis))", systemImage: "sun.max.fill").foregroundStyle(Palette.salbei)
         } else if let f = Schuljahr.naechsteFerien(ab: heute) {
             let n = Schuljahr.schultage(bis: f.von, ab: heute)
             Label("Noch \(n) Schultag\(n == 1 ? "" : "e") bis \(f.name == "Buß- und Bettag" ? "zum Buß- und Bettag" : "zu den \(f.name)")",
@@ -365,8 +383,8 @@ struct HeuteView: View {
         let ende = pa?.ende ?? a.pause + 15
         let laeuft = a.pause <= min && min < ende
         return HStack(spacing: 10) {
-            Image(systemName: "eye.fill").foregroundStyle(.orange).frame(width: 26)
-            RoundedRectangle(cornerRadius: 2).fill(Color.orange).frame(width: 4, height: 30)
+            Image(systemName: "eye.fill").foregroundStyle(Palette.kupfer).frame(width: 26)
+            RoundedRectangle(cornerRadius: 2).fill(Palette.kupfer).frame(width: 4, height: 30)
             VStack(alignment: .leading, spacing: 0) {
                 Text("Aufsicht · \(a.titel)").fontWeight(laeuft ? .semibold : .regular)
                 Text("\(pa?.name ?? "Pause") \(Schuljahr.zeit(a.pause))–\(Schuljahr.zeit(ende))\(a.notiz.map { " · " + $0 } ?? "")")
@@ -374,7 +392,7 @@ struct HeuteView: View {
             }
             Spacer()
             if laeuft { Text(Self.rest(bis: ende, min: min)).font(.caption.bold().monospacedDigit()).padding(.horizontal, 8).padding(.vertical, 3)
-                .background(Capsule().fill(Color.orange.opacity(0.15))) }
+                .background(Capsule().fill(Palette.kupfer.opacity(0.15))) }
         }
         .opacity(min >= ende ? 0.5 : 1)
     }
@@ -433,7 +451,7 @@ struct HeuteView: View {
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 60, alignment: .leading)
                     Text(e.titel)
                     Spacer()
-                    Image(systemName: "building.columns").font(.caption).foregroundStyle(.orange).help("Schulmanager")
+                    Image(systemName: "building.columns").font(.caption).foregroundStyle(Palette.kupfer).help("Schulmanager")
                 }
             }
         }
@@ -490,30 +508,40 @@ struct Karte<Inhalt: View>: View {
     /// Antippen des Titels öffnet das zugehörige Modul.
     var oeffnen: (() -> Void)?
     @ViewBuilder var inhalt: Inhalt
+    @Environment(\.kachelFarbe) private var farbe
+
+    private var kopf: some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol ?? "circle").font(.subheadline.weight(.semibold))
+            Text(titel ?? "").font(.subheadline.weight(.semibold))
+            Spacer()
+            if oeffnen != nil {
+                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
+            }
+        }
+        .foregroundStyle(farbe)
+        .contentShape(Rectangle())
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let titel {
+            if titel != nil {
                 if let oeffnen {
-                    Button(action: oeffnen) {
-                        HStack {
-                            Label(titel, systemImage: symbol ?? "circle")
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.caption.bold())
-                        }
-                        .font(.headline).foregroundStyle(.secondary)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("\(titel) öffnen")
+                    Button(action: oeffnen) { kopf }
+                        .buttonStyle(.plain)
+                        .help("\(titel ?? "") öffnen")
                 } else {
-                    Label(titel, systemImage: symbol ?? "circle").font(.headline).foregroundStyle(.secondary)
+                    kopf
                 }
             }
             inhalt
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.background.secondary))
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(Palette.kachel)
+                .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
+        )
     }
 }

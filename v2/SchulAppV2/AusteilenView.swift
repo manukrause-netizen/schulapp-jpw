@@ -270,7 +270,7 @@ struct ErgebnisAbschnitt: View {
                 ProgressView(value: f).tint(.accentColor)
                 ForEach(m.log) { z in
                     Text(z.text)
-                        .foregroundStyle(z.art == .fehler ? Color.red : z.art == .ok ? Color.accentColor
+                        .foregroundStyle(z.art == .fehler ? Palette.terrakotta : z.art == .ok ? Color.accentColor
                                          : z.art == .leise ? Color.secondary : Color.primary)
                         .fontWeight(z.art == .ok ? .semibold : .regular)
                 }
@@ -359,7 +359,7 @@ struct AusteilBereich: View {
                             Text(n).lineLimit(1).truncationMode(.middle)
                             Spacer()
                             Text(z >= anzahl ? "bei allen" : "\(z) von \(anzahl)")
-                                .foregroundStyle(z >= anzahl ? Color.secondary : Color.orange)
+                                .foregroundStyle(z >= anzahl ? Color.secondary : Palette.kupfer)
                         }
                     }
                 }
@@ -398,7 +398,7 @@ struct AusteilBereich: View {
                         .foregroundStyle(ziehen ? Color.accentColor : Color.secondary)
                 }
                 .dropDestination(for: URL.self) { urls, _ in hinzufuegen(urls); return !urls.isEmpty } isTargeted: { ziehen = $0 }
-            if let dateiFehler { Text(dateiFehler).foregroundStyle(.red) }
+            if let dateiFehler { Text(dateiFehler).foregroundStyle(Palette.terrakotta) }
         } header: {
             Text("Dateien")
         }
@@ -407,7 +407,7 @@ struct AusteilBereich: View {
                 ForEach($dateien) { $d in
                     HStack(spacing: 10) {
                         Button { dateien.removeAll { $0.id == d.id } } label: {
-                            Image(systemName: "minus.circle.fill").foregroundStyle(.red)
+                            Image(systemName: "minus.circle.fill").foregroundStyle(Palette.terrakotta)
                         }
                         .buttonStyle(.borderless)
                         TextField((d.original as NSString).deletingPathExtension, text: $d.name)
@@ -585,7 +585,7 @@ struct MeinDriveAuswahl: View {
                             .lineLimit(1)
                     }
                 } footer: {
-                    if let fehler { Text(fehler).foregroundStyle(.red) }
+                    if let fehler { Text(fehler).foregroundStyle(Palette.terrakotta) }
                     else { Text(gewaehlt.isEmpty ? "Dateien antippen zum Auswählen" : "\(gewaehlt.count) Datei(en) ausgewählt") }
                 }
             }
@@ -680,7 +680,7 @@ struct OrdnerBereich: View {
                         Button {
                             if m.baum.gueltig(z.pfad), !m.baum[pfad: z.pfad].kinder.isEmpty { loeschen = z.pfad }
                             else if m.baum.gueltig(z.pfad) { m.baum.entferne(pfad: z.pfad) }
-                        } label: { Image(systemName: "minus.circle.fill").foregroundStyle(.red) }
+                        } label: { Image(systemName: "minus.circle.fill").foregroundStyle(Palette.terrakotta) }
                         .buttonStyle(.borderless)
                         TextField(z.tiefe == 0 ? "Fach" : "Unterordner", text: name(z.pfad))
                             .fontWeight(z.tiefe == 0 ? .semibold : .regular)
@@ -768,7 +768,7 @@ struct SchuelerAnlegenBereich: View {
                     TextField("Name oder Klassengruppe", text: $suche)
                     if sucht { ProgressView().controlSize(.small) }
                 }
-                if let suchFehler { Text(suchFehler).foregroundStyle(.red) }
+                if let suchFehler { Text(suchFehler).foregroundStyle(Palette.terrakotta) }
                 else if !suche.trimmingCharacters(in: .whitespaces).isEmpty && !sucht && treffer.isEmpty {
                     Text("Nichts gefunden.").foregroundStyle(.secondary)
                 }
@@ -794,7 +794,7 @@ struct SchuelerAnlegenBereich: View {
                 ForEach(gewaehlt) { p in
                     HStack(spacing: 10) {
                         Button { gewaehlt.removeAll { $0.id == p.id } } label: {
-                            Image(systemName: "minus.circle.fill").foregroundStyle(.red)
+                            Image(systemName: "minus.circle.fill").foregroundStyle(Palette.terrakotta)
                         }
                         .buttonStyle(.borderless)
                         Text(p.name)

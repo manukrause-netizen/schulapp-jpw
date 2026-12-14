@@ -137,7 +137,7 @@ struct KlasseBearbeitenView: View {
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(s.name)
                                     if !s.kurzinfo.isEmpty {
-                                        Text(s.kurzinfo.joined(separator: " · ")).font(.caption).foregroundStyle(.orange)
+                                        Text(s.kurzinfo.joined(separator: " · ")).font(.caption).foregroundStyle(Palette.kupfer)
                                     }
                                     if !s.faecherKurz.isEmpty {
                                         Text(s.faecherKurz).font(.caption).foregroundStyle(.secondary)
@@ -148,7 +148,7 @@ struct KlasseBearbeitenView: View {
                             }
                             .buttonStyle(.plain)
                             Button(role: .destructive) { klasse.schueler?.removeAll { $0.id == s.id } } label: {
-                                Image(systemName: "minus.circle.fill").foregroundStyle(.red)
+                                Image(systemName: "minus.circle.fill").foregroundStyle(Palette.terrakotta)
                             }
                             .buttonStyle(.borderless)
                             .accessibilityLabel("\(s.name) entfernen")
@@ -255,7 +255,7 @@ struct SyncEinstellungenView: View {
                     }
                 }
                 if let f = store.syncFehler {
-                    Label(f, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                    Label(f, systemImage: "exclamationmark.triangle").foregroundStyle(Palette.terrakotta)
                 }
                 Button {
                     Task { await store.sync() }

@@ -145,7 +145,7 @@ struct SchnelleBeobachtungKachel: View {
         HStack {
             if let bestaetigung {
                 Label(bestaetigung, systemImage: "checkmark.circle.fill")
-                    .font(.callout).foregroundStyle(.green).lineLimit(1)
+                    .font(.callout).foregroundStyle(Palette.salbei).lineLimit(1)
             } else if !fach.isEmpty {
                 Text("Fach: \(fach)").font(.caption).foregroundStyle(.secondary)
             }
@@ -255,7 +255,7 @@ struct HausaufgabenHeuteKachel: View {
                         Text("\(vorgezeigt)/\(gesamt)")
                             .font(.caption.bold().monospacedDigit())
                             .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(Capsule().fill((vorgezeigt == gesamt ? Color.green : Color.accentColor).opacity(0.15)))
+                            .background(Capsule().fill((vorgezeigt == gesamt ? Palette.salbei : Color.accentColor).opacity(0.15)))
                             .help("\(vorgezeigt) von \(gesamt) vorgezeigt")
                     }
                 }
@@ -353,14 +353,14 @@ struct BelehrungenKachel: View {
                 }
                 if klassen.count > 1 { Text(k.name).font(.subheadline.bold()) }
                 if faellig.isEmpty && nach.isEmpty {
-                    Label("Alles erledigt, was gerade ansteht.", systemImage: "checkmark.circle").foregroundStyle(.green)
+                    Label("Alles erledigt, was gerade ansteht.", systemImage: "checkmark.circle").foregroundStyle(Palette.salbei)
                 }
                 ForEach(faellig) { b in
                     zeile(b.titel, detail: b.zr.zeit, symbol: b.zr.symbol, farbe: .accentColor) { auswahl = .init(belehrung: b, klasse: k) }
                 }
                 ForEach(nach, id: \.belehrung.id) { p in
                     zeile(p.belehrung.titel, detail: "\(p.offen) Nachbelehrung\(p.offen == 1 ? "" : "en") offen",
-                          symbol: "person.badge.clock", farbe: .orange) {
+                          symbol: "person.badge.clock", farbe: Palette.kupfer) {
                         auswahl = .init(belehrung: p.belehrung, klasse: k)
                     }
                 }
@@ -595,7 +595,7 @@ struct KachelBearbeiten: ViewModifier {
                         Image(systemName: "minus.circle.fill")
                             .font(.title)
                             .symbolRenderingMode(.palette)
-                            .foregroundStyle(.white, .red)
+                            .foregroundStyle(.white, Palette.terrakotta)
                             .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }

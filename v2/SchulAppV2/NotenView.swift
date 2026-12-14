@@ -471,19 +471,19 @@ struct NotenVerwaltungView: View {
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text("\(s.nachname), \(s.vorname)").lineLimit(1)
                                     if !s.kuerzel.isEmpty {
-                                        Text(s.kuerzel.joined(separator: " · ")).font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                                        Text(s.kuerzel.joined(separator: " · ")).font(.caption2.weight(.semibold)).foregroundStyle(Palette.kupfer)
                                     }
                                 }
                                 .frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
                                 ForEach(u.faecher, id: \.self) { f in
                                     let x = u.schnitt(s, f)
                                     Text(NotenTabelle.zahl(x)).font(.callout.monospacedDigit())
-                                        .foregroundStyle(x == nil ? Color.secondary : ((x ?? 0) > 4.5 ? Color.red : Color.primary))
+                                        .foregroundStyle(x == nil ? Color.secondary : ((x ?? 0) > 4.5 ? Palette.terrakotta : Color.primary))
                                         .frame(width: zelle, height: 30)
                                 }
                                 let g = u.gesamt(s)
                                 Text(NotenTabelle.zahl(g)).font(.callout.monospacedDigit().weight(.semibold))
-                                    .foregroundStyle((g ?? 0) > 4.5 ? Color.red : Color.primary)
+                                    .foregroundStyle((g ?? 0) > 4.5 ? Palette.terrakotta : Color.primary)
                                     .frame(width: 64)
                             }
                             .padding(.vertical, 3)
@@ -562,7 +562,7 @@ struct NotenVerwaltungView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("\(s.nachname), \(s.vorname)").lineLimit(1)
                         if !s.kuerzel.isEmpty {
-                            Text(s.kuerzel.joined(separator: " · ")).font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                            Text(s.kuerzel.joined(separator: " · ")).font(.caption2.weight(.semibold)).foregroundStyle(Palette.kupfer)
                                 .help(Schueler.kuerzelLegende)
                         }
                     }
@@ -584,7 +584,7 @@ struct NotenVerwaltungView: View {
                     ForEach(t.nachweise) { nw in notenZelle(t, nw, s) }
                     let sn = t.schnitt(s)
                     Text(NotenTabelle.zahl(sn)).font(.callout.monospacedDigit().weight(.semibold))
-                        .foregroundStyle((sn ?? 0) > 4.5 ? Color.red : Color.primary)
+                        .foregroundStyle((sn ?? 0) > 4.5 ? Palette.terrakotta : Color.primary)
                         .frame(width: 60)
                 }
                 .padding(.vertical, 3)
@@ -617,7 +617,7 @@ struct NotenVerwaltungView: View {
         } label: {
             Text(n.map { "\($0.note)" } ?? "–")
                 .font(.body.monospacedDigit().weight(n == nil ? .regular : .semibold))
-                .foregroundStyle(n == nil ? Color.secondary : ((n?.note ?? 0) >= 5 ? Color.red : Color.primary))
+                .foregroundStyle(n == nil ? Color.secondary : ((n?.note ?? 0) >= 5 ? Palette.terrakotta : Color.primary))
                 .frame(width: zelle - 6, height: 30)
                 .contentShape(Rectangle())
         }
@@ -666,7 +666,7 @@ struct NachweisBearbeiten: View {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text("\(s.nachname), \(s.vorname)").lineLimit(1)
                                 if !s.kuerzel.isEmpty {
-                                    Text(s.kuerzel.joined(separator: " · ")).font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                                    Text(s.kuerzel.joined(separator: " · ")).font(.caption2.weight(.semibold)).foregroundStyle(Palette.kupfer)
                                 }
                             }
                             Spacer(minLength: 8)
@@ -743,7 +743,7 @@ struct NotenSpiegel: View {
                     VStack(spacing: 4) {
                         Text("\(zaehlung[n - 1])").font(.caption.monospacedDigit())
                         RoundedRectangle(cornerRadius: 4)
-                            .fill(n >= 5 ? Color.red.opacity(0.7) : Color.accentColor.opacity(0.7))
+                            .fill(n >= 5 ? Palette.terrakotta.opacity(0.7) : Color.accentColor.opacity(0.7))
                             .frame(width: 28, height: max(4, 70 * CGFloat(zaehlung[n - 1]) / CGFloat(maxi)))
                         Text("\(n)").font(.callout.weight(.semibold))
                     }
@@ -865,7 +865,7 @@ struct NotenlisteSeite: View {
                     GridRow {
                         HStack(spacing: 4) {
                             Text("\(s.nachname), \(s.vorname)").lineLimit(1)
-                            if !s.kuerzel.isEmpty { Text(s.kuerzel.joined(separator: " ")).font(.system(size: 7, weight: .semibold)).foregroundStyle(.orange) }
+                            if !s.kuerzel.isEmpty { Text(s.kuerzel.joined(separator: " ")).font(.system(size: 7, weight: .semibold)).foregroundStyle(Palette.kupfer) }
                         }
                         .font(.system(size: schrift)).frame(width: 170, alignment: .leading)
                         Text(NotenTabelle.einzelText(t.einzel(s))).font(.system(size: 8)).lineLimit(1).frame(width: 70)
@@ -960,13 +960,13 @@ struct NotenUebersichtSeite: View {
                     GridRow {
                         HStack(spacing: 4) {
                             Text("\(s.nachname), \(s.vorname)").lineLimit(1)
-                            if !s.kuerzel.isEmpty { Text(s.kuerzel.joined(separator: " ")).font(.system(size: 7, weight: .semibold)).foregroundStyle(.orange) }
+                            if !s.kuerzel.isEmpty { Text(s.kuerzel.joined(separator: " ")).font(.system(size: 7, weight: .semibold)).foregroundStyle(Palette.kupfer) }
                         }
                         .font(.system(size: schrift)).frame(width: 170, alignment: .leading)
                         ForEach(u.faecher, id: \.self) { f in
                             let x = u.schnitt(s, f)
                             Text(x.map { NotenTabelle.zahl($0) } ?? "").font(.system(size: schrift))
-                                .foregroundStyle((x ?? 0) > 4.5 ? Color.red : Color.black).frame(width: zelle)
+                                .foregroundStyle((x ?? 0) > 4.5 ? Palette.terrakotta : Color.black).frame(width: zelle)
                         }
                         Text(u.gesamt(s).map { NotenTabelle.zahl($0) } ?? "").font(.system(size: schrift, weight: .semibold)).frame(width: 50)
                     }
@@ -1039,12 +1039,12 @@ struct NachweisSeite: View {
                     GridRow {
                         HStack(spacing: 4) {
                             Text("\(s.nachname), \(s.vorname)")
-                            if !s.kuerzel.isEmpty { Text(s.kuerzel.joined(separator: " ")).font(.system(size: 7, weight: .semibold)).foregroundStyle(.orange) }
+                            if !s.kuerzel.isEmpty { Text(s.kuerzel.joined(separator: " ")).font(.system(size: 7, weight: .semibold)).foregroundStyle(Palette.kupfer) }
                         }
                         .font(.system(size: 9.5)).frame(width: 300, alignment: .leading)
                         let w = werte[s.id] ?? 0
                         Text(w > 0 ? "\(w)" : "–").font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(w >= 5 ? Color.red : Color.black).frame(width: 60)
+                            .foregroundStyle(w >= 5 ? Palette.terrakotta : Color.black).frame(width: 60)
                         Text("").frame(maxWidth: .infinity)
                     }
                     .frame(height: 17)
@@ -1061,7 +1061,7 @@ struct NachweisSeite: View {
                             ForEach(1...6, id: \.self) { n in
                                 VStack(spacing: 2) {
                                     Text("\(z[n - 1])").font(.system(size: 8))
-                                    Rectangle().fill(n >= 5 ? Color.red.opacity(0.7) : Color.gray.opacity(0.7))
+                                    Rectangle().fill(n >= 5 ? Palette.terrakotta.opacity(0.7) : Color.gray.opacity(0.7))
                                         .frame(width: 22, height: max(2, 60 * CGFloat(z[n - 1]) / CGFloat(m)))
                                     Text("\(n)").font(.system(size: 9, weight: .bold))
                                 }

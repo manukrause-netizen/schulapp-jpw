@@ -33,7 +33,7 @@ struct QualiView: View {
                                 Text("\(s.nachname), \(s.vorname)")
                                 Spacer()
                                 if let ok = r.ergebnis {
-                                    Image(systemName: ok ? "checkmark.circle.fill" : "xmark.circle.fill").foregroundStyle(ok ? .green : .red)
+                                    Image(systemName: ok ? "checkmark.circle.fill" : "xmark.circle.fill").foregroundStyle(ok ? Palette.salbei : Palette.terrakotta)
                                 }
                             }
                             .tag(s.id)
@@ -126,7 +126,7 @@ struct QualiFormular: View {
                     ForEach(Array(r.weg.enumerated()), id: \.offset) { _, z in Text(z).font(.callout) }
                     if let ok = r.ergebnis {
                         Label(ok ? "Quali bestanden" : "Quali nicht bestanden", systemImage: ok ? "checkmark.seal.fill" : "xmark.octagon.fill")
-                            .foregroundStyle(ok ? .green : .red).font(.headline)
+                            .foregroundStyle(ok ? Palette.salbei : Palette.terrakotta).font(.headline)
                     }
                     let g = QualiRechner.gesamtnoten(q)
                     if !g.isEmpty {

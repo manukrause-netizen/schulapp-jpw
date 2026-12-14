@@ -115,7 +115,7 @@ struct HausaufgabenView: View {
                     Text("\(v.values.filter { $0 }.count)/\(n)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
                 if h.kontrolliert == true {
-                    Image(systemName: "checkmark.seal.fill").foregroundStyle(.green).accessibilityLabel("kontrolliert")
+                    Image(systemName: "checkmark.seal.fill").foregroundStyle(Palette.salbei).accessibilityLabel("kontrolliert")
                 }
             }
             .contentShape(Rectangle())
@@ -125,7 +125,7 @@ struct HausaufgabenView: View {
             Button(h.kontrolliert == true ? "Nicht kontrolliert" : "Kontrolliert", systemImage: "checkmark.seal") {
                 var n = h; n.kontrolliert = !(h.kontrolliert ?? false); store.speichere(n, in: \.hausaufgaben)
             }
-            .tint(.green)
+            .tint(Palette.salbei)
         }
         .swipeActions {
             Button("Löschen", systemImage: "trash", role: .destructive) { store.loesche(h, in: \.hausaufgaben) }
@@ -167,7 +167,7 @@ struct HausaufgabeBearbeiten: View {
                     Toggle("Kontrolliert", isOn: Binding(get: { ha.kontrolliert ?? false }, set: { ha.kontrolliert = $0 }))
                 } footer: {
                     if !Schuljahr.istSchultag(ha.faellig) {
-                        Label("Der Fälligkeitstag ist kein Schultag.", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                        Label("Der Fälligkeitstag ist kein Schultag.", systemImage: "exclamationmark.triangle").foregroundStyle(Palette.kupfer)
                     }
                 }
             }

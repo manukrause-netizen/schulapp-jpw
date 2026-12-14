@@ -112,11 +112,11 @@ struct PausenZelle: View {
                     Spacer(minLength: 0)
                 }
             }
-            .foregroundStyle(aufsichten.isEmpty ? Color.secondary : Color.orange)
+            .foregroundStyle(aufsichten.isEmpty ? Color.secondary : Palette.kupfer)
             .padding(.horizontal, 8)
             .frame(minWidth: 90, maxWidth: .infinity, minHeight: 30)
             .background(RoundedRectangle(cornerRadius: 6)
-                .fill(aufsichten.isEmpty ? Color.secondary.opacity(0.08) : Color.orange.opacity(0.16)))
+                .fill(aufsichten.isEmpty ? Color.secondary.opacity(0.08) : Palette.kupfer.opacity(0.16)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
