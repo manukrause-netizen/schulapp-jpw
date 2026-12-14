@@ -112,7 +112,7 @@ struct RootView: View {
             }
         }
         static let module: [Item] = [.heute, .unterricht, .tafel, .schueler, .noten, .hausaufgaben, .proben, .listen, .kalender, .belehrungen, .drive, .mail]
-        static let einstellungen: [Item] = [.klassen, .sync]
+        static let einstellungsEintraege: [Item] = [.klassen, .sync]
     }
 
     @EnvironmentObject private var store: SyncStore
@@ -184,7 +184,7 @@ struct RootView: View {
                     }
                 }
                 Section("Einstellungen") {
-                    ForEach(Item.einstellungen) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
+                    ForEach(Item.einstellungsEintraege) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
                     Button { anpassen = true } label: { Label("Eigenschaften", systemImage: "slider.horizontal.3") }
                         .buttonStyle(.plain)
                 }
