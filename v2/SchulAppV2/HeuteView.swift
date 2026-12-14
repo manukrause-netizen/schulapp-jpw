@@ -109,33 +109,78 @@ struct HeuteView: View {
         }
     }
 
+    /// Zeile der Karte „Stunden heute“: Unterrichtsstunde oder Pausenaufsicht, nach Uhrzeit sortiert.
+    private enum HeuteZeile: Identifiable {
+        case stunde(Unterricht)
+        case aufsicht(Aufsicht)
+        var id: String {
+            switch self {
+            case .stunde(let u): return "s" + u.id
+            case .aufsicht(let a): return "a" + a.id.uuidString
+            }
+        }
+        var beginn: Int {
+            switch self {
+            case .stunde(let u): return Schuljahr.stunden[u.stunde].beginn
+            case .aufsicht(let a): return a.pause
+            }
+        }
+    }
+
     private var stundenKarte: some View {
-        let stunden = store.unterricht(am: heute)
+        let zeilen = (store.unterricht(am: heute).map(HeuteZeile.stunde) + store.aufsichten(am: heute).map(HeuteZeile.aufsicht))
+            .sorted { $0.beginn < $1.beginn }
         let min = Tag.minutenSeitMitternacht(jetzt)
         return Karte(titel: "Stunden heute", symbol: "clock") {
-            if stunden.isEmpty {
+            if zeilen.isEmpty {
                 Text(Schuljahr.istSchultag(heute) ? "Im Stundenplan steht heute nichts." : "Heute ist kein Unterricht.")
                     .foregroundStyle(.secondary)
             }
-            ForEach(stunden) { s in
-                let z = Schuljahr.stunden[s.stunde]
-                let laeuft = z.beginn <= min && min < z.ende
-                HStack(spacing: 10) {
-                    Text("\(s.stunde + 1).").font(.headline).frame(width: 26)
-                    RoundedRectangle(cornerRadius: 2).fill(FachFarbe.farbe(s.fach)).frame(width: 4, height: 30)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("\(store.klassenNamen(s.alleKlassen)) · \(s.fach)").fontWeight(laeuft ? .semibold : .regular)
-                            .strikethrough(s.ausgefallen)
-                        Text("\(Schuljahr.zeit(z.beginn))–\(Schuljahr.zeit(z.ende))\(s.raum.isEmpty ? "" : " · " + s.raum)\(s.ausgefallen ? " · fällt aus" : (s.thema.isEmpty ? "" : " · " + s.thema))")
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    Spacer()
-                    if laeuft { Text("jetzt").font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Capsule().fill(Color.accentColor.opacity(0.15))) }
+            ForEach(zeilen) { zeile in
+                switch zeile {
+                case .stunde(let s): stundenZeile(s, min: min)
+                case .aufsicht(let a): aufsichtsZeile(a, min: min)
                 }
-                .opacity(min >= z.ende ? 0.5 : 1)
             }
         }
+    }
+
+    private func stundenZeile(_ s: Unterricht, min: Int) -> some View {
+        let z = Schuljahr.stunden[s.stunde]
+        let laeuft = z.beginn <= min && min < z.ende
+        return HStack(spacing: 10) {
+            Text("\(s.stunde + 1).").font(.headline).frame(width: 26)
+            RoundedRectangle(cornerRadius: 2).fill(FachFarbe.farbe(s.fach)).frame(width: 4, height: 30)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(store.klassenNamen(s.alleKlassen)) · \(s.fach)").fontWeight(laeuft ? .semibold : .regular)
+                    .strikethrough(s.ausgefallen)
+                Text("\(Schuljahr.zeit(z.beginn))–\(Schuljahr.zeit(z.ende))\(s.raum.isEmpty ? "" : " · " + s.raum)\(s.ausgefallen ? " · fällt aus" : (s.thema.isEmpty ? "" : " · " + s.thema))")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer()
+            if laeuft { Text("jetzt").font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 3)
+                .background(Capsule().fill(Color.accentColor.opacity(0.15))) }
+        }
+        .opacity(min >= z.ende ? 0.5 : 1)
+    }
+
+    private func aufsichtsZeile(_ a: Aufsicht, min: Int) -> some View {
+        let pa = Schuljahr.pausen.first { $0.beginn == a.pause }
+        let ende = pa?.ende ?? a.pause + 15
+        let laeuft = a.pause <= min && min < ende
+        return HStack(spacing: 10) {
+            Image(systemName: "eye.fill").foregroundStyle(.orange).frame(width: 26)
+            RoundedRectangle(cornerRadius: 2).fill(Color.orange).frame(width: 4, height: 30)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Aufsicht · \(a.titel)").fontWeight(laeuft ? .semibold : .regular)
+                Text("\(pa?.name ?? "Pause") \(Schuljahr.zeit(a.pause))–\(Schuljahr.zeit(ende))\(a.notiz.map { " · " + $0 } ?? "")")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer()
+            if laeuft { Text("jetzt").font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 3)
+                .background(Capsule().fill(Color.orange.opacity(0.15))) }
+        }
+        .opacity(min >= ende ? 0.5 : 1)
     }
 
     private var hausaufgabenKarte: some View {
