@@ -325,9 +325,17 @@ enum Bausteine {
 
     /// Alle Teilbereiche (für eigene Bausteine).
     static var alleTeilbereiche: [(id: String, name: String)] {
-        sozial.map { ($0.id, "Sozialverhalten: " + $0.name) } + lernArbeit.map { ($0.id, "Lern- und Arbeitsverhalten: " + $0.name) }
-            + kompetenzen.keys.sorted().flatMap { f in kompetenzen[f]!.enumerated().map { (kompetenzID(f, $0.offset), "\(f): \($0.element)") } }
-            + [("f.alle", "Bemerkung zu einem Fach"), ("engagement", "Zusätzliches Engagement")]
+        typealias T = (id: String, name: String)
+        var liste: [T] = []
+        for t in sozial { liste.append((id: t.id, name: "Sozialverhalten: " + t.name)) }
+        for t in lernArbeit { liste.append((id: t.id, name: "Lern- und Arbeitsverhalten: " + t.name)) }
+        for f in kompetenzen.keys.sorted() {
+            let ks: [String] = kompetenzen[f] ?? []
+            for (i, k) in ks.enumerated() { liste.append((id: kompetenzID(f, i), name: f + ": " + k)) }
+        }
+        liste.append((id: "f.alle", name: "Bemerkung zu einem Fach"))
+        liste.append((id: "engagement", name: "Zusätzliches Engagement"))
+        return liste
     }
 
     /// Muster für „Zusätzliches Engagement“ (Präsens, Präteritum).
