@@ -386,6 +386,110 @@ struct BelehrungenKachel: View {
     }
 }
 
+/// Selbst benannte Direktlinks (voreingestellt: ByCS Dashboard, Schulmanager, Authega).
+/// Gilt auf allen Geräten (Sync-Datei). Bleistift: Links umbenennen, ändern, hinzufügen, löschen, sortieren.
+struct DirektlinksKachel: View {
+    @EnvironmentObject private var store: SyncStore
+    @Environment(\.openURL) private var openURL
+    @State private var bearbeiten = false
+
+    private var links: [Direktlink] { store.doc.einstellungen.direktlinks ?? Direktlink.standard }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if links.isEmpty { Text("Keine Direktlinks.").foregroundStyle(.secondary) }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 8)], spacing: 8) {
+                ForEach(links) { l in
+                    Button { if let u = l.adresse { openURL(u) } } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "arrow.up.forward.app").foregroundStyle(Color.accentColor)
+                            Text(l.name.isEmpty ? (l.adresse?.host() ?? l.url) : l.name)
+                                .lineLimit(2).multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 10)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.secondary.opacity(0.12)))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(l.adresse == nil)
+                    .help(l.url)
+                }
+            }
+            Button("Links bearbeiten", systemImage: "pencil") { bearbeiten = true }
+                .font(.callout)
+                .buttonStyle(.borderless)
+        }
+        .sheet(isPresented: $bearbeiten) {
+            DirektlinksBearbeiten(links: links) { neu in
+                store.aendern { d in
+                    d.einstellungen.direktlinks = neu
+                    d.einstellungen.geaendert = Date()
+                }
+            }
+        }
+    }
+}
+
+struct DirektlinksBearbeiten: View {
+    @Environment(\.dismiss) private var dismiss
+    @State var links: [Direktlink]
+    let speichern: ([Direktlink]) -> Void
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach($links) { $l in
+                        VStack(alignment: .leading, spacing: 6) {
+                            TextField("Name, z. B. Schulmanager", text: $l.name)
+                                .font(.headline)
+                            TextField("Adresse, z. B. https://…", text: $l.url)
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .autocorrectionDisabled()
+                                #if os(iOS)
+                                .textInputAutocapitalization(.never)
+                                .keyboardType(.URL)
+                                #endif
+                        }
+                        .padding(.vertical, 4)
+                        .contextMenu {
+                            Button("Löschen", systemImage: "trash", role: .destructive) { links.removeAll { $0.id == l.id } }
+                        }
+                    }
+                    .onDelete { links.remove(atOffsets: $0) }
+                    .onMove { links.move(fromOffsets: $0, toOffset: $1) }
+                } footer: {
+                    Text("Ziehen am Griff: Reihenfolge ändern. Wischen oder Rechtsklick: löschen. Gilt auf allen deinen Geräten.")
+                }
+                Section {
+                    Button("Link hinzufügen", systemImage: "plus") { links.append(Direktlink(name: "", url: "https://")) }
+                    Button("Voreinstellung wiederherstellen", systemImage: "arrow.counterclockwise") { links = Direktlink.standard }
+                }
+            }
+            #if os(iOS)
+            .environment(\.editMode, .constant(.active))
+            #endif
+            .navigationTitle("Direktlinks")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig") {
+                        // Leere Einträge weglassen.
+                        speichern(links.filter { !$0.url.trimmingCharacters(in: .whitespaces).isEmpty && $0.url != "https://" })
+                        dismiss()
+                    }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 460, minHeight: 420)
+        #endif
+    }
+}
+
 // MARK: - Darstellung und Raster
 
 /// Darstellung des Kachelinhalts. Auf „Heute“ richten sich die Kacheln nach ihrem Inhalt

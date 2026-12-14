@@ -461,6 +461,8 @@ struct Einstellungen: Codable, Equatable {
     /// Reihenfolge und ausgeblendete Karten auf „Heute“ bzw. Module in der Seitenleiste.
     var heuteReihenfolge: [String]?
     var heuteAus: [String]?
+    /// Eigene Direktlinks der Heute-Kachel (nil = Voreinstellung, siehe Direktlink.standard).
+    var direktlinks: [Direktlink]?
     var modulReihenfolge: [String]?
     var moduleAus: [String]?
     /// Schule, Schulleitung, Zeugnisdaten und „-/-“ für die Zeugniserstellung.
@@ -472,6 +474,26 @@ struct Einstellungen: Codable, Equatable {
         if let k = kalenderKategorien, !k.isEmpty { return k.filter(\.aktiv) }
         if let a = kalenderAbo, !a.isEmpty { return [KalenderKategorie(name: "Schulmanager", url: a, aktiv: true)] }
         return []
+    }
+}
+
+/// Selbst benannter Link für die Heute-Kachel „Direktlinks“.
+struct Direktlink: Codable, Equatable, Hashable, Identifiable {
+    var id = UUID()
+    var name: String
+    var url: String
+
+    static let standard: [Direktlink] = [
+        Direktlink(name: "ByCS Dashboard", url: "https://portal.bycs.de/index.html"),
+        Direktlink(name: "Schulmanager", url: "https://login.schulmanager-online.de/#/dashboard"),
+        Direktlink(name: "Authega", url: "https://www.authega.bayern.de/gate/web/ui/lff/login/basis"),
+    ]
+
+    /// Adresse zum Öffnen; ohne „https://“ eingegebene Adressen werden ergänzt.
+    var adresse: URL? {
+        let t = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return nil }
+        return URL(string: t.contains("://") ? t : "https://" + t)
     }
 }
 
