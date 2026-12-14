@@ -8,6 +8,7 @@ struct StundenplanVorlageView: View {
     @State private var bearbeiten: PlanStunde?
     @State private var zeitenBearbeiten = false
     @State private var farbenBearbeiten = false
+    @State private var pauseBearbeiten: PausenAuswahl?
 
     private func eintrag(_ wd: Int, _ st: Int) -> PlanStunde? {
         store.doc.planStunden.aktiv.first { $0.wochentag == wd && $0.stunde == st }
@@ -21,7 +22,7 @@ struct StundenplanVorlageView: View {
             } else {
                 ScrollView(.vertical) {
                   VStack(alignment: .leading, spacing: 0) {
-                    Text("Dein Stundenplan gilt jede Woche, bis du ihn hier änderst. Einzelne Stunden änderst du in der Wochenansicht, ohne dass sich dieser Plan ändert.")
+                    Text("Dein Stundenplan gilt jede Woche, bis du ihn hier änderst. Einzelne Stunden änderst du in der Wochenansicht, ohne dass sich dieser Plan ändert. Tippe in eine Pause, um deine Pausenaufsicht einzutragen.")
                         .font(.callout).foregroundStyle(.secondary)
                         .frame(maxWidth: 640, alignment: .leading)
                         .padding([.horizontal, .top])
@@ -61,12 +62,12 @@ struct StundenplanVorlageView: View {
                             }
                             ForEach(Array(Schuljahr.pausen(nachStunde: st).enumerated()), id: \.offset) { _, pa in
                                 GridRow {
-                                    Text(Schuljahr.zeit(pa.beginn)).font(.caption2).foregroundStyle(.secondary).frame(width: 64)
-                                    Text("\(pa.name) \(Schuljahr.zeit(pa.beginn))–\(Schuljahr.zeit(pa.ende))")
-                                        .font(.caption).foregroundStyle(.secondary)
-                                        .frame(maxWidth: .infinity, minHeight: 22)
-                                        .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.08)))
-                                        .gridCellColumns(5)
+                                    PausenKopf(pause: pa)
+                                    ForEach(1...5, id: \.self) { wd in
+                                        PausenZelle(aufsichten: store.aufsichten(wochentag: wd, pause: pa.beginn)) {
+                                            pauseBearbeiten = PausenAuswahl(pause: pa, wochentag: wd, datum: nil)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -85,6 +86,7 @@ struct StundenplanVorlageView: View {
             }
             .sheet(isPresented: $zeitenBearbeiten) { StundenzeitenView() }
             .sheet(isPresented: $farbenBearbeiten) { FachFarbenView() }
+            .sheet(item: $pauseBearbeiten) { p in AufsichtenBlatt(auswahl: p) }
         }
         #if os(macOS)
         .frame(minWidth: 820, idealWidth: 900, minHeight: 620, idealHeight: 700)
@@ -263,6 +265,7 @@ struct StundenzeitenView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") {
                         let standard = Schuljahr.standardStunden.map { StundenZeit(beginn: $0.beginn, ende: $0.ende) }
+                        store.aufsichtenVerschieben(von: Schuljahr.pausen, nach: pausen)
                         store.aendern { d in
                             d.einstellungen.stundenzeiten = zeiten == standard ? nil : zeiten
                             let p = pausen.sorted { $0.beginn < $1.beginn }

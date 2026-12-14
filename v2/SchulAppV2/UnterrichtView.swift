@@ -15,6 +15,7 @@ struct UnterrichtView: View {
         case nachweis
         case vorlage
         case farben
+        case pause(PausenAuswahl)
         var id: String {
             switch self {
             case .stunde(let s): return "s" + s.id
@@ -22,6 +23,7 @@ struct UnterrichtView: View {
             case .nachweis: return "nachweis"
             case .vorlage: return "vorlage"
             case .farben: return "farben"
+            case .pause(let p): return "p" + p.id
             }
         }
     }
@@ -68,6 +70,7 @@ struct UnterrichtView: View {
             case .nachweis: LehrnachweisView()
             case .vorlage: StundenplanVorlageView()
             case .farben: FachFarbenView()
+            case .pause(let p): AufsichtenBlatt(auswahl: p)
             }
         }
     }
@@ -107,12 +110,14 @@ struct UnterrichtView: View {
                 }
                 ForEach(Array(Schuljahr.pausen(nachStunde: st).enumerated()), id: \.offset) { _, pa in
                     GridRow {
-                        Text(Schuljahr.zeit(pa.beginn)).font(.caption2).foregroundStyle(.secondary).frame(width: 64)
-                        Text("\(pa.name) \(Schuljahr.zeit(pa.beginn))–\(Schuljahr.zeit(pa.ende))")
-                            .font(.caption).foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, minHeight: 22)
-                            .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.08)))
-                            .gridCellColumns(5)
+                        PausenKopf(pause: pa)
+                        ForEach(0..<5, id: \.self) { i in
+                            let tag = tage[i]
+                            PausenZelle(aufsichten: store.aufsichten(am: tag, pause: pa.beginn),
+                                        aktiv: Schuljahr.istSchultag(tag)) {
+                                blatt = .pause(PausenAuswahl(pause: pa, wochentag: Tag.wochentag(tag), datum: tag))
+                            }
+                        }
                     }
                 }
             }
@@ -480,7 +485,7 @@ struct TaetigkeitBearbeiten: View {
         switch t.art {
         case .elterngespraech: return "z. B. Gespräch mit Eltern (7a), Thema"
         case .vertretung: return "z. B. Vertretung 6b, Mathematik"
-        case .sonstiges: return "z. B. Pausenaufsicht, Konferenz, Fortbildung"
+        case .sonstiges: return "z. B. Konferenz, Fortbildung"
         }
     }
 }
