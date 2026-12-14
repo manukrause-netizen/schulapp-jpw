@@ -433,7 +433,9 @@ struct TafelLeiste: View {
             }
             .padding(.leading, 4)
             Picker("Stärke", selection: $s.stiftBreite) {
-                Text("Fein").tag(3.0); Text("Mittel").tag(6.0); Text("Dick").tag(12.0)
+                Text("Fein").tag(3.0)
+                Text("Mittel").tag(6.0)
+                Text("Dick").tag(12.0)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
