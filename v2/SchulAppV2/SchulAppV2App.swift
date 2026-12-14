@@ -51,6 +51,15 @@ struct SchulAppV2App: App {
                 .environmentObject(abo)
         }
         .defaultSize(width: 1400, height: 900)
+
+        // Tafel präsentieren: eigenes Fenster, öffnet sich im Vollbild (z. B. auf dem Beamer).
+        Window("Tafel", id: "tafel") {
+            TafelPraesentation()
+                .schriftgroesse()
+                .environmentObject(store)
+                .environmentObject(abo)
+        }
+        .defaultSize(width: 1280, height: 720)
         #endif
     }
 }
@@ -61,7 +70,7 @@ struct SchulAppV2App: App {
 struct RootView: View {
     enum Item: String, CaseIterable, Identifiable {
         case heute = "Heute", unterricht = "Unterricht", schueler = "Schüler", noten = "Noten", hausaufgaben = "Hausaufgaben",
-             proben = "Probentermine", listen = "Listen", kalender = "Kalender",
+             proben = "Probentermine", listen = "Listen", tafel = "Tafel", kalender = "Kalender",
              belehrungen = "Belehrungen", drive = "ByCS-Drive", mail = "Dienstmail", klassen = "Klassen", sync = "Sync"
         var id: String { rawValue }
         var symbol: String {
@@ -73,6 +82,7 @@ struct RootView: View {
             case .hausaufgaben: return "pencil.and.list.clipboard"
             case .proben: return "doc.text.magnifyingglass"
             case .listen: return "checklist"
+            case .tafel: return "rectangle.and.pencil.and.ellipsis"
             case .kalender: return "calendar"
             case .belehrungen: return "exclamationmark.shield"
             case .drive: return "folder"
@@ -81,7 +91,7 @@ struct RootView: View {
             case .sync: return "arrow.triangle.2.circlepath.icloud"
             }
         }
-        static let module: [Item] = [.heute, .unterricht, .schueler, .noten, .hausaufgaben, .proben, .listen, .kalender, .belehrungen, .drive, .mail]
+        static let module: [Item] = [.heute, .unterricht, .schueler, .noten, .hausaufgaben, .proben, .listen, .tafel, .kalender, .belehrungen, .drive, .mail]
         static let einstellungen: [Item] = [.klassen, .sync]
     }
 
@@ -141,6 +151,7 @@ struct RootView: View {
                 case .schueler: SchuelerModulView()
                 case .noten: NotenModulView()
                 case .listen: ListenView()
+                case .tafel: TafelView()
                 case .hausaufgaben: HausaufgabenView()
                 case .proben: ProbenView()
                 case .kalender: KalenderView()
