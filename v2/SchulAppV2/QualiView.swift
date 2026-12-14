@@ -43,13 +43,17 @@ struct QualiView: View {
                     .listStyle(.sidebar)
                     .frame(width: 240)
                     Divider()
-                    if let s = k.schuelerSortiert.first(where: { $0.id == auswahl }) {
-                        QualiFormular(klasse: k, schueler: s).id(s.id)
-                    } else {
-                        ContentUnavailableView("Schüler wählen", systemImage: "graduationcap",
-                                               description: Text("Wähle links eine Schülerin oder einen Schüler."))
+                    Group {
+                        if let s = k.schuelerSortiert.first(where: { $0.id == auswahl }) {
+                            QualiFormular(klasse: k, schueler: s).id(s.id)
+                        } else {
+                            ContentUnavailableView("Schüler wählen", systemImage: "graduationcap",
+                                                   description: Text("Wähle links eine Schülerin oder einen Schüler."))
+                        }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         } else {
             ContentUnavailableView("Keine Klassen", systemImage: "person.3",
@@ -141,7 +145,7 @@ struct QualiFormular: View {
             }
             .padding()
             .frame(maxWidth: 900, alignment: .leading)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .onAppear {
             let g = store.quali(klasse: klasse.id, schueler: schueler.id)

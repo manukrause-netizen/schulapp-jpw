@@ -1,5 +1,7 @@
 import SwiftUI
 import QuickLook
+import PDFKit
+import UniformTypeIdentifiers
 
 /// Bereich „Zeugniserstellung“ im Modul Noten.
 struct ZeugnisErstellungView: View {
@@ -29,16 +31,21 @@ struct ZeugnisErstellungView: View {
                     HStack(spacing: 0) {
                         liste(k, art: a).frame(width: 240)
                         Divider()
-                        if let s = k.schuelerSortiert.first(where: { $0.id == auswahl }) {
-                            ZeugnisFormular(klasse: k, schueler: s, art: a)
-                                .id(s.id.uuidString + a.rawValue + k.id.uuidString)
-                        } else {
-                            ContentUnavailableView("Schüler wählen", systemImage: "doc.text",
-                                                   description: Text("Wähle links eine Schülerin oder einen Schüler."))
+                        Group {
+                            if let s = k.schuelerSortiert.first(where: { $0.id == auswahl }) {
+                                ZeugnisFormular(klasse: k, schueler: s, art: a)
+                                    .id(s.id.uuidString + a.rawValue + k.id.uuidString)
+                            } else {
+                                ContentUnavailableView("Schüler wählen", systemImage: "doc.text",
+                                                       description: Text("Wähle links eine Schülerin oder einen Schüler."))
+                            }
                         }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .quickLookPreview($vorschau)
             .sheet(isPresented: $vorgabenZeigen) { ZeugnisVorgabenView() }
         } else {
@@ -79,7 +86,7 @@ struct ZeugnisErstellungView: View {
                 let e = store.doc.zeugnisse.aktiv.first { $0.schueler == s.id && $0.art == a && $0.schuljahr == ZeugnisTermine.schuljahr }
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(s.nachname), \(s.vorname)")
+                        Text("\(s.nachname), \(s.vorname)").frame(maxWidth: .infinity, alignment: .leading)
                         if !s.kuerzel.isEmpty { Text(s.kuerzel.joined(separator: " ")).font(.caption2).foregroundStyle(.orange) }
                     }
                     Spacer()
@@ -109,6 +116,9 @@ struct ZeugnisFormular: View {
     @State private var vorschau: URL?
     @State private var agName = ""
     @State private var neuesFach = false
+    @AppStorage("v2.zeugnisVorschau") private var vorschauAn = true
+    @State private var vorschauDaten: Data?
+    @State private var vorschauTask: Task<Void, Never>?
 
     init(klasse: Klasse, schueler: Schueler, art: ZeugnisArt) {
         self.klasse = klasse
@@ -134,6 +144,7 @@ struct ZeugnisFormular: View {
         let rechnung = ZeugnisRechner.berechne(e, klasse: klasse, noten: n)
         let warn = ZeugnisPruefung.warnungen(e, texte: [inhalt.sozial, inhalt.lav, inhalt.engagement, inhalt.bemerkungen] + inhalt.faecher.map(\.text),
                                              noten: n, schueler: schueler, klasse: klasse)
+        HStack(spacing: 0) {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 kopf(inhalt)
@@ -148,15 +159,35 @@ struct ZeugnisFormular: View {
             }
             .padding()
             .frame(maxWidth: 900, alignment: .leading)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity)
+            if vorschauAn {
+                Divider()
+                VStack(spacing: 0) {
+                    HStack {
+                        Label("Vorschau", systemImage: "doc.richtext").font(.headline).foregroundStyle(.secondary)
+                        Spacer()
+                        Button { vorschauAn = false } label: { Image(systemName: "xmark.circle.fill") }
+                            .buttonStyle(.borderless).foregroundStyle(.secondary).help("Vorschau ausblenden")
+                    }
+                    .padding(8)
+                    PDFAnsicht(daten: vorschauDaten)
+                }
+                .frame(minWidth: 360, idealWidth: 520, maxWidth: 620)
+                .background(Color.gray.opacity(0.12))
+            }
         }
         .quickLookPreview($vorschau)
         .onAppear {
             let g = store.zeugnis(klasse: klasse.id, schueler: schueler.id, art: art)
             e = g
             geladen = g
+            vorschauErneuern(sofort: true)
         }
+        .onChange(of: vorschauAn) { _, an in if an { vorschauErneuern(sofort: true) } }
         .onChange(of: e) { _, neu in
+            vorschauErneuern(sofort: false)
             guard geladen != nil, neu != geladen else { return }
             speichern?.cancel()
             speichern = Task {
@@ -172,6 +203,20 @@ struct ZeugnisFormular: View {
         .sheet(isPresented: $neuesFach) { fachWahl() }
     }
 
+    /// Zeugnisvorschau beim Erstellen (kurz nach jeder Änderung neu gesetzt).
+    private func vorschauErneuern(sofort: Bool) {
+        guard vorschauAn else { return }
+        vorschauTask?.cancel()
+        vorschauTask = Task {
+            if !sofort { try? await Task.sleep(nanoseconds: 600_000_000) }
+            guard !Task.isCancelled else { return }
+            let inhalt = store.zeugnisInhalt(e, klasse: klasse, schueler: schueler)
+            if let url = ZeugnisPDF.pdf([inhalt], name: "Vorschau \(schueler.id.uuidString)") {
+                vorschauDaten = try? Data(contentsOf: url)
+            }
+        }
+    }
+
     // MARK: Kopf
 
     private func kopf(_ inhalt: ZeugnisInhalt) -> some View {
@@ -182,6 +227,8 @@ struct ZeugnisFormular: View {
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer()
+            Toggle(isOn: $vorschauAn) { Label("Vorschau", systemImage: "doc.richtext") }
+                .toggleStyle(.button)
             Toggle("Fertig", isOn: Binding(get: { e.fertig ?? false }, set: { e.fertig = $0 ? true : nil }))
                 .toggleStyle(.button)
             Menu {
@@ -209,12 +256,27 @@ struct ZeugnisFormular: View {
     // MARK: Bausteine
 
     private func stufe(_ tb: String) -> Binding<String?> {
-        Binding(get: { e.stufen[tb] }, set: { e.stufen[tb] = $0 })
+        Binding(get: { e.stufen[tb] }, set: {
+            e.stufen[tb] = $0
+            if var w = e.wahl { w[tb] = nil; e.wahl = w.isEmpty ? nil : w }
+        })
+    }
+
+    private func wahl(_ tb: String) -> Binding<String?> {
+        Binding(get: { e.wahl?[tb] }, set: { var w = e.wahl ?? [:]; w[tb] = $0; e.wahl = w })
+    }
+
+    private func zeile(_ titel: String, _ tb: String) -> some View {
+        StufenZeile(titel: titel, teilbereich: tb, auswahl: stufe(tb), wahl: wahl(tb), leg: leg,
+                    jahrgang: klasse.jahrgang, sprache: sprache, praesens: art.praesens)
+    }
+
+    private func feldText(_ feld: String) -> String {
+        store.zeugnisText(e, feld, sprache: sprache, jahrgang: klasse.jahrgang)
     }
 
     private func textBinding(_ feld: String) -> Binding<String> {
-        Binding(get: { e.text(feld, sprache: sprache, eigene: store.eigeneBausteine) },
-                set: { e.texte[feld] = $0 })
+        Binding(get: { feldText(feld) }, set: { e.texte[feld] = $0 })
     }
 
     private func textFeld(_ feld: String, platzhalter: String) -> some View {
@@ -229,7 +291,7 @@ struct ZeugnisFormular: View {
                 }
                 Spacer()
                 Button {
-                    Zwischenablage.kopiere(ZeugnisInhalt.absatz(e.text(feld, sprache: sprache, eigene: store.eigeneBausteine),
+                    Zwischenablage.kopiere(ZeugnisInhalt.absatz(feldText(feld),
                                                                        strich: store.zeugnisVorgaben.strichStrich))
                 } label: { Label("Kopieren", systemImage: "doc.on.doc") }
                     .font(.caption).buttonStyle(.borderless)
@@ -243,7 +305,7 @@ struct ZeugnisFormular: View {
             .sorted { $0.datum > $1.datum }
         return Karte(titel: titel, symbol: feld == "sozial" ? "person.2" : "brain.head.profile") {
             ForEach(teil) { t in
-                StufenZeile(titel: t.name, teilbereich: t.id, auswahl: stufe(t.id), leg: leg)
+                zeile(t.name, t.id)
             }
             if !beobachtungen.isEmpty {
                 DisclosureGroup("Beobachtungen aus dem Modul Schüler (\(beobachtungen.count))") {
@@ -257,7 +319,7 @@ struct ZeugnisFormular: View {
                     }
                 }
             }
-            textFeld(feld, platzhalter: "Stufen antippen oder selbst schreiben")
+            textFeld(feld, platzhalter: "Stufe antippen, Kommentar wählen oder selbst schreiben")
         }
     }
 
@@ -303,10 +365,10 @@ struct ZeugnisFormular: View {
             }
             if let ks = Bausteine.kompetenzen[f] {
                 ForEach(Array(ks.enumerated()), id: \.offset) { i, k in
-                    StufenZeile(titel: k, teilbereich: Bausteine.kompetenzID(f, i), auswahl: stufe(Bausteine.kompetenzID(f, i)), leg: false)
+                    zeile(k, Bausteine.kompetenzID(f, i))
                 }
             } else {
-                StufenZeile(titel: "Bemerkung", teilbereich: "f.alle", auswahl: stufe(Bausteine.fachID(f)), leg: false)
+                zeile("Bemerkung", Bausteine.fachID(f))
             }
             textFeld(Bausteine.fachID(f), platzhalter: "Text zum Fach (optional)")
             Divider()
@@ -345,6 +407,14 @@ struct ZeugnisFormular: View {
                 .lineLimit(1...8).textFieldStyle(.roundedBorder)
             HStack {
                 Menu {
+                    let edoop = store.edoopEngagement()
+                    if !edoop.isEmpty {
+                        Section("edoop") {
+                            ForEach(edoop) { k in
+                                Button(sprache.setze(k.text(art.praesens))) { anhaengen(k.text(art.praesens), an: \.engagement) }
+                            }
+                        }
+                    }
                     ForEach(Bausteine.engagement, id: \.0) { m in
                         Button(m.0) { anhaengen(art.praesens ? m.1 : m.2, an: \.engagement) }
                     }
@@ -481,12 +551,16 @@ struct ZeugnisFormular: View {
     }
 }
 
-/// Stufen 1–5b (bzw. Legende im LEG) für einen Teilbereich, dazu eigene Bausteine.
+/// Stufen 1–5b (bzw. Legende im LEG) für einen Teilbereich, darunter die Kommentare der Stufe zur Auswahl.
 struct StufenZeile: View {
     let titel: String
     let teilbereich: String
     @Binding var auswahl: String?
+    @Binding var wahl: String?
     let leg: Bool
+    let jahrgang: Int?
+    let sprache: ZeugnisSprache
+    let praesens: Bool
     @EnvironmentObject private var store: SyncStore
 
     private var stufen: [(String, String)] {
@@ -495,35 +569,89 @@ struct StufenZeile: View {
     }
 
     var body: some View {
-        let eigene = store.eigeneBausteine.filter { $0.teilbereich == teilbereich }
-        HStack(spacing: 6) {
-            Text(titel).font(.callout).frame(maxWidth: .infinity, alignment: .leading)
-            ForEach(stufen, id: \.0) { st, name in
-                Button {
-                    auswahl = auswahl == st ? nil : st
-                } label: {
-                    Text(name).font(.callout.monospacedDigit())
-                        .frame(minWidth: leg ? 74 : 30, minHeight: 28)
-                        .background(RoundedRectangle(cornerRadius: 7).fill(auswahl == st ? Color.accentColor : Color.secondary.opacity(0.12)))
-                        .foregroundStyle(auswahl == st ? Color.white : Color.primary)
-                }
-                .buttonStyle(.plain)
-                .help(leg ? name : "Stufe \(name)")
-            }
-            if !eigene.isEmpty {
-                Menu {
-                    ForEach(eigene) { b in
-                        Button(b.praesens) { auswahl = "e:" + b.id.uuidString }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text(titel).font(.callout.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
+                ForEach(stufen, id: \.0) { st, name in
+                    Button {
+                        auswahl = auswahl == st ? nil : st
+                    } label: {
+                        Text(name).font(.callout.monospacedDigit())
+                            .frame(minWidth: leg ? 74 : 30, minHeight: 28)
+                            .background(RoundedRectangle(cornerRadius: 7).fill(auswahl == st ? Color.accentColor : Color.secondary.opacity(0.12)))
+                            .foregroundStyle(auswahl == st ? Color.white : Color.primary)
                     }
-                } label: {
-                    Image(systemName: auswahl?.hasPrefix("e:") == true ? "person.crop.circle.fill" : "person.crop.circle")
+                    .buttonStyle(.plain)
+                    .help(leg ? name : "Stufe \(name)")
                 }
-                .menuStyle(.button).buttonStyle(.borderless).fixedSize()
-                .help("Eigene Bausteine")
+            }
+            if let st = auswahl {
+                let liste = store.kommentare(teilbereich, stufe: st, jahrgang: jahrgang)
+                let aktiv = liste.first { $0.id == wahl }?.id ?? liste.first?.id
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(liste) { k in
+                        Button {
+                            wahl = k.id
+                        } label: {
+                            HStack(alignment: .top, spacing: 8) {
+                                Image(systemName: k.id == aktiv ? "largecircle.fill.circle" : "circle")
+                                    .foregroundStyle(k.id == aktiv ? Color.accentColor : Color.secondary)
+                                Text(sprache.setze(k.text(praesens)))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .multilineTextAlignment(.leading)
+                                Text(k.quelle.rawValue).font(.caption2).foregroundStyle(.secondary)
+                            }
+                            .font(.callout)
+                            .padding(.vertical, 4).padding(.horizontal, 6)
+                            .background(RoundedRectangle(cornerRadius: 6).fill(k.id == aktiv ? Color.accentColor.opacity(0.1) : Color.clear))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.leading, 8)
             }
         }
+        .padding(.vertical, 2)
     }
 }
+
+/// Zeigt ein PDF (Zeugnisvorschau).
+#if os(iOS)
+struct PDFAnsicht: UIViewRepresentable {
+    let daten: Data?
+    func makeUIView(context: Context) -> PDFView {
+        let v = PDFView()
+        v.autoScales = true
+        v.displayMode = .singlePageContinuous
+        return v
+    }
+    func updateUIView(_ v: PDFView, context: Context) {
+        guard let daten, daten != context.coordinator.letzte else { return }
+        context.coordinator.letzte = daten
+        v.document = PDFDocument(data: daten)
+    }
+    func makeCoordinator() -> Merker { Merker() }
+    final class Merker { var letzte: Data? }
+}
+#else
+struct PDFAnsicht: NSViewRepresentable {
+    let daten: Data?
+    func makeNSView(context: Context) -> PDFView {
+        let v = PDFView()
+        v.autoScales = true
+        v.displayMode = .singlePageContinuous
+        return v
+    }
+    func updateNSView(_ v: PDFView, context: Context) {
+        guard let daten, daten != context.coordinator.letzte else { return }
+        context.coordinator.letzte = daten
+        v.document = PDFDocument(data: daten)
+    }
+    func makeCoordinator() -> Merker { Merker() }
+    final class Merker { var letzte: Data? }
+}
+#endif
 
 // MARK: - Vorgaben und eigene Bausteine
 
@@ -532,6 +660,8 @@ struct ZeugnisVorgabenView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var v = ZeugnisVorgaben()
     @State private var bearbeiten: ZeugnisBaustein?
+    @State private var edoopImport = false
+    @State private var edoopFehler: String?
 
     var body: some View {
         NavigationStack {
@@ -550,6 +680,17 @@ struct ZeugnisVorgabenView: View {
                     }
                 } header: { Text("Zeugnisdatum") } footer: {
                     Text("Zwischenzeugnis: letzter Unterrichtstag der 2. vollen Unterrichtswoche im Februar (19.02.2027). Jahreszeugnis: letzter Unterrichtstag (30.07.2027).")
+                }
+                Section {
+                    if let k = store.edoopKatalog {
+                        LabeledContent("Geladen", value: "\(k.bereiche.count) Bereiche" + (k.stand.map { ", Stand \($0)" } ?? ""))
+                    } else {
+                        Text("Noch keine edoop-Bausteine geladen.").foregroundStyle(.secondary)
+                    }
+                    Button("Datei „edoop-bausteine.json“ wählen …") { edoopImport = true }
+                    if let f = edoopFehler { Text(f).foregroundStyle(.red).font(.caption) }
+                } header: { Text("edoop-Bausteine") } footer: {
+                    Text("Die Datei liegt im SchulApp-Ordner im ByCS-Drive und wird von dort auf allen Geräten geladen. Sie gehört nicht ins öffentliche Repository.")
                 }
                 Section {
                     Toggle("Nach jedem Absatz „-/-“", isOn: $v.strichStrich)
@@ -583,6 +724,13 @@ struct ZeugnisVorgabenView: View {
             }
             .onAppear { v = store.zeugnisVorgaben }
             .sheet(item: $bearbeiten) { b in BausteinBearbeiten(b: b) }
+            .fileImporter(isPresented: $edoopImport, allowedContentTypes: [.json]) { r in
+                guard case .success(let url) = r else { return }
+                Task {
+                    do { try await store.edoopImportieren(url); edoopFehler = nil }
+                    catch { edoopFehler = "Datei nicht lesbar: \(error.localizedDescription)" }
+                }
+            }
         }
         .frame(minWidth: 520, minHeight: 560)
     }

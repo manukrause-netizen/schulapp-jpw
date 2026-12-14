@@ -59,6 +59,8 @@ struct ZeugnisEintrag: SyncRecord {
     var art: ZeugnisArt
     /// Teilbereich-ID → Stufe „1“…„5b“ oder „e:<UUID>“ (eigener Baustein).
     var stufen: [String: String] = [:]
+    /// Teilbereich-ID → gewählter Kommentar (Kommentar.id).
+    var wahl: [String: String]? = nil
     /// Feld-ID → von Hand geänderter Text (sonst wird der Text aus den Bausteinen erzeugt).
     var texte: [String: String] = [:]
     /// Fach → „1“…„6“, „i. L.“ oder „–“ (keine Note).
@@ -275,7 +277,8 @@ enum Bausteine {
     static let kompetenzen: [String: [String]] = [
         "Deutsch": ["Sprechen und Zuhören", "Lesen – mit Texten und weiteren Medien umgehen", "Schreiben", "Sprachgebrauch"],
         "Mathematik": ["Zahlen und Operationen", "Sachaufgaben", "Größen und Messen", "Raum und Form", "Funktionaler Zusammenhang", "Daten und Zufall"],
-        "Englisch": ["Wortschatz und dessen Anwendung in Sprache und Schrift", "Aussprache und Intonation", "Grammatik", "Hörverstehen", "Schreiben"]
+        "Englisch": ["Wortschatz und dessen Anwendung in Sprache und Schrift", "Aussprache und Intonation", "Grammatik", "Hörverstehen", "Schreiben"],
+        "Deutsch als Zweitsprache": ["Sprechen und Zuhören", "Lesen – mit Texten und weiteren Medien umgehen", "Schreiben", "Sprachgebrauch"]
     ]
 
     /// Kurzform für den Fließtext.
@@ -503,49 +506,251 @@ struct ZeugnisSprache {
 
 extension ZeugnisEintrag {
     var praesens: Bool { art.praesens }
+    func istGeaendert(_ feld: String) -> Bool { texte[feld] != nil }
+}
 
-    /// Gewählter Baustein eines Teilbereichs.
-    func baustein(_ tb: String, katalog: [String: (String, String)], eigene: [ZeugnisBaustein]) -> String? {
-        guard let st = stufen[tb] else { return nil }
-        if st.hasPrefix("e:"), let b = eigene.first(where: { $0.id.uuidString == st.dropFirst(2) }) {
-            return b.text(praesens: praesens)
-        }
-        guard let k = katalog[st] else { return nil }
-        return praesens ? k.0 : k.1
+// MARK: - Kommentare zur Auswahl (edoop-Bausteine, Standard, eigene)
+
+/// Ein auswählbarer Kommentar für eine Stufe eines Teilbereichs.
+struct Kommentar: Identifiable, Hashable {
+    enum Quelle: String { case edoop = "edoop", standard = "Standard", eigen = "Eigener" }
+    let id: String
+    let praesens: String
+    let praeteritum: String
+    let quelle: Quelle
+    func text(_ p: Bool) -> String { p || praeteritum.isEmpty ? praesens : praeteritum }
+}
+
+/// Zeugnisbausteine aus edoop (Datei „edoop-bausteine.json“ im SchulApp-Ordner, nicht im Repository).
+struct EdoopKatalog: Codable {
+    struct Eintrag: Codable {
+        let v: Int
+        let pos: Int?
+        let p: String
+        let t: String
+        let jg: [Int]?
+    }
+    var quelle: String?
+    var stand: String?
+    var bereiche: [String: [Eintrag]]
+
+    static let dateiname = "edoop-bausteine.json"
+
+    /// edoop-Platzhalter: „?“ und „?n“ = Name im Nominativ, „?d“ = Dativ.
+    static func umwandeln(_ s: String) -> String {
+        var t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        t = t.replacingOccurrences(of: "?d", with: "[D]")
+        t = t.replacingOccurrences(of: "?n", with: "[N]")
+        t = t.replacingOccurrences(of: "?", with: "[N]")
+        if let l = t.last, !".!".contains(l) { t += "." }
+        return t
     }
 
-    /// Rohtext (mit Platzhaltern) aus den gewählten Bausteinen.
-    func rohtext(_ feld: String, eigene: [ZeugnisBaustein]) -> String {
+    /// edoop kennt die Werte 1–5; 5 steht für 5a und 5b.
+    static func passt(_ v: Int, stufe: String) -> Bool {
+        v <= 4 ? stufe == String(v) : (stufe == "5a" || stufe == "5b")
+    }
+
+    static func fach(_ f: String) -> String {
+        switch f {
+        case "Katholische Religionslehre": return "Religionslehre (RK)"
+        case "Evangelische Religionslehre": return "Religionslehre (EV)"
+        case "Orthodoxe Religionslehre": return "Religionslehre (Orth.)"
+        case "Islamischer Unterricht": return "Religionslehre (IU)"
+        case "Geschichte/Politik/Geographie": return "Geschichte / Politik / Geographie"
+        default: return f
+        }
+    }
+
+    /// Name des edoop-Bereichs zu einem Teilbereich der App.
+    static func bereich(_ tb: String) -> String? {
+        if let t = Bausteine.sozial.first(where: { $0.id == tb }) { return "Sozialverhalten / " + t.name }
+        if let t = Bausteine.lernArbeit.first(where: { $0.id == tb }) { return "Lern- und Arbeitsverhalten / " + t.name }
+        if tb == "engagement" { return "Zusätzliches Engagement" }
+        if tb.hasPrefix("k.") {
+            let teile = tb.dropFirst(2).split(separator: ".")
+            guard teile.count == 2, let i = Int(teile[1]), let ks = Bausteine.kompetenzen[String(teile[0])], ks.indices.contains(i) else { return nil }
+            return fach(String(teile[0])) + " / " + ks[i].replacingOccurrences(of: "–", with: "-")
+        }
+        if tb.hasPrefix("f.") { return fach(String(tb.dropFirst(2))) + " / Bemerkungen" }
+        return nil
+    }
+}
+
+extension Bausteine {
+    /// Eingebaute Kommentare für eine Stufe (je Teilbereich zwei Varianten).
+    static func standard(_ tb: String, stufe: String) -> [(String, String)] {
+        if let t = (sozial + lernArbeit).first(where: { $0.id == tb }) {
+            return [t.bausteine[stufe], zusatz[tb]?[stufe]].compactMap { $0 }
+        }
+        if tb.hasPrefix("k.") {
+            let teile = tb.dropFirst(2).split(separator: ".")
+            guard teile.count == 2, let i = Int(teile[1]), let ks = kompetenzen[String(teile[0])], ks.indices.contains(i) else { return [] }
+            let k = "„\(kurz(ks[i]))“"
+            return [kompetenzSatz[stufe], kompetenzSatz2[stufe]].compactMap { $0 }
+                .map { ($0.0.replacingOccurrences(of: "{K}", with: k), $0.1.replacingOccurrences(of: "{K}", with: k)) }
+        }
+        if tb.hasPrefix("f.") {
+            let f = Zeugnis.fachName(String(tb.dropFirst(2)))
+            return [fachSatz[stufe], fachSatz2[stufe]].compactMap { $0 }
+                .map { ($0.0.replacingOccurrences(of: "{F}", with: f), $0.1.replacingOccurrences(of: "{F}", with: f)) }
+        }
+        return []
+    }
+
+    /// Teilbereich, unter dem eigene Bausteine gespeichert sind.
+    static func eigenerBereich(_ tb: String) -> String { tb.hasPrefix("f.") ? "f.alle" : tb }
+
+    static let zusatz: [String: [String: (String, String)]] = [
+        "sv.verantwortung": [
+            "1": ("[N] übernimmt gerne Aufgaben für die Klassengemeinschaft und erledigt sie stets äußerst zuverlässig.", "[N] übernahm gerne Aufgaben für die Klassengemeinschaft und erledigte sie stets äußerst zuverlässig."),
+            "2": ("[N] übernimmt bereitwillig Aufgaben für die Klasse und erledigt sie zuverlässig.", "[N] übernahm bereitwillig Aufgaben für die Klasse und erledigte sie zuverlässig."),
+            "3": ("[N] übernimmt Aufgaben für die Klasse, wenn [er] darum gebeten wird.", "[N] übernahm Aufgaben für die Klasse, wenn [er] darum gebeten wurde."),
+            "4": ("[N] übernimmt nur selten Verantwortung für gemeinsame Aufgaben.", "[N] übernahm nur selten Verantwortung für gemeinsame Aufgaben."),
+            "5a": ("[D] gelingt es kaum, Verantwortung für gemeinsame Aufgaben zu übernehmen.", "[D] gelang es kaum, Verantwortung für gemeinsame Aufgaben zu übernehmen."),
+            "5b": ("[N] übernimmt bisher keine Verantwortung für gemeinsame Aufgaben; klare Zuständigkeiten in der Klasse werden empfohlen.", "[N] übernahm bisher keine Verantwortung für gemeinsame Aufgaben; klare Zuständigkeiten in der Klasse wurden empfohlen.")
+        ],
+        "sv.kooperation": [
+            "1": ("[N] unterstützt Mitschülerinnen und Mitschüler bei Gruppenarbeiten stets hilfsbereit und rücksichtsvoll.", "[N] unterstützte Mitschülerinnen und Mitschüler bei Gruppenarbeiten stets hilfsbereit und rücksichtsvoll."),
+            "2": ("[N] arbeitet bereitwillig mit wechselnden Partnern zusammen.", "[N] arbeitete bereitwillig mit wechselnden Partnern zusammen."),
+            "3": ("[N] arbeitet mit vertrauten Mitschülerinnen und Mitschülern gut zusammen.", "[N] arbeitete mit vertrauten Mitschülerinnen und Mitschülern gut zusammen."),
+            "4": ("[N] arbeitet in Gruppen nur zeitweise mit und überlässt anderen oft die Arbeit.", "[N] arbeitete in Gruppen nur zeitweise mit und überließ anderen oft die Arbeit."),
+            "5a": ("[N] arbeitet in Gruppen kaum mit.", "[N] arbeitete in Gruppen kaum mit."),
+            "5b": ("[N] arbeitet bisher nicht mit anderen zusammen; Partnerarbeit mit festen Aufgaben wird empfohlen.", "[N] arbeitete bisher nicht mit anderen zusammen; Partnerarbeit mit festen Aufgaben wurde empfohlen.")
+        ],
+        "sv.kommunikation": [
+            "1": ("[N] bringt sich stets mit durchdachten Beiträgen in Gespräche ein und geht respektvoll auf andere ein.", "[N] brachte sich stets mit durchdachten Beiträgen in Gespräche ein und ging respektvoll auf andere ein."),
+            "2": ("[N] äußert sich sachlich und geht auf Beiträge anderer ein.", "[N] äußerte sich sachlich und ging auf Beiträge anderer ein."),
+            "3": ("[N] beteiligt sich an Gesprächen und hört anderen meist zu.", "[N] beteiligte sich an Gesprächen und hörte anderen meist zu."),
+            "4": ("[N] beteiligt sich selten an Gesprächen und hört anderen nicht immer zu.", "[N] beteiligte sich selten an Gesprächen und hörte anderen nicht immer zu."),
+            "5a": ("[N] beteiligt sich kaum an Gesprächen.", "[N] beteiligte sich kaum an Gesprächen."),
+            "5b": ("[N] beteiligt sich nicht an Gesprächen; das gemeinsame Üben von Gesprächsregeln wird empfohlen.", "[N] beteiligte sich nicht an Gesprächen; das gemeinsame Üben von Gesprächsregeln wurde empfohlen.")
+        ],
+        "sv.konflikt": [
+            "1": ("[N] geht mit Kritik stets offen um und trägt zu einem guten Klassenklima bei.", "[N] ging mit Kritik stets offen um und trug zu einem guten Klassenklima bei."),
+            "2": ("[N] bleibt in Streitsituationen ruhig und sucht das Gespräch.", "[N] blieb in Streitsituationen ruhig und suchte das Gespräch."),
+            "3": ("[N] lässt sich bei Konflikten meist auf eine gemeinsame Lösung ein.", "[N] ließ sich bei Konflikten meist auf eine gemeinsame Lösung ein."),
+            "4": ("[N] findet bei Konflikten nicht immer angemessene Lösungen.", "[N] fand bei Konflikten nicht immer angemessene Lösungen."),
+            "5a": ("[D] fällt es schwer, Konflikte ohne Hilfe zu lösen.", "[D] fiel es schwer, Konflikte ohne Hilfe zu lösen."),
+            "5b": ("[N] löst Konflikte bisher nicht friedlich; Gespräche mit der Streitschlichtung werden empfohlen.", "[N] löste Konflikte bisher nicht friedlich; Gespräche mit der Streitschlichtung wurden empfohlen.")
+        ],
+        "lav.interesse": [
+            "1": ("[N] verfolgt den Unterricht mit großem Interesse und hoher Lernbereitschaft.", "[N] verfolgte den Unterricht mit großem Interesse und hoher Lernbereitschaft."),
+            "2": ("[N] zeigt Interesse am Unterricht und arbeitet bereitwillig mit.", "[N] zeigte Interesse am Unterricht und arbeitete bereitwillig mit."),
+            "3": ("[N] arbeitet im Unterricht im Allgemeinen mit.", "[N] arbeitete im Unterricht im Allgemeinen mit."),
+            "4": ("[N] zeigt wechselndes Interesse am Unterricht.", "[N] zeigte wechselndes Interesse am Unterricht."),
+            "5a": ("[N] zeigt kaum Interesse am Unterricht.", "[N] zeigte kaum Interesse am Unterricht."),
+            "5b": ("[N] zeigt bisher kein Interesse am Unterricht; regelmäßige Rückmeldegespräche werden empfohlen.", "[N] zeigte bisher kein Interesse am Unterricht; regelmäßige Rückmeldegespräche wurden empfohlen.")
+        ],
+        "lav.konzentration": [
+            "1": ("[N] arbeitet stets zielstrebig und ausdauernd, auch bei schwierigen Aufgaben.", "[N] arbeitete stets zielstrebig und ausdauernd, auch bei schwierigen Aufgaben."),
+            "2": ("[N] arbeitet ausdauernd und lässt sich kaum ablenken.", "[N] arbeitete ausdauernd und ließ sich kaum ablenken."),
+            "3": ("[N] arbeitet überwiegend konzentriert.", "[N] arbeitete überwiegend konzentriert."),
+            "4": ("[N] braucht häufig Erinnerungen, um bei der Sache zu bleiben.", "[N] brauchte häufig Erinnerungen, um bei der Sache zu bleiben."),
+            "5a": ("[N] arbeitet nur kurze Zeit konzentriert.", "[N] arbeitete nur kurze Zeit konzentriert."),
+            "5b": ("[N] kann sich bisher nicht auf Aufgaben konzentrieren; kurze, klar begrenzte Arbeitsaufträge werden empfohlen.", "[N] konnte sich bisher nicht auf Aufgaben konzentrieren; kurze, klar begrenzte Arbeitsaufträge wurden empfohlen.")
+        ],
+        "lav.organisation": [
+            "1": ("[N] arbeitet äußerst sorgfältig und gut organisiert.", "[N] arbeitete äußerst sorgfältig und gut organisiert."),
+            "2": ("[N] hat Arbeitsmaterial vollständig dabei und führt Hefte ordentlich.", "[N] hatte Arbeitsmaterial vollständig dabei und führte Hefte ordentlich."),
+            "3": ("[N] hat Arbeitsmaterial meist dabei.", "[N] hatte Arbeitsmaterial meist dabei."),
+            "4": ("[N] hat Arbeitsmaterial nicht immer vollständig dabei.", "[N] hatte Arbeitsmaterial nicht immer vollständig dabei."),
+            "5a": ("[N] hat Arbeitsmaterial und Hausaufgaben kaum vollständig.", "[N] hatte Arbeitsmaterial und Hausaufgaben kaum vollständig."),
+            "5b": ("[N] erledigt Hausaufgaben bisher nicht; eine tägliche Kontrolle wird empfohlen.", "[N] erledigte Hausaufgaben bisher nicht; eine tägliche Kontrolle wurde empfohlen.")
+        ],
+        "lav.reflexion": [
+            "1": ("[N] beurteilt eigene Arbeitsergebnisse kritisch und zieht daraus sinnvolle Schlüsse.", "[N] beurteilte eigene Arbeitsergebnisse kritisch und zog daraus sinnvolle Schlüsse."),
+            "2": ("[N] schätzt eigene Arbeitsergebnisse zutreffend ein.", "[N] schätzte eigene Arbeitsergebnisse zutreffend ein."),
+            "3": ("[N] beurteilt eigene Arbeitsergebnisse im Allgemeinen angemessen.", "[N] beurteilte eigene Arbeitsergebnisse im Allgemeinen angemessen."),
+            "4": ("[D] gelingt es nur teilweise, eigene Arbeitsergebnisse einzuschätzen.", "[D] gelang es nur teilweise, eigene Arbeitsergebnisse einzuschätzen."),
+            "5a": ("[N] schätzt eigene Leistungen kaum zutreffend ein.", "[N] schätzte eigene Leistungen kaum zutreffend ein."),
+            "5b": ("[N] kann eigene Leistungen bisher nicht einschätzen; gemeinsame Rückblicke auf Arbeitsergebnisse werden empfohlen.", "[N] konnte eigene Leistungen bisher nicht einschätzen; gemeinsame Rückblicke auf Arbeitsergebnisse wurden empfohlen.")
+        ]
+    ]
+
+    static let kompetenzSatz2: [String: (String, String)] = [
+        "1": ("Im Bereich {K} arbeitet [N] stets sehr sicher und selbstständig.", "Im Bereich {K} arbeitete [N] stets sehr sicher und selbstständig."),
+        "2": ("Im Bereich {K} löst [N] Aufgaben sicher und sorgfältig.", "Im Bereich {K} löste [N] Aufgaben sicher und sorgfältig."),
+        "3": ("Im Bereich {K} löst [N] Aufgaben im Allgemeinen richtig.", "Im Bereich {K} löste [N] Aufgaben im Allgemeinen richtig."),
+        "4": ("Im Bereich {K} braucht [N] häufig Unterstützung.", "Im Bereich {K} brauchte [N] häufig Unterstützung."),
+        "5a": ("Im Bereich {K} gelingen [D] Aufgaben nur mit intensiver Unterstützung.", "Im Bereich {K} gelangen [D] Aufgaben nur mit intensiver Unterstützung."),
+        "5b": ("Im Bereich {K} gelingen [D] Aufgaben bisher nicht; gezielte Förderung wird empfohlen.", "Im Bereich {K} gelangen [D] Aufgaben bisher nicht; gezielte Förderung wurde empfohlen.")
+    ]
+
+    static let fachSatz2: [String: (String, String)] = [
+        "1": ("Im Fach {F} bringt sich [N] stets mit sehr guten Beiträgen ein.", "Im Fach {F} brachte sich [N] stets mit sehr guten Beiträgen ein."),
+        "2": ("Im Fach {F} arbeitet [N] zuverlässig und sorgfältig mit.", "Im Fach {F} arbeitete [N] zuverlässig und sorgfältig mit."),
+        "3": ("Im Fach {F} beteiligt sich [N] im Allgemeinen am Unterricht.", "Im Fach {F} beteiligte sich [N] im Allgemeinen am Unterricht."),
+        "4": ("Im Fach {F} beteiligt sich [N] wechselhaft am Unterricht.", "Im Fach {F} beteiligte sich [N] wechselhaft am Unterricht."),
+        "5a": ("Im Fach {F} beteiligt sich [N] kaum am Unterricht.", "Im Fach {F} beteiligte sich [N] kaum am Unterricht."),
+        "5b": ("Im Fach {F} beteiligt sich [N] bisher nicht am Unterricht; gezielte Förderung wird empfohlen.", "Im Fach {F} beteiligte sich [N] bisher nicht am Unterricht; gezielte Förderung wurde empfohlen.")
+    ]
+}
+
+extension SyncStore {
+    /// Alle Kommentare für Teilbereich und Stufe: zuerst edoop (passende Jahrgangsstufe), dann Standard, dann eigene.
+    func kommentare(_ tb: String, stufe: String, jahrgang: Int?) -> [Kommentar] {
+        var k: [Kommentar] = []
+        if let name = EdoopKatalog.bereich(tb), let eintraege = edoopKatalog?.bereiche[name] {
+            let passend = eintraege.filter { EdoopKatalog.passt($0.v, stufe: stufe) }
+            let jg = passend.filter { e in jahrgang.map { (e.jg ?? []).contains($0) } ?? true }
+            for e in (jg.isEmpty ? passend : jg) {
+                let p = EdoopKatalog.umwandeln(e.p), t = EdoopKatalog.umwandeln(e.t)
+                if !k.contains(where: { $0.praesens == p }) { k.append(Kommentar(id: "edoop:" + p, praesens: p, praeteritum: t, quelle: .edoop)) }
+            }
+        }
+        for (i, s) in Bausteine.standard(tb, stufe: stufe).enumerated() {
+            k.append(Kommentar(id: "std:\(i)", praesens: s.0, praeteritum: s.1, quelle: .standard))
+        }
+        let bereich = Bausteine.eigenerBereich(tb)
+        for b in eigeneBausteine where b.teilbereich == bereich && b.stufe == stufe {
+            let f = tb.hasPrefix("f.") ? Zeugnis.fachName(String(tb.dropFirst(2))) : ""
+            k.append(Kommentar(id: "e:" + b.id.uuidString, praesens: b.praesens.replacingOccurrences(of: "{F}", with: f),
+                               praeteritum: b.praeteritum.replacingOccurrences(of: "{F}", with: f), quelle: .eigen))
+        }
+        return k
+    }
+
+    /// Kommentare für „Zusätzliches Engagement“ aus edoop.
+    func edoopEngagement() -> [Kommentar] {
+        guard let e = edoopKatalog?.bereiche["Zusätzliches Engagement"] else { return [] }
+        var k: [Kommentar] = []
+        for x in e {
+            let p = EdoopKatalog.umwandeln(x.p)
+            if !k.contains(where: { $0.praesens == p }) { k.append(Kommentar(id: "edoop:" + p, praesens: p, praeteritum: EdoopKatalog.umwandeln(x.t), quelle: .edoop)) }
+        }
+        return k
+    }
+
+    /// Gewählter Kommentar eines Teilbereichs (ohne Auswahl der erste der Stufe).
+    func gewaehlt(_ e: ZeugnisEintrag, _ tb: String, jahrgang: Int?) -> Kommentar? {
+        guard let st = e.stufen[tb], Bausteine.stufen.contains(st) else { return nil }
+        let k = kommentare(tb, stufe: st, jahrgang: jahrgang)
+        return k.first { $0.id == e.wahl?[tb] } ?? k.first
+    }
+
+    /// Rohtext (mit Platzhaltern) eines Feldes aus den gewählten Kommentaren.
+    func rohtext(_ e: ZeugnisEintrag, _ feld: String, jahrgang: Int?) -> String {
+        func satz(_ tb: String) -> String? { gewaehlt(e, tb, jahrgang: jahrgang)?.text(e.praesens) }
         switch feld {
-        case "sozial":
-            return Bausteine.sozial.compactMap { baustein($0.id, katalog: $0.bausteine, eigene: eigene) }.joined(separator: " ")
-        case "lav":
-            return Bausteine.lernArbeit.compactMap { baustein($0.id, katalog: $0.bausteine, eigene: eigene) }.joined(separator: " ")
+        case "sozial": return Bausteine.sozial.compactMap { satz($0.id) }.joined(separator: " ")
+        case "lav": return Bausteine.lernArbeit.compactMap { satz($0.id) }.joined(separator: " ")
         default:
             guard feld.hasPrefix("f.") else { return "" }
             let fach = String(feld.dropFirst(2))
             var saetze: [String] = []
             if let ks = Bausteine.kompetenzen[fach] {
-                for (i, k) in ks.enumerated() {
-                    if let s = baustein(Bausteine.kompetenzID(fach, i), katalog: Bausteine.kompetenzSatz, eigene: eigene) {
-                        saetze.append(s.replacingOccurrences(of: "{K}", with: "„\(Bausteine.kurz(k))“"))
-                    }
-                }
+                for i in ks.indices { if let s = satz(Bausteine.kompetenzID(fach, i)) { saetze.append(s) } }
             }
-            if let s = baustein(feld, katalog: Bausteine.fachSatz, eigene: eigene) {
-                saetze.append(s.replacingOccurrences(of: "{F}", with: Zeugnis.fachName(fach)))
-            }
+            if let s = satz(feld) { saetze.append(s) }
             return saetze.joined(separator: " ")
         }
     }
 
-    /// Fertiger Text eines Feldes (von Hand geändert oder aus Bausteinen).
-    func text(_ feld: String, sprache: ZeugnisSprache, eigene: [ZeugnisBaustein]) -> String {
-        if let t = texte[feld] { return t }
-        return sprache.setze(rohtext(feld, eigene: eigene))
+    /// Fertiger Text eines Feldes: von Hand geändert oder aus den Kommentaren, mit wechselnder Bezeichnung.
+    func zeugnisText(_ e: ZeugnisEintrag, _ feld: String, sprache: ZeugnisSprache, jahrgang: Int?) -> String {
+        e.texte[feld] ?? sprache.setze(rohtext(e, feld, jahrgang: jahrgang))
     }
-
-    func istGeaendert(_ feld: String) -> Bool { texte[feld] != nil }
 }
 
 // MARK: - Fächer und Noten

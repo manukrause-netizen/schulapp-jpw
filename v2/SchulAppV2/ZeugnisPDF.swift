@@ -77,7 +77,6 @@ extension SyncStore {
     func zeugnisInhalt(_ e: ZeugnisEintrag, klasse k: Klasse, schueler s: Schueler) -> ZeugnisInhalt {
         let v = zeugnisVorgaben
         let sprache = ZeugnisSprache(s)
-        let eigene = eigeneBausteine
         let jg = k.jahrgang
         let titel: String
         switch e.art {
@@ -89,7 +88,7 @@ extension SyncStore {
         let faecher = zeugnisFaecher(e).compactMap { f -> ZeugnisInhalt.Fach? in
             let note = zeugnisNote(e, fach: f, klasse: k, schueler: s) ?? ""
             return ZeugnisInhalt.Fach(name: Zeugnis.fachName(f), note: note,
-                                      text: e.text(Bausteine.fachID(f), sprache: sprache, eigene: eigene))
+                                      text: zeugnisText(e, Bausteine.fachID(f), sprache: sprache, jahrgang: jg))
         }
         var bem = e.bemerkungen
         if let p = e.projektNote, (jg ?? 0) >= 9, !k.istMZug, e.art != .zwischen {
@@ -101,8 +100,8 @@ extension SyncStore {
             untertitel: k.istMZug ? "Mittlere-Reife-Zug" : nil,
             schuljahr: e.schuljahr, name: "\(s.vorname) \(s.nachname)",
             geboren: s.geburtsdatum.map { $0.formatted(df) }, klasse: k.name, jahrgang: jg,
-            sozial: e.text("sozial", sprache: sprache, eigene: eigene),
-            lav: e.text("lav", sprache: sprache, eigene: eigene),
+            sozial: zeugnisText(e, "sozial", sprache: sprache, jahrgang: jg),
+            lav: zeugnisText(e, "lav", sprache: sprache, jahrgang: jg),
             faecher: faecher,
             engagement: e.engagement, bemerkungen: bem,
             gefaehrdung: (e.art == .zwischen || e.art == .leg) ? e.gefaehrdung?.satz(jahrgang: jg) : nil,
