@@ -98,7 +98,14 @@ struct HeuteView: View {
         }
     }
 
-    private func groesse(_ k: KarteTyp) -> KachelGroesse { spalten(k) == 2 ? .gross : .hoch }
+    /// Kompakte Darstellung wie in Widgets (Wunsch Manu 14.12.): wenige Einträge, Termine nur heute,
+    /// Schülerbeobachtung mit Klassen- und Schülerauswahl als Dropdown. Gilt auf iPad und Mac.
+    private func groesse(_ k: KarteTyp) -> KachelGroesse {
+        switch k {
+        case .stunden, .hausaufgaben: return .breit
+        default: return .klein
+        }
+    }
 
     private static let de = Locale(identifier: "de_DE")
 
@@ -604,9 +611,13 @@ struct OhneTitelleiste: ViewModifier {
         #if os(iOS)
         content.toolbar(.hidden, for: .navigationBar)
         #else
-        content
-            .toolbar(removing: .title)
-            .toolbarBackground(.hidden, for: .windowToolbar)
+        if #available(macOS 15.0, *) {
+            content
+                .toolbar(removing: .title)
+                .toolbarBackground(.hidden, for: .windowToolbar)
+        } else {
+            content.toolbarBackground(.hidden, for: .windowToolbar)
+        }
         #endif
     }
 }
