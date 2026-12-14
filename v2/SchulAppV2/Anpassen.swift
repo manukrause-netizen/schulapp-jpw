@@ -11,6 +11,8 @@ struct ReihenfolgeAnpassen: View {
     @State var aus: Set<String>
     /// Zusätzlicher Bereich oben (z. B. Schriftgröße in den Eigenschaften).
     var zusatz: AnyView? = nil
+    /// Was „Standard wiederherstellen“ ausblendet.
+    var standardAus: Set<String> = []
     let speichern: ([String], [String]) -> Void
 
     /// Gespeicherte Reihenfolge mit neuen Einträgen am Ende.
@@ -54,7 +56,7 @@ struct ReihenfolgeAnpassen: View {
                 Section {
                     Button("Standard wiederherstellen") {
                         reihenfolge = eintraege.map(\.id)
-                        aus = []
+                        aus = standardAus
                     }
                 }
             }

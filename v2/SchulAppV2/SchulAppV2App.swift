@@ -55,7 +55,9 @@ struct SchulAppV2App: App {
     }
 }
 
-/// Seitenleiste wie in Apples Apps. Belehrungen und Direktlinks folgen.
+/// Seitenleiste wie in Apples Apps. `Item` ist das zentrale Modul-Register:
+/// ein neues Modul hier eintragen, dann erscheint es in der Seitenleiste, in den Eigenschaften
+/// und als Kachel unter „Heute anpassen“.
 struct RootView: View {
     enum Item: String, CaseIterable, Identifiable {
         case heute = "Heute", unterricht = "Unterricht", schueler = "Schüler", noten = "Noten", hausaufgaben = "Hausaufgaben",
@@ -80,6 +82,8 @@ struct RootView: View {
         }
         static let module: [Item] = [.heute, .unterricht, .schueler, .noten, .hausaufgaben, .proben, .listen, .kalender, .belehrungen, .drive]
         static let einstellungen: [Item] = [.klassen, .sync]
+        /// Module mit eigener Inhaltskachel auf „Heute“ (bekommen keine zusätzliche Modulkachel).
+        static let mitHeuteKarte: Set<Item> = [.heute, .hausaufgaben, .proben, .kalender]
     }
 
     @EnvironmentObject private var store: SyncStore

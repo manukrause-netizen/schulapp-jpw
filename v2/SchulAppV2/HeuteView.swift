@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Startseite: Tag, Countdown bis zu den Ferien, Stunden, fällige Hausaufgaben, Proben, Termine und To-dos.
+/// Startseite aus gleich großen Kacheln: Tag mit Countdown und nächster Stunde, Stunden und Aufsichten,
+/// Hausaufgaben heute, schnelle Schülerbeobachtung, Proben, Termine, To-dos und auf Wunsch Modulkacheln.
 struct HeuteView: View {
     @EnvironmentObject private var store: SyncStore
     @EnvironmentObject private var abo: KalenderAbo
@@ -10,13 +11,16 @@ struct HeuteView: View {
     @State private var jetzt = Date()
     @State private var anpassen = false
 
+    /// Inhaltskacheln. Dazu kommt für jedes Modul aus dem Modul-Register (RootView.Item.module)
+    /// ohne eigene Inhaltskachel eine Modulkachel, neue Module erscheinen also automatisch unter „Anpassen“.
     enum KarteTyp: String, CaseIterable {
-        case tag, stunden, hausaufgaben, proben, termine, todo
+        case tag, stunden, hausaufgaben, beobachtung, proben, termine, todo
         var name: String {
             switch self {
             case .tag: return "Datum und Countdown"
             case .stunden: return "Stunden heute"
-            case .hausaufgaben: return "Hausaufgaben"
+            case .hausaufgaben: return "Hausaufgaben heute"
+            case .beobachtung: return "Schnelle Schülerbeobachtung"
             case .proben: return "Proben"
             case .termine: return "Termine heute"
             case .todo: return "To-dos"
@@ -27,30 +31,112 @@ struct HeuteView: View {
             case .tag: return "hourglass"
             case .stunden: return "clock"
             case .hausaufgaben: return "pencil.and.list.clipboard"
+            case .beobachtung: return "eye"
             case .proben: return "doc.text.magnifyingglass"
             case .termine: return "calendar"
             case .todo: return "checklist"
             }
         }
-    }
-
-    private var karten: [KarteTyp] {
-        let e = store.doc.einstellungen
-        let aus = Set(e.heuteAus ?? [])
-        return ReihenfolgeAnpassen.ordnen(KarteTyp.allCases.map(\.rawValue), gespeichert: e.heuteReihenfolge)
-            .filter { !aus.contains($0) }.compactMap(KarteTyp.init(rawValue:))
-    }
-
-    @ViewBuilder private func karte(_ k: KarteTyp) -> some View {
-        switch k {
-        case .tag: kopf
-        case .stunden: stundenKarte
-        case .hausaufgaben: hausaufgabenKarte
-        case .proben: probenKarte
-        case .termine: termineKarte
-        case .todo: todoKarte
+        /// Modul, das sich über den Kacheltitel öffnet.
+        var modul: RootView.Item? {
+            switch self {
+            case .stunden: return .unterricht
+            case .hausaufgaben: return .hausaufgaben
+            case .beobachtung: return .schueler
+            case .proben: return .proben
+            case .termine: return .kalender
+            case .tag, .todo: return nil
+            }
         }
     }
+
+    /// Eine Kachel auf „Heute“: Inhaltskachel oder Modulkachel.
+    enum Kachel: Hashable {
+        case inhalt(KarteTyp)
+        case modul(RootView.Item)
+
+        static let modulPraefix = "modul."
+        var id: String {
+            switch self {
+            case .inhalt(let k): return k.rawValue
+            case .modul(let m): return Self.modulPraefix + m.rawValue
+            }
+        }
+        init?(id: String) {
+            if id.hasPrefix(Self.modulPraefix) {
+                guard let m = RootView.Item(rawValue: String(id.dropFirst(Self.modulPraefix.count))),
+                      RootView.Item.module.contains(m), !RootView.Item.mitHeuteKarte.contains(m) else { return nil }
+                self = .modul(m)
+            } else {
+                guard let k = KarteTyp(rawValue: id) else { return nil }
+                self = .inhalt(k)
+            }
+        }
+        var name: String {
+            switch self {
+            case .inhalt(let k): return k.name
+            case .modul(let m): return "Modul \(m.rawValue)"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .inhalt(let k): return k.symbol
+            case .modul(let m): return m.symbol
+            }
+        }
+        var istModul: Bool { if case .modul = self { return true } else { return false } }
+
+        /// Alle verfügbaren Kacheln in der Standardreihenfolge.
+        static var alle: [Kachel] {
+            KarteTyp.allCases.map(Kachel.inhalt)
+                + RootView.Item.module.filter { !RootView.Item.mitHeuteKarte.contains($0) }.map(Kachel.modul)
+        }
+    }
+
+    /// Ausgeblendet: Inhaltskacheln stehen in heuteAus, Modulkacheln sind aus, solange sie nicht in heuteAn stehen.
+    private var ausgeblendet: Set<String> {
+        let e = store.doc.einstellungen
+        let an = Set(e.heuteAn ?? [])
+        return Set(e.heuteAus ?? []).union(Kachel.alle.filter { $0.istModul && !an.contains($0.id) }.map(\.id))
+    }
+
+    private var karten: [Kachel] {
+        let aus = ausgeblendet
+        return ReihenfolgeAnpassen.ordnen(Kachel.alle.map(\.id), gespeichert: store.doc.einstellungen.heuteReihenfolge)
+            .filter { !aus.contains($0) }.compactMap(Kachel.init(id:))
+    }
+
+    @ViewBuilder private func karte(_ k: Kachel) -> some View {
+        switch k {
+        case .inhalt(let typ):
+            switch typ {
+            case .tag: kopf
+            case .stunden: stundenKarte
+            case .hausaufgaben:
+                Karte(titel: typ.name, symbol: typ.symbol, hoehe: kachelHoehe, oeffnen: oeffner(typ)) {
+                    HausaufgabenHeuteKachel(heute: heute)
+                }
+            case .beobachtung:
+                Karte(titel: typ.name, symbol: typ.symbol, hoehe: kachelHoehe, oeffnen: oeffner(typ)) {
+                    SchnelleBeobachtungKachel(jetzt: jetzt)
+                }
+            case .proben: probenKarte
+            case .termine: termineKarte
+            case .todo: todoKarte
+            }
+        case .modul(let m):
+            Karte(hoehe: kachelHoehe, scrollt: false) { ModulKachel(modul: m, heute: heute) }
+        }
+    }
+
+    private func oeffner(_ typ: KarteTyp) -> (() -> Void)? {
+        guard let m = typ.modul else { return nil }
+        return { modulOeffnen(m) }
+    }
+
+    @Environment(\.modulOeffnen) private var modulOeffnen
+    /// Gleiche Höhe für alle Kacheln; wächst mit der Schriftgröße.
+    @ScaledMetric(relativeTo: .body) private var kachelHoehe: CGFloat = 280
     /// Jahrgangsstufe aus dem Modul Probentermine (0 = alle abonnierten).
     @AppStorage("v2.probenJahrgang") private var probenJahrgang = 0
 
@@ -58,7 +144,7 @@ struct HeuteView: View {
 
     var body: some View {
         ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 16, alignment: .top)], spacing: 16) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 16)], spacing: 16) {
                 ForEach(karten, id: \.self) { karte($0) }
             }
             .padding()
@@ -66,17 +152,20 @@ struct HeuteView: View {
         .navigationTitle("Heute")
         .toolbar {
             Button { anpassen = true } label: { Label("Anpassen", systemImage: "slider.horizontal.3") }
-                .help("Karten ein-/ausblenden und sortieren")
+                .help("Kacheln ein-/ausblenden und sortieren")
         }
         .sheet(isPresented: $anpassen) {
-            let e = store.doc.einstellungen
+            let standardAus = Set(Kachel.alle.filter(\.istModul).map(\.id))
             ReihenfolgeAnpassen(titel: "Heute anpassen",
-                                eintraege: KarteTyp.allCases.map { .init(id: $0.rawValue, name: $0.name, symbol: $0.symbol) },
-                                reihenfolge: ReihenfolgeAnpassen.ordnen(KarteTyp.allCases.map(\.rawValue), gespeichert: e.heuteReihenfolge),
-                                aus: Set(e.heuteAus ?? [])) { r, a in
+                                eintraege: Kachel.alle.map { .init(id: $0.id, name: $0.name, symbol: $0.symbol) },
+                                reihenfolge: ReihenfolgeAnpassen.ordnen(Kachel.alle.map(\.id), gespeichert: store.doc.einstellungen.heuteReihenfolge),
+                                aus: ausgeblendet,
+                                standardAus: standardAus) { r, a in
+                let aus = Set(a)
                 store.aendern { d in
                     d.einstellungen.heuteReihenfolge = r
-                    d.einstellungen.heuteAus = a
+                    d.einstellungen.heuteAus = a.filter { !$0.hasPrefix(Kachel.modulPraefix) }
+                    d.einstellungen.heuteAn = Kachel.alle.filter { $0.istModul && !aus.contains($0.id) }.map(\.id)
                     d.einstellungen.geaendert = Date()
                 }
             }
@@ -93,7 +182,7 @@ struct HeuteView: View {
     // MARK: Karten
 
     private var kopf: some View {
-        Karte {
+        Karte(hoehe: kachelHoehe) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(jetzt.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(Locale(identifier: "de_DE"))))
                     .font(.title2.bold())
@@ -105,8 +194,35 @@ struct HeuteView: View {
                           systemImage: "hourglass")
                         .foregroundStyle(.secondary)
                 }
+                if let n = jetztOderNaechste {
+                    let s = n.stunde
+                    Divider().padding(.vertical, 4)
+                    Text(n.titel).font(.caption.bold()).foregroundStyle(.secondary)
+                    HStack(spacing: 10) {
+                        RoundedRectangle(cornerRadius: 2).fill(FachFarbe.farbe(s.fach)).frame(width: 4, height: 36)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("\(s.stunde + 1). Stunde · \(store.klassenNamen(s.alleKlassen)) · \(s.fach)").font(.headline)
+                            let z = Schuljahr.stunden[s.stunde]
+                            Text("\(Schuljahr.zeit(z.beginn))–\(Schuljahr.zeit(z.ende))\(s.raum.isEmpty ? "" : " · " + s.raum)\(s.thema.isEmpty ? "" : " · " + s.thema)")
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                    }
+                }
             }
         }
+    }
+
+    /// Laufende oder nächste Stunde heute (ohne ausgefallene).
+    private var jetztOderNaechste: (titel: String, stunde: Unterricht)? {
+        let min = Tag.minutenSeitMitternacht(jetzt)
+        let stunden = store.unterricht(am: heute).filter { !$0.ausgefallen }
+        if let s = stunden.first(where: { let z = Schuljahr.stunden[$0.stunde]; return z.beginn <= min && min < z.ende }) {
+            return ("JETZT", s)
+        }
+        if let s = stunden.filter({ Schuljahr.stunden[$0.stunde].beginn > min }).min(by: { $0.stunde < $1.stunde }) {
+            return ("ALS NÄCHSTES", s)
+        }
+        return nil
     }
 
     /// Zeile der Karte „Stunden heute“: Unterrichtsstunde oder Pausenaufsicht, nach Uhrzeit sortiert.
@@ -131,7 +247,7 @@ struct HeuteView: View {
         let zeilen = (store.unterricht(am: heute).map(HeuteZeile.stunde) + store.aufsichten(am: heute).map(HeuteZeile.aufsicht))
             .sorted { $0.beginn < $1.beginn }
         let min = Tag.minutenSeitMitternacht(jetzt)
-        return Karte(titel: "Stunden heute", symbol: "clock") {
+        return Karte(titel: "Stunden heute", symbol: "clock", hoehe: kachelHoehe, oeffnen: oeffner(.stunden)) {
             if zeilen.isEmpty {
                 Text(Schuljahr.istSchultag(heute) ? "Im Stundenplan steht heute nichts." : "Heute ist kein Unterricht.")
                     .foregroundStyle(.secondary)
@@ -183,24 +299,10 @@ struct HeuteView: View {
         .opacity(min >= ende ? 0.5 : 1)
     }
 
-    private var hausaufgabenKarte: some View {
-        let bis = Schuljahr.naechsterSchultag(nach: heute)
-        let ha = store.doc.hausaufgaben.aktiv.filter { $0.faellig >= heute && $0.faellig <= bis }.sorted { $0.faellig < $1.faellig }
-        return Karte(titel: "Hausaufgaben bis \(Tag.relativ(bis))", symbol: "pencil.and.list.clipboard") {
-            if ha.isEmpty { Text("Keine fälligen Hausaufgaben.").foregroundStyle(.secondary) }
-            ForEach(ha) { h in
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("\(store.klassenName(h.klasse)) · \(h.fach) · \(Tag.relativ(h.faellig))").font(.caption).foregroundStyle(.secondary)
-                    Text(h.text)
-                }
-            }
-        }
-    }
-
     private var probenKarte: some View {
         let bis = Tag.plus(heute, 15)
         let p = store.probenZeilen(abo: abo, jahrgang: probenJahrgang == 0 ? nil : probenJahrgang).filter { $0.datum >= heute && $0.datum < bis }
-        return Karte(titel: "Proben in den nächsten 2 Wochen" + (probenJahrgang == 0 ? "" : " · Jgst. \(probenJahrgang)"), symbol: "doc.text.magnifyingglass") {
+        return Karte(titel: "Proben in den nächsten 2 Wochen" + (probenJahrgang == 0 ? "" : " · Jgst. \(probenJahrgang)"), symbol: "doc.text.magnifyingglass", hoehe: kachelHoehe, oeffnen: oeffner(.proben)) {
             if p.isEmpty { Text("Keine Proben geplant.").foregroundStyle(.secondary) }
             ForEach(p) { x in
                 HStack {
@@ -218,7 +320,7 @@ struct HeuteView: View {
         // Nur Kategorien, die im Kalender unter „Einstellungen“ eingeschaltet sind.
         let aktiv = Set(store.doc.einstellungen.aktiveAbos.filter { !$0.istProbe }.map(\.name))
         let sm = abo.ereignisse(am: heute).filter { !$0.istProbe && aktiv.contains($0.kategorie) }
-        return Karte(titel: "Termine heute", symbol: "calendar") {
+        return Karte(titel: "Termine heute", symbol: "calendar", hoehe: kachelHoehe, oeffnen: oeffner(.termine)) {
             if eigene.isEmpty && sm.isEmpty { Text("Keine Termine.").foregroundStyle(.secondary) }
             ForEach(eigene) { t in
                 HStack {
@@ -241,7 +343,7 @@ struct HeuteView: View {
 
     private var todoKarte: some View {
         let offen = store.doc.aufgaben.aktiv.filter { !$0.erledigt || geradeErledigt.contains($0.id) }
-        return Karte(titel: "To-dos", symbol: "checklist") {
+        return Karte(titel: "To-dos", symbol: "checklist", hoehe: kachelHoehe) {
             ForEach(offen) { a in
                 HStack {
                     Button {
@@ -277,20 +379,48 @@ struct HeuteView: View {
     }
 }
 
-/// Karte im Stil der Apple-Widgets.
+/// Karte im Stil der Apple-Widgets. Mit `hoehe` sind alle Karten gleich groß;
+/// was nicht hineinpasst, scrollt innerhalb der Karte.
 struct Karte<Inhalt: View>: View {
     var titel: String?
     var symbol: String?
+    var hoehe: CGFloat?
+    var scrollt = true
+    /// Antippen des Titels öffnet das zugehörige Modul.
+    var oeffnen: (() -> Void)?
     @ViewBuilder var inhalt: Inhalt
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let titel {
-                Label(titel, systemImage: symbol ?? "circle").font(.headline).foregroundStyle(.secondary)
+                if let oeffnen {
+                    Button(action: oeffnen) {
+                        HStack {
+                            Label(titel, systemImage: symbol ?? "circle")
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption.bold())
+                        }
+                        .font(.headline).foregroundStyle(.secondary)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("\(titel) öffnen")
+                } else {
+                    Label(titel, systemImage: symbol ?? "circle").font(.headline).foregroundStyle(.secondary)
+                }
             }
-            inhalt
+            if hoehe != nil && scrollt {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) { inhalt }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            } else {
+                inhalt
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: hoehe, alignment: .top)
         .padding(16)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.background.secondary))
     }

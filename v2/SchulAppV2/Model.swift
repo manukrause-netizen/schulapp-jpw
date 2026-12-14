@@ -434,6 +434,8 @@ struct Einstellungen: Codable, Equatable {
     /// Reihenfolge und ausgeblendete Karten auf „Heute“ bzw. Module in der Seitenleiste.
     var heuteReihenfolge: [String]?
     var heuteAus: [String]?
+    /// Eingeblendete Modulkacheln auf „Heute“ (Modulkacheln sind sonst aus).
+    var heuteAn: [String]?
     var modulReihenfolge: [String]?
     var moduleAus: [String]?
     var geaendert = Date(timeIntervalSince1970: 0)
