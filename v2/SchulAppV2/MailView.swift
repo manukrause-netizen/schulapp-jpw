@@ -545,6 +545,9 @@ struct MailView: View {
 struct NeueMailsKachel: View {
     @ObservedObject private var mail = MailBrowser.shared
     @Environment(\.kachelGroesse) private var groesse
+    @Environment(\.kachelFarbe) private var farbe
+    /// Wie im Widget nur die neuesten Mails zeigen.
+    private var zeilen: Int { min(groesse.listenZeilen, 3) }
     var oeffnen: () -> Void
 
     var body: some View {
@@ -558,14 +561,17 @@ struct NeueMailsKachel: View {
                     .foregroundStyle(.secondary)
             case .angemeldet:
                 let n = mail.ungelesen ?? 0
-                if n == 0 {
-                    Text("Keine ungelesenen Mails.").foregroundStyle(.secondary)
-                } else {
-                    Text(n == 1 ? "1 ungelesene Mail" : "\(n) ungelesene Mails").font(.title3.bold())
-                    ForEach(Array(mail.neue.prefix(groesse.listenZeilen))) { m in
+                // Große Zahl wie im Apple-Widget.
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("\(n)").font(.system(size: 44, weight: .semibold)).monospacedDigit()
+                    Text(n == 1 ? "neue Mail" : "neue Mails")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                if n > 0 {
+                    ForEach(Array(mail.neue.prefix(zeilen))) { m in
                         Button(action: oeffnen) {
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Circle().fill(Color.accentColor).frame(width: 7, height: 7)
+                                Circle().fill(farbe).frame(width: 7, height: 7)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(m.von).font(.subheadline.bold()).lineLimit(1)
                                     Text(m.betreff).font(.subheadline).foregroundStyle(.secondary).lineLimit(groesse.istHoch ? 2 : 1)
@@ -582,7 +588,7 @@ struct NeueMailsKachel: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    WeitereHinweis(anzahl: mail.neue.count - groesse.listenZeilen, aktion: oeffnen)
+                    WeitereHinweis(anzahl: mail.neue.count - zeilen, aktion: oeffnen)
                 }
             }
         }

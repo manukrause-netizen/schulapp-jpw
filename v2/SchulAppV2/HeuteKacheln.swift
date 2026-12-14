@@ -270,6 +270,7 @@ struct HausaufgabenHeuteKachel: View {
 struct OffeneListenKachel: View {
     @EnvironmentObject private var store: SyncStore
     @Environment(\.kachelGroesse) private var groesse
+    @Environment(\.kachelFarbe) private var farbe
     @Environment(\.modulOeffnen) private var modulOeffnen
     @State private var offen: Liste?
 
@@ -282,20 +283,17 @@ struct OffeneListenKachel: View {
             ForEach(listen.prefix(groesse.listenZeilen)) { l in
                 let st = stand(l)
                 Button { offen = l } label: {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
+                        FortschrittsRing(wert: st.gesamt > 0 ? Double(st.fertig) / Double(st.gesamt) : 0, farbe: farbe)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(l.titel).lineLimit(1)
-                            Text(store.klassenName(l.klasse)).font(.caption).foregroundStyle(.secondary)
-                            if groesse != .klein && st.gesamt > 0 {
-                                ProgressView(value: Double(st.fertig), total: Double(st.gesamt))
+                            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                                Text("\(st.fertig)").font(.title3.weight(.semibold)).monospacedDigit()
+                                Text("/ \(st.gesamt)").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
                             }
+                            Text(l.titel).font(.subheadline).lineLimit(1)
+                            Text(store.klassenName(l.klasse)).font(.caption).foregroundStyle(.secondary)
                         }
-                        Spacer()
-                        Text("\(st.fertig)/\(st.gesamt)")
-                            .font(.caption.bold().monospacedDigit())
-                            .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(Capsule().fill(Color.accentColor.opacity(0.15)))
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                        Spacer(minLength: 0)
                     }
                     .padding(.vertical, 2)
                     .contentShape(Rectangle())
@@ -646,5 +644,24 @@ struct KachelBearbeiten: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+/// Fortschrittsring wie in Apples Aktivitäts-Widget.
+struct FortschrittsRing: View {
+    let wert: Double
+    let farbe: Color
+    var groesse: CGFloat = 44
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(farbe.opacity(0.18), lineWidth: 6)
+            Circle()
+                .trim(from: 0, to: max(0.001, min(wert, 1)))
+                .stroke(farbe, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .frame(width: groesse, height: groesse)
+        .accessibilityLabel("\(Int((wert * 100).rounded())) Prozent")
     }
 }

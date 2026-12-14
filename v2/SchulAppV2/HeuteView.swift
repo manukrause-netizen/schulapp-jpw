@@ -524,7 +524,7 @@ struct HeuteView: View {
                         } else { geradeErledigt.remove(a.id) }
                     } label: {
                         Image(systemName: a.erledigt ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(a.erledigt ? Color.accentColor : .secondary)
+                            .foregroundStyle(KarteTyp.todo.farbe)
                             .font(.title3)
                     }
                     .buttonStyle(.plain)
@@ -540,7 +540,13 @@ struct HeuteView: View {
     }
 
     private var neuesTodoFeld: some View {
-        TextField("Neues To-do", text: $neuesTodo)
+        HStack(spacing: 8) {
+            Image(systemName: "plus.circle").font(.title3).foregroundStyle(.tertiary)
+            TextField("Neues To-do", text: $neuesTodo)
+                .textFieldStyle(.plain)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.05)))
             .onSubmit {
                 let t = neuesTodo.trimmingCharacters(in: .whitespaces)
                 guard !t.isEmpty else { return }
