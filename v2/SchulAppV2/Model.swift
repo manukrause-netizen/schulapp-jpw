@@ -438,6 +438,8 @@ struct Einstellungen: Codable, Equatable {
     var heuteAn: [String]?
     var modulReihenfolge: [String]?
     var moduleAus: [String]?
+    /// Schule, Schulleitung, Zeugnisdaten und „-/-“ für die Zeugniserstellung.
+    var zeugnis: ZeugnisVorgaben?
     var geaendert = Date(timeIntervalSince1970: 0)
 
     /// Die Abos, die tatsächlich geladen werden.
@@ -561,11 +563,14 @@ struct SyncDocument: Codable, Equatable {
     var belehrungsEintraege: [BelehrungsEintrag] = []
     var schuelerEintraege: [SchuelerEintrag] = []
     var aufsichten: [Aufsicht] = []
+    var zeugnisse: [ZeugnisEintrag] = []
+    var zeugnisBausteine: [ZeugnisBaustein] = []
+    var quali: [QualiEintrag] = []
     var einstellungen = Einstellungen()
 
     init() {}
 
-    enum CodingKeys: String, CodingKey { case format, version, klassen, hausaufgaben, proben, planStunden, termine, aufgaben, listen, lernbereiche, planungen, taetigkeiten, noten, nachweise, belehrungen, belehrungsEintraege, schuelerEintraege, aufsichten, einstellungen }
+    enum CodingKeys: String, CodingKey { case format, version, klassen, hausaufgaben, proben, planStunden, termine, aufgaben, listen, lernbereiche, planungen, taetigkeiten, noten, nachweise, belehrungen, belehrungsEintraege, schuelerEintraege, aufsichten, zeugnisse, zeugnisBausteine, quali, einstellungen }
 
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -587,6 +592,9 @@ struct SyncDocument: Codable, Equatable {
         belehrungsEintraege = try c.decodeIfPresent([BelehrungsEintrag].self, forKey: .belehrungsEintraege) ?? []
         schuelerEintraege = try c.decodeIfPresent([SchuelerEintrag].self, forKey: .schuelerEintraege) ?? []
         aufsichten = try c.decodeIfPresent([Aufsicht].self, forKey: .aufsichten) ?? []
+        zeugnisse = try c.decodeIfPresent([ZeugnisEintrag].self, forKey: .zeugnisse) ?? []
+        zeugnisBausteine = try c.decodeIfPresent([ZeugnisBaustein].self, forKey: .zeugnisBausteine) ?? []
+        quali = try c.decodeIfPresent([QualiEintrag].self, forKey: .quali) ?? []
         einstellungen = try c.decodeIfPresent(Einstellungen.self, forKey: .einstellungen) ?? Einstellungen()
     }
 
@@ -610,6 +618,9 @@ struct SyncDocument: Codable, Equatable {
         m.belehrungsEintraege = mergeRecords(a.belehrungsEintraege, b.belehrungsEintraege)
         m.schuelerEintraege = mergeRecords(a.schuelerEintraege, b.schuelerEintraege)
         m.aufsichten = mergeRecords(a.aufsichten, b.aufsichten)
+        m.zeugnisse = mergeRecords(a.zeugnisse, b.zeugnisse)
+        m.zeugnisBausteine = mergeRecords(a.zeugnisBausteine, b.zeugnisBausteine)
+        m.quali = mergeRecords(a.quali, b.quali)
         m.einstellungen = b.einstellungen.geaendert > a.einstellungen.geaendert ? b.einstellungen : a.einstellungen
         return m
     }

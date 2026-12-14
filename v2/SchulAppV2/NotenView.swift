@@ -26,11 +26,10 @@ struct NotenModulView: View {
 
     var body: some View {
         Group {
-            if teil == .verwaltung {
-                NotenVerwaltungView()
-            } else {
-                ContentUnavailableView(teil.rawValue, systemImage: teil.symbol,
-                                       description: Text(teil.hinweis + "\nDieser Bereich wird als Nächstes gebaut."))
+            switch teil {
+            case .verwaltung: NotenVerwaltungView()
+            case .zeugnis: ZeugnisErstellungView()
+            case .quali: QualiView()
             }
         }
         .navigationTitle("Noten")
