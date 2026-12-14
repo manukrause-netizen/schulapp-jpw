@@ -15,6 +15,7 @@ struct SchnelleBeobachtungKachel: View {
     @State private var text = ""
     @State private var bestaetigung: String?
     @FocusState private var textAktiv: Bool
+    @Environment(\.kachelGroesse) private var groesse
     let jetzt: Date
 
     static let arten: [SchuelerEintrag.Art] = [.arbeitsverhalten, .sozialverhalten, .notiz]
@@ -52,54 +53,106 @@ struct SchnelleBeobachtungKachel: View {
         if store.klassen.isEmpty {
             Text("Lege zuerst unter „Klassen“ eine Klasse mit Schülern an.").foregroundStyle(.secondary)
         } else if let k = klasse {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    Picker("Klasse", selection: Binding(get: { k.id }, set: { neu in
-                        gewaehlteKlasse = neu
-                        gespeicherteKlasse = neu.uuidString
-                        schuelerID = nil
-                    })) {
-                        ForEach(store.klassen) { Text($0.name).tag($0.id) }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .fixedSize()
-
-                    Picker("Schüler", selection: $schuelerID) {
-                        Text("Schüler wählen").tag(UUID?.none)
-                        ForEach(k.schuelerSortiert) { s in
-                            Text("\(s.nachname), \(s.vorname)").tag(UUID?.some(s.id))
+            if groesse == .klein {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        klassenWahl(k)
+                        Picker("Schüler", selection: $schuelerID) {
+                            Text("Schüler wählen").tag(UUID?.none)
+                            ForEach(k.schuelerSortiert) { s in
+                                Text("\(s.nachname), \(s.vorname)").tag(UUID?.some(s.id))
+                            }
                         }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
+                    formular(k)
                 }
-
-                Picker("Art", selection: $art) {
-                    ForEach(Self.arten, id: \.self) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
-                }
-                .labelsHidden()
-                .pickerStyle(.menu)
-
-                TextField(platzhalter, text: $text, axis: .vertical)
-                    .lineLimit(2...4)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($textAktiv)
-
-                HStack {
-                    if let bestaetigung {
-                        Label(bestaetigung, systemImage: "checkmark.circle.fill")
-                            .font(.callout).foregroundStyle(.green).lineLimit(1)
-                    } else if !fach.isEmpty {
-                        Text("Fach: \(fach)").font(.caption).foregroundStyle(.secondary)
+            } else if groesse == .breit {
+                // Breit: Schüler links zum Antippen, Eingabe rechts.
+                HStack(alignment: .top, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        klassenWahl(k)
+                        schuelerRaster(k)
                     }
-                    Spacer()
-                    Button("Eintragen", systemImage: "plus") { eintragen(in: k) }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
-                        .disabled(!bereit)
+                    .frame(maxWidth: .infinity)
+                    VStack(alignment: .leading, spacing: 10) { formular(k) }
+                        .frame(maxWidth: .infinity)
+                }
+            } else {
+                // Hoch/Groß: Eingabe oben, alle Schüler darunter zum Antippen.
+                VStack(alignment: .leading, spacing: 10) {
+                    klassenWahl(k)
+                    formular(k)
+                    Divider()
+                    schuelerRaster(k)
                 }
             }
+        }
+    }
+
+    private func klassenWahl(_ k: Klasse) -> some View {
+        Picker("Klasse", selection: Binding(get: { k.id }, set: { neu in
+            gewaehlteKlasse = neu
+            gespeicherteKlasse = neu.uuidString
+            schuelerID = nil
+        })) {
+            ForEach(store.klassen) { Text($0.name).tag($0.id) }
+        }
+        .labelsHidden()
+        .pickerStyle(.menu)
+        .fixedSize()
+    }
+
+    /// Alle Schüler als Knöpfe (Vorname, Nachname abgekürzt); der gewählte ist hervorgehoben.
+    private func schuelerRaster(_ k: Klasse) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: groesse == .gross ? 120 : 100), spacing: 6)], spacing: 6) {
+            ForEach(k.schuelerSortiert) { s in
+                let gewaehlt = schuelerID == s.id
+                Button { schuelerID = gewaehlt ? nil : s.id } label: {
+                    Text("\(s.vorname) \(s.nachname.prefix(1)).")
+                        .font(.callout).lineLimit(1).minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .padding(.horizontal, 4)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(gewaehlt ? Color.accentColor : Color.secondary.opacity(0.12)))
+                        .foregroundStyle(gewaehlt ? Color.white : Color.primary)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(gewaehlt ? .isSelected : [])
+            }
+        }
+    }
+
+    @ViewBuilder private func formular(_ k: Klasse) -> some View {
+        Picker("Art", selection: $art) {
+            ForEach(Self.arten, id: \.self) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
+        }
+        .labelsHidden()
+        .pickerStyle(.menu)
+
+        if groesse != .klein, let sid = schuelerID, let s = k.schueler?.first(where: { $0.id == sid }) {
+            Text("\(s.vorname) \(s.nachname)").font(.headline)
+        }
+
+        TextField(platzhalter, text: $text, axis: .vertical)
+            .lineLimit(groesse.istHoch ? 3...8 : 2...4)
+            .textFieldStyle(.roundedBorder)
+            .focused($textAktiv)
+
+        HStack {
+            if let bestaetigung {
+                Label(bestaetigung, systemImage: "checkmark.circle.fill")
+                    .font(.callout).foregroundStyle(.green).lineLimit(1)
+            } else if !fach.isEmpty {
+                Text("Fach: \(fach)").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Eintragen", systemImage: "plus") { eintragen(in: k) }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .disabled(!bereit)
         }
     }
 
@@ -134,6 +187,7 @@ struct HausaufgabenHeuteKachel: View {
     @EnvironmentObject private var store: SyncStore
     @Environment(\.modulOeffnen) private var modulOeffnen
     @AppStorage("v2.haKlasse") private var haKlasse = ""
+    @Environment(\.kachelGroesse) private var groesse
     let heute: Date
 
     var body: some View {
@@ -141,19 +195,39 @@ struct HausaufgabenHeuteKachel: View {
         let aktiv = store.doc.hausaufgaben.aktiv
         let heuteFaellig = aktiv.filter { Tag.gleich($0.faellig, heute) }.sorted(by: sortierung)
         let spaeter = aktiv.filter { $0.faellig > heute && $0.faellig <= morgen }.sorted(by: sortierung)
-        VStack(alignment: .leading, spacing: 8) {
-            if heuteFaellig.isEmpty && spaeter.isEmpty {
-                Text("Heute und \(Tag.relativ(morgen)) ist nichts fällig.").foregroundStyle(.secondary)
+        if heuteFaellig.isEmpty && spaeter.isEmpty {
+            Text("Heute und \(Tag.relativ(morgen)) ist nichts fällig.").foregroundStyle(.secondary)
+        } else if groesse.istBreit {
+            // Breit/Groß: heute und nächster Schultag nebeneinander.
+            HStack(alignment: .top, spacing: 16) {
+                spalte("Heute fällig", heuteFaellig, mitStand: true, leer: "Heute ist nichts fällig.")
+                spalte("Fällig \(Tag.relativ(morgen))", spaeter, mitStand: false, leer: "Nichts fällig.")
             }
-            if !heuteFaellig.isEmpty {
-                Text("Heute fällig").font(.subheadline.bold())
-                ForEach(heuteFaellig) { zeile($0, mitStand: true) }
+        } else if groesse == .hoch {
+            VStack(alignment: .leading, spacing: 8) {
+                spalte("Heute fällig", heuteFaellig, mitStand: true, leer: "Heute ist nichts fällig.")
+                spalte("Fällig \(Tag.relativ(morgen))", spaeter, mitStand: false, leer: "Nichts fällig.").padding(.top, 4)
             }
-            if !spaeter.isEmpty {
-                Text("Fällig \(Tag.relativ(morgen))").font(.subheadline.bold()).padding(.top, heuteFaellig.isEmpty ? 0 : 4)
-                ForEach(spaeter) { zeile($0, mitStand: false) }
+        } else {
+            // Klein: was heute fällig ist; sonst das für den nächsten Schultag.
+            let zeigen = heuteFaellig.isEmpty ? spaeter : heuteFaellig
+            VStack(alignment: .leading, spacing: 8) {
+                Text(heuteFaellig.isEmpty ? "Fällig \(Tag.relativ(morgen))" : "Heute fällig").font(.subheadline.bold())
+                ForEach(zeigen.prefix(groesse.listenZeilen)) { zeile($0, mitStand: !heuteFaellig.isEmpty) }
+                WeitereHinweis(anzahl: max(0, zeigen.count - groesse.listenZeilen) + (heuteFaellig.isEmpty ? 0 : spaeter.count)) {
+                    modulOeffnen(.hausaufgaben)
+                }
             }
         }
+    }
+
+    private func spalte(_ titel: String, _ ha: [Hausaufgabe], mitStand: Bool, leer: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(titel).font(.subheadline.bold())
+            if ha.isEmpty { Text(leer).font(.callout).foregroundStyle(.secondary) }
+            ForEach(ha) { zeile($0, mitStand: mitStand) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func sortierung(_ a: Hausaufgabe, _ b: Hausaufgabe) -> Bool {
@@ -170,7 +244,7 @@ struct HausaufgabenHeuteKachel: View {
                 RoundedRectangle(cornerRadius: 2).fill(FachFarbe.farbe(h.fach)).frame(width: 4, height: 30)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("\(store.klassenName(h.klasse)) · \(h.fach)").font(.caption).foregroundStyle(.secondary)
-                    Text(h.text).lineLimit(2)
+                    Text(h.text).lineLimit(groesse == .klein ? 1 : (groesse.istHoch ? 4 : 2))
                 }
                 Spacer()
                 if mitStand, let k = store.klasse(h.klasse) {
@@ -194,6 +268,8 @@ struct HausaufgabenHeuteKachel: View {
 /// Offene Abhaklisten (nicht archiviert, noch nicht alle abgehakt). Antippen öffnet die Liste zum Abhaken.
 struct OffeneListenKachel: View {
     @EnvironmentObject private var store: SyncStore
+    @Environment(\.kachelGroesse) private var groesse
+    @Environment(\.modulOeffnen) private var modulOeffnen
     @State private var offen: Liste?
 
     var body: some View {
@@ -202,13 +278,16 @@ struct OffeneListenKachel: View {
             .sorted { $0.erstellt > $1.erstellt }
         VStack(alignment: .leading, spacing: 8) {
             if listen.isEmpty { Text("Keine offenen Listen.").foregroundStyle(.secondary) }
-            ForEach(listen) { l in
+            ForEach(listen.prefix(groesse.listenZeilen)) { l in
                 let st = stand(l)
                 Button { offen = l } label: {
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(l.titel).lineLimit(1)
                             Text(store.klassenName(l.klasse)).font(.caption).foregroundStyle(.secondary)
+                            if groesse != .klein && st.gesamt > 0 {
+                                ProgressView(value: Double(st.fertig), total: Double(st.gesamt))
+                            }
                         }
                         Spacer()
                         Text("\(st.fertig)/\(st.gesamt)")
@@ -222,6 +301,7 @@ struct OffeneListenKachel: View {
                 }
                 .buttonStyle(.plain)
             }
+            WeitereHinweis(anzahl: listen.count - groesse.listenZeilen) { modulOeffnen(.listen) }
         }
         .sheet(item: $offen) { l in
             NavigationStack {
@@ -244,6 +324,7 @@ struct OffeneListenKachel: View {
 /// sowie offene Nachbelehrungen. Antippen öffnet die Belehrung zum Eintragen.
 struct BelehrungenKachel: View {
     @EnvironmentObject private var store: SyncStore
+    @Environment(\.kachelGroesse) private var groesse
     @State private var auswahl: Auswahl?
 
     struct Auswahl: Identifiable {
@@ -292,8 +373,8 @@ struct BelehrungenKachel: View {
             HStack(spacing: 10) {
                 Image(systemName: symbol).foregroundStyle(farbe).frame(width: 22)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(titel).lineLimit(2)
-                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                    Text(titel).lineLimit(groesse == .klein ? 1 : 2)
+                    if groesse != .klein { Text(detail).font(.caption).foregroundStyle(.secondary) }
                 }
                 Spacer()
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
@@ -333,6 +414,43 @@ enum KachelGroesse: String, CaseIterable, Identifiable {
         case .breit: return .init(breite: 2, hoehe: 1)
         case .hoch: return .init(breite: 1, hoehe: 2)
         case .gross: return .init(breite: 2, hoehe: 2)
+        }
+    }
+}
+
+extension KachelGroesse {
+    /// Zwei Spalten breit.
+    var istBreit: Bool { self == .breit || self == .gross }
+    /// Zwei Zeilen hoch.
+    var istHoch: Bool { self == .hoch || self == .gross }
+    /// Wie viele Zeilen eine Liste in der Kachel zeigt, bevor „+ N weitere“ erscheint.
+    var listenZeilen: Int {
+        switch self {
+        case .klein: return 3
+        case .breit: return 4
+        case .hoch: return 9
+        case .gross: return 12
+        }
+    }
+}
+
+/// Größe der Kachel, in der eine Ansicht steht (für Inhalte, die sich an die Größe anpassen).
+private struct KachelGroesseKey: EnvironmentKey { static let defaultValue = KachelGroesse.klein }
+extension EnvironmentValues {
+    var kachelGroesse: KachelGroesse {
+        get { self[KachelGroesseKey.self] }
+        set { self[KachelGroesseKey.self] = newValue }
+    }
+}
+
+/// „+ 3 weitere“ unter gekürzten Listen.
+struct WeitereHinweis: View {
+    let anzahl: Int
+    var aktion: (() -> Void)? = nil
+    var body: some View {
+        if anzahl > 0 {
+            let t = Text("+ \(anzahl) weitere").font(.caption.bold()).foregroundStyle(.secondary)
+            if let aktion { Button(action: aktion) { t }.buttonStyle(.plain) } else { t }
         }
     }
 }

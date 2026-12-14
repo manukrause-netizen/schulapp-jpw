@@ -504,6 +504,7 @@ struct MailView: View {
 /// Heute-Kachel „Neue Mails“: ungelesene Mails im Posteingang der Dienstmail.
 struct NeueMailsKachel: View {
     @ObservedObject private var mail = MailBrowser.shared
+    @Environment(\.kachelGroesse) private var groesse
     var oeffnen: () -> Void
 
     var body: some View {
@@ -521,13 +522,13 @@ struct NeueMailsKachel: View {
                     Text("Keine ungelesenen Mails.").foregroundStyle(.secondary)
                 } else {
                     Text(n == 1 ? "1 ungelesene Mail" : "\(n) ungelesene Mails").font(.title3.bold())
-                    ForEach(mail.neue) { m in
+                    ForEach(Array(mail.neue.prefix(groesse.listenZeilen))) { m in
                         Button(action: oeffnen) {
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Circle().fill(Color.accentColor).frame(width: 7, height: 7)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(m.von).font(.subheadline.bold()).lineLimit(1)
-                                    Text(m.betreff).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                                    Text(m.betreff).font(.subheadline).foregroundStyle(.secondary).lineLimit(groesse.istHoch ? 2 : 1)
                                 }
                                 Spacer(minLength: 4)
                                 if let z = m.zeit {
@@ -541,6 +542,7 @@ struct NeueMailsKachel: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    WeitereHinweis(anzahl: mail.neue.count - groesse.listenZeilen, aktion: oeffnen)
                 }
             }
         }

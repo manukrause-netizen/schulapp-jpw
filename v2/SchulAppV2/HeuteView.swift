@@ -95,8 +95,8 @@ struct HeuteView: View {
 
     @ViewBuilder private func karte(_ typ: KarteTyp) -> some View {
         switch typ {
-        case .tag: kopf
-        case .stunden: stundenKarte
+        case .tag: kopf(groesse(typ))
+        case .stunden: stundenKarte(groesse(typ))
         case .hausaufgaben:
             Karte(titel: typ.name, symbol: typ.symbol, oeffnen: oeffner(typ)) { HausaufgabenHeuteKachel(heute: heute) }
         case .beobachtung:
@@ -105,9 +105,9 @@ struct HeuteView: View {
             Karte(titel: typ.name, symbol: typ.symbol, oeffnen: oeffner(typ)) { OffeneListenKachel() }
         case .belehrungen:
             Karte(titel: "Belehrungen jetzt", symbol: typ.symbol, oeffnen: oeffner(typ)) { BelehrungenKachel() }
-        case .proben: probenKarte
-        case .termine: termineKarte
-        case .todo: todoKarte
+        case .proben: probenKarte(groesse(typ))
+        case .termine: termineKarte(groesse(typ))
+        case .todo: todoKarte(groesse(typ))
         case .mail:
             Karte(titel: typ.name, symbol: typ.symbol, oeffnen: oeffner(typ)) { NeueMailsKachel { modulOeffnen(.mail) } }
         }
@@ -125,6 +125,7 @@ struct HeuteView: View {
             KachelRaster(zeilenHoehe: kachelHoehe) {
                 ForEach(karten, id: \.self) { k in
                     karte(k)
+                        .environment(\.kachelGroesse, groesse(k))
                         .contextMenu {
                             Picker("Größe", selection: Binding(get: { groesse(k) }, set: { setzeGroesse($0, fuer: k) })) {
                                 ForEach(KachelGroesse.allCases) { Label($0.name, systemImage: $0.symbol).tag($0) }
@@ -170,34 +171,70 @@ struct HeuteView: View {
 
     // MARK: Karten
 
-    private var kopf: some View {
+    private func kopf(_ g: KachelGroesse) -> some View {
         Karte {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(jetzt.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(Locale(identifier: "de_DE"))))
-                    .font(.title2.bold())
-                if let f = Schuljahr.ferien(am: heute) {
-                    Label("\(f.name) bis \(Tag.relativ(f.bis))", systemImage: "sun.max.fill").foregroundStyle(.green)
-                } else if let f = Schuljahr.naechsteFerien(ab: heute) {
-                    let n = Schuljahr.schultage(bis: f.von, ab: heute)
-                    Label("Noch \(n) Schultag\(n == 1 ? "" : "e") bis \(f.name == "Buß- und Bettag" ? "zum Buß- und Bettag" : "zu den \(f.name)")",
-                          systemImage: "hourglass")
-                        .foregroundStyle(.secondary)
+            if g.istBreit {
+                HStack(alignment: .top, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 6) { datumUndCountdown(g) }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 6) { naechsteStunden(g) }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if let n = jetztOderNaechste {
-                    let s = n.stunde
-                    Divider().padding(.vertical, 4)
-                    Text(n.titel).font(.caption.bold()).foregroundStyle(.secondary)
-                    HStack(spacing: 10) {
-                        RoundedRectangle(cornerRadius: 2).fill(FachFarbe.farbe(s.fach)).frame(width: 4, height: 36)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("\(s.stunde + 1). Stunde · \(store.klassenNamen(s.alleKlassen)) · \(s.fachText)").font(.headline)
-                            let z = Schuljahr.stunden[s.stunde]
-                            Text("\(Schuljahr.zeit(z.beginn))–\(Schuljahr.zeit(z.ende))\(s.raum.isEmpty ? "" : " · " + s.raum)\(s.thema.isEmpty ? "" : " · " + s.thema)")
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                        }
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    datumUndCountdown(g)
+                    naechsteStunden(g)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func datumUndCountdown(_ g: KachelGroesse) -> some View {
+        Text(jetzt.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(Locale(identifier: "de_DE"))))
+            .font(g == .gross ? .largeTitle.bold() : .title2.bold())
+        if let f = Schuljahr.ferien(am: heute) {
+            Label("\(f.name) bis \(Tag.relativ(f.bis))", systemImage: "sun.max.fill").foregroundStyle(.green)
+        } else if let f = Schuljahr.naechsteFerien(ab: heute) {
+            let n = Schuljahr.schultage(bis: f.von, ab: heute)
+            Label("Noch \(n) Schultag\(n == 1 ? "" : "e") bis \(f.name == "Buß- und Bettag" ? "zum Buß- und Bettag" : "zu den \(f.name)")",
+                  systemImage: "hourglass")
+                .foregroundStyle(.secondary)
+            if g.istHoch, let danach = Schuljahr.naechsteFerien(ab: Tag.plus(f.bis, 1)) {
+                Label("Danach: \(danach.name) ab \(danach.von.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "de_DE"))))",
+                      systemImage: "calendar").font(.callout).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// Laufende bzw. nächste Stunde; in größeren Kacheln auch die folgenden Stunden.
+    @ViewBuilder private func naechsteStunden(_ g: KachelGroesse) -> some View {
+        if let n = jetztOderNaechste {
+            let s = n.stunde
+            if !g.istBreit { Divider().padding(.vertical, 4) }
+            Text(n.titel).font(.caption.bold()).foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                RoundedRectangle(cornerRadius: 2).fill(FachFarbe.farbe(s.fach)).frame(width: 4, height: 36)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("\(s.stunde + 1). Stunde · \(store.klassenNamen(s.alleKlassen)) · \(s.fachText)").font(.headline)
+                    let z = Schuljahr.stunden[s.stunde]
+                    Text("\(Schuljahr.zeit(z.beginn))–\(Schuljahr.zeit(z.ende))\(s.raum.isEmpty ? "" : " · " + s.raum)\(s.thema.isEmpty ? "" : " · " + s.thema)")
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+            }
+            let danach = store.unterricht(am: heute).filter { !$0.ausgefallen && $0.stunde > s.stunde }.sorted { $0.stunde < $1.stunde }
+            if g != .klein && !danach.isEmpty {
+                Text("DANACH").font(.caption.bold()).foregroundStyle(.secondary).padding(.top, 4)
+                ForEach(danach.prefix(g.istHoch ? 8 : 2)) { d in
+                    HStack(spacing: 8) {
+                        Text("\(d.stunde + 1).").font(.callout.monospacedDigit()).foregroundStyle(.secondary).frame(width: 22, alignment: .leading)
+                        RoundedRectangle(cornerRadius: 2).fill(FachFarbe.farbe(d.fach)).frame(width: 3, height: 18)
+                        Text("\(store.klassenNamen(d.alleKlassen)) · \(d.fachText)").font(.callout).lineLimit(1)
                     }
                 }
             }
+        } else if Schuljahr.istSchultag(heute) {
+            if !g.istBreit { Divider().padding(.vertical, 4) }
+            Label("Für heute ist der Unterricht vorbei.", systemImage: "checkmark.circle").foregroundStyle(.secondary)
         }
     }
 
@@ -230,27 +267,44 @@ struct HeuteView: View {
             case .aufsicht(let a): return a.pause
             }
         }
-    }
-
-    private var stundenKarte: some View {
-        let zeilen = (store.unterricht(am: heute).map(HeuteZeile.stunde) + store.aufsichten(am: heute).map(HeuteZeile.aufsicht))
-            .sorted { $0.beginn < $1.beginn }
-        let min = Tag.minutenSeitMitternacht(jetzt)
-        return Karte(titel: "Stunden heute", symbol: "clock", oeffnen: oeffner(.stunden)) {
-            if zeilen.isEmpty {
-                Text(Schuljahr.istSchultag(heute) ? "Im Stundenplan steht heute nichts." : "Heute ist kein Unterricht.")
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(zeilen) { zeile in
-                switch zeile {
-                case .stunde(let s): stundenZeile(s, min: min)
-                case .aufsicht(let a): aufsichtsZeile(a, min: min)
-                }
+        var ende: Int {
+            switch self {
+            case .stunde(let u): return Schuljahr.stunden[u.stunde].ende
+            case .aufsicht(let a): return Schuljahr.pausen.first { $0.beginn == a.pause }?.ende ?? a.pause + 15
             }
         }
     }
 
-    private func stundenZeile(_ s: Unterricht, min: Int) -> some View {
+    private func stundenKarte(_ g: KachelGroesse) -> some View {
+        let alle = (store.unterricht(am: heute).map(HeuteZeile.stunde) + store.aufsichten(am: heute).map(HeuteZeile.aufsicht))
+            .sorted { $0.beginn < $1.beginn }
+        let min = Tag.minutenSeitMitternacht(jetzt)
+        // Klein und Breit: Vorbeies ausblenden, damit das Wichtige sichtbar bleibt. Hoch/Groß: ganzer Tag.
+        let zeilen = g.istHoch ? alle : alle.filter { min < $0.ende }
+        let spalten = g.istBreit ? [GridItem(.flexible(), spacing: 16, alignment: .top), GridItem(.flexible(), spacing: 16, alignment: .top)]
+                                 : [GridItem(.flexible(), alignment: .top)]
+        return Karte(titel: "Stunden heute", symbol: "clock", oeffnen: oeffner(.stunden)) {
+            if alle.isEmpty {
+                Text(Schuljahr.istSchultag(heute) ? "Im Stundenplan steht heute nichts." : "Heute ist kein Unterricht.")
+                    .foregroundStyle(.secondary)
+            } else if zeilen.isEmpty {
+                Label("Für heute ist alles vorbei.", systemImage: "checkmark.circle").foregroundStyle(.secondary)
+            }
+            LazyVGrid(columns: spalten, alignment: .leading, spacing: 8) {
+                ForEach(zeilen) { zeile in
+                    switch zeile {
+                    case .stunde(let s): stundenZeile(s, min: min, ausfuehrlich: g.istHoch)
+                    case .aufsicht(let a): aufsichtsZeile(a, min: min)
+                    }
+                }
+            }
+            if !g.istHoch && zeilen.count < alle.count {
+                Text("\(alle.count - zeilen.count) schon vorbei").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func stundenZeile(_ s: Unterricht, min: Int, ausfuehrlich: Bool) -> some View {
         let z = Schuljahr.stunden[s.stunde]
         let laeuft = z.beginn <= min && min < z.ende
         return HStack(spacing: 10) {
@@ -260,7 +314,7 @@ struct HeuteView: View {
                 Text("\(store.klassenNamen(s.alleKlassen)) · \(s.fachText)").fontWeight(laeuft ? .semibold : .regular)
                     .strikethrough(s.ausgefallen)
                 Text("\(Schuljahr.zeit(z.beginn))–\(Schuljahr.zeit(z.ende))\(s.raum.isEmpty ? "" : " · " + s.raum)\(s.ausgefallen ? " · fällt aus" : (s.thema.isEmpty ? "" : " · " + s.thema))")
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(ausfuehrlich ? 2 : 1)
             }
             Spacer()
             if laeuft { Text("jetzt").font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 3)
@@ -288,12 +342,15 @@ struct HeuteView: View {
         .opacity(min >= ende ? 0.5 : 1)
     }
 
-    private var probenKarte: some View {
-        let bis = Tag.plus(heute, 15)
+    private func probenKarte(_ g: KachelGroesse) -> some View {
+        // Zeitraum wächst mit der Kachel: 1, 2 oder 4 Wochen.
+        let wochen = g == .gross ? 4 : (g == .klein ? 1 : 2)
+        let bis = Tag.plus(heute, wochen * 7 + 1)
         let p = store.probenZeilen(abo: abo, jahrgang: probenJahrgang == 0 ? nil : probenJahrgang).filter { $0.datum >= heute && $0.datum < bis }
-        return Karte(titel: "Proben in den nächsten 2 Wochen" + (probenJahrgang == 0 ? "" : " · Jgst. \(probenJahrgang)"), symbol: "doc.text.magnifyingglass", oeffnen: oeffner(.proben)) {
+        let titel = (wochen == 1 ? "Proben diese Woche" : "Proben in den nächsten \(wochen) Wochen") + (probenJahrgang == 0 ? "" : " · Jgst. \(probenJahrgang)")
+        return Karte(titel: titel, symbol: "doc.text.magnifyingglass", oeffnen: oeffner(.proben)) {
             if p.isEmpty { Text("Keine Proben geplant.").foregroundStyle(.secondary) }
-            ForEach(p) { x in
+            ForEach(p.prefix(g.listenZeilen + (g.istBreit ? g.listenZeilen : 0))) { x in
                 HStack {
                     Text(x.titel).fontWeight(.medium).lineLimit(1)
                     Text(x.klasse).foregroundStyle(.secondary)
@@ -301,15 +358,30 @@ struct HeuteView: View {
                     Text(Tag.relativ(x.datum)).font(.callout).foregroundStyle(.secondary)
                 }
             }
+            WeitereHinweis(anzahl: p.count - g.listenZeilen - (g.istBreit ? g.listenZeilen : 0)) { modulOeffnen(.proben) }
         }
     }
 
-    private var termineKarte: some View {
-        let eigene = store.doc.termine.aktiv.filter { $0.findetStatt(am: heute) }
+    private func termineKarte(_ g: KachelGroesse) -> some View {
+        let morgen = Schuljahr.naechsterSchultag(nach: heute)
+        return Karte(titel: g.istHoch ? "Termine" : "Termine heute", symbol: "calendar", oeffnen: oeffner(.termine)) {
+            if g.istHoch {
+                Text("Heute").font(.subheadline.bold())
+                termine(am: heute)
+                Text(Tag.relativ(morgen).prefix(1).uppercased() + Tag.relativ(morgen).dropFirst()).font(.subheadline.bold()).padding(.top, 6)
+                termine(am: morgen)
+            } else {
+                termine(am: heute)
+            }
+        }
+    }
+
+    @ViewBuilder private func termine(am tag: Date) -> some View {
+        let eigene = store.doc.termine.aktiv.filter { $0.findetStatt(am: tag) }
         // Nur Kategorien, die im Kalender unter „Einstellungen“ eingeschaltet sind.
         let aktiv = Set(store.doc.einstellungen.aktiveAbos.filter { !$0.istProbe }.map(\.name))
-        let sm = abo.ereignisse(am: heute).filter { !$0.istProbe && aktiv.contains($0.kategorie) }
-        return Karte(titel: "Termine heute", symbol: "calendar", oeffnen: oeffner(.termine)) {
+        let sm = abo.ereignisse(am: tag).filter { !$0.istProbe && aktiv.contains($0.kategorie) }
+        Group {
             if eigene.isEmpty && sm.isEmpty { Text("Keine Termine.").foregroundStyle(.secondary) }
             ForEach(eigene) { t in
                 HStack {
@@ -330,9 +402,11 @@ struct HeuteView: View {
         }
     }
 
-    private var todoKarte: some View {
+    private func todoKarte(_ g: KachelGroesse) -> some View {
         let offen = store.doc.aufgaben.aktiv.filter { !$0.erledigt || geradeErledigt.contains($0.id) }
-        return Karte(titel: "To-dos", symbol: "checklist") {
+        // Klein: Eingabefeld oben, damit es ohne Scrollen erreichbar ist; weitere To-dos scrollen.
+        return Karte(titel: offen.isEmpty ? "To-dos" : "To-dos (\(offen.count))", symbol: "checklist") {
+            if g == .klein { neuesTodoFeld }
             ForEach(offen) { a in
                 HStack {
                     Button {
@@ -357,14 +431,18 @@ struct HeuteView: View {
                     Button("Löschen", systemImage: "trash", role: .destructive) { store.loesche(a, in: \.aufgaben) }
                 }
             }
-            TextField("Neues To-do", text: $neuesTodo)
-                .onSubmit {
-                    let t = neuesTodo.trimmingCharacters(in: .whitespaces)
-                    guard !t.isEmpty else { return }
-                    store.speichere(Aufgabe(text: t), in: \.aufgaben)
-                    neuesTodo = ""
-                }
+            if g != .klein { neuesTodoFeld }
         }
+    }
+
+    private var neuesTodoFeld: some View {
+        TextField("Neues To-do", text: $neuesTodo)
+            .onSubmit {
+                let t = neuesTodo.trimmingCharacters(in: .whitespaces)
+                guard !t.isEmpty else { return }
+                store.speichere(Aufgabe(text: t), in: \.aufgaben)
+                neuesTodo = ""
+            }
     }
 }
 
