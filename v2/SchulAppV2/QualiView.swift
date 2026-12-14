@@ -25,7 +25,7 @@ struct QualiView: View {
                 }
                 .padding(.horizontal).padding(.vertical, 10)
                 Divider()
-                HStack(spacing: 0) {
+                ListeMitDetail(schueler: k.schuelerSortiert, auswahl: $auswahl) {
                     List(selection: $auswahl) {
                         ForEach(k.schuelerSortiert) { s in
                             let r = QualiRechner.berechne(store.quali(klasse: k.id, schueler: s.id))
@@ -40,8 +40,7 @@ struct QualiView: View {
                         }
                     }
                     .listStyle(.sidebar)
-                    .frame(width: 240)
-                    Divider()
+                } detail: {
                     Group {
                         if let s = k.schuelerSortiert.first(where: { $0.id == auswahl }) {
                             QualiFormular(klasse: k, schueler: s).id(s.id)

@@ -45,7 +45,8 @@ struct UnterrichtView: View {
                             .foregroundStyle(.secondary)
                             Button("Stundenplan festlegen …") { blatt = .vorlage }.buttonStyle(.borderedProminent)
                         }
-                        raster
+                        // iPad hochkant mit Seitenleiste: Woche seitlich verschiebbar statt aus dem Bild zu laufen.
+                        SeitlichVerschiebbar { raster }
                     }
                     .padding()
                 }
@@ -80,7 +81,7 @@ struct UnterrichtView: View {
             Button { montag = Tag.plus(montag, -7) } label: { Image(systemName: "chevron.left") }
             Button { montag = Tag.plus(montag, 7) } label: { Image(systemName: "chevron.right") }
             Text("\(tage[0].formatted(.dateTime.day().month())) – \(tage[4].formatted(.dateTime.day().month().year()))")
-                .font(.title3.bold())
+                .font(.title3.bold()).lineLimit(1).minimumScaleFactor(0.7)
             Text("KW \(Tag.cal.component(.weekOfYear, from: montag))").foregroundStyle(.secondary)
             Spacer()
             Button("Heute") { montag = Tag.montag(Date()) }

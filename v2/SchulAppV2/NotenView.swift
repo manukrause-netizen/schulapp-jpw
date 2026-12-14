@@ -33,14 +33,12 @@ struct NotenModulView: View {
             }
         }
         .navigationTitle("Noten")
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Picker("Bereich", selection: $teil) {
-                    ForEach(Teil.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .fixedSize()
+        .bereichsWahl {
+            Picker("Bereich", selection: $teil) {
+                ForEach(Teil.allCases) { Text($0.rawValue).tag($0) }
             }
+            .pickerStyle(.segmented)
+            .labelsHidden()
         }
     }
 }
@@ -385,7 +383,8 @@ struct NotenVerwaltungView: View {
     private func kopfzeile(_ k: Klasse, _ f: String) -> some View {
         let unterrichtet = store.notenFaecher(klasse: k.id)
         return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
+            // Bricht bei wenig Platz um (iPad hochkant), statt dass Auswahl und Knopf übereinander laufen.
+            FlussLayout(abstand: 12) {
                 Picker("Klasse", selection: Binding(get: { k.id.uuidString },
                                                     set: { klasseID = $0; fachWahl = "" })) {
                     ForEach(klassen) { Text($0.name).tag($0.id.uuidString) }
@@ -402,7 +401,6 @@ struct NotenVerwaltungView: View {
                     }
                 }
                 .pickerStyle(.menu).fixedSize()
-                Spacer()
                 Button {
                     istNeu = true
                     bearbeiten = Leistungsnachweis(klasse: k.id, fach: f, art: .probe, datum: Tag.start(Date()))

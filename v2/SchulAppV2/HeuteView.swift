@@ -322,14 +322,12 @@ struct HeuteView: View {
         let min = Tag.minutenSeitMitternacht(jetzt)
         // In jeder Größe der ganze Tag; Vorbeies ist blass.
         let zeilen = alle
-        let spalten = g.istBreit ? [GridItem(.flexible(), spacing: 16, alignment: .top), GridItem(.flexible(), spacing: 16, alignment: .top)]
-                                 : [GridItem(.flexible(), alignment: .top)]
         return Karte(titel: "Stunden heute", symbol: "clock", oeffnen: oeffner(.stunden)) {
             if alle.isEmpty {
                 Text(Schuljahr.istSchultag(heute) ? "Im Stundenplan steht heute nichts." : "Heute ist kein Unterricht.")
                     .foregroundStyle(.secondary)
             }
-            LazyVGrid(columns: spalten, alignment: .leading, spacing: 8) {
+            KachelRaster(minBreite: g.istBreit ? 260 : 10_000, abstand: 8) {
                 ForEach(zeilen) { zeile in
                     switch zeile {
                     case .stunde(let s): stundenZeile(s, min: min, ausfuehrlich: g.istHoch)

@@ -297,3 +297,83 @@ extension Array {
     /// Element oder nil, wenn der Index nicht existiert.
     subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil }
 }
+
+
+/// Breite Tabellen (Wochenraster, Notentabellen): passen sie nicht in die Breite (z. B. iPad hochkant mit Seitenleiste),
+/// werden sie seitlich verschiebbar, statt aus dem Bild zu laufen oder sich zu überlagern.
+struct SeitlichVerschiebbar<Inhalt: View>: View {
+    @ViewBuilder let inhalt: () -> Inhalt
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            inhalt()
+            ScrollView(.horizontal) { inhalt().padding(.bottom, 4) }
+        }
+    }
+}
+
+extension View {
+    /// Bereichswahl als Segment: am Mac in der Titelleiste, am iPad als eigene Leiste unter der Navigationsleiste,
+    /// damit sie sich nicht mit Titel und Knöpfen überlagert.
+    @ViewBuilder func bereichsWahl<P: View>(@ViewBuilder _ picker: () -> P) -> some View {
+        #if os(macOS)
+        self.toolbar { ToolbarItem(placement: .principal) { picker().fixedSize() } }
+        #else
+        self.safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                picker().frame(maxWidth: 560).padding(.horizontal).padding(.vertical, 8)
+                Divider()
+            }
+            .frame(maxWidth: .infinity)
+            .background(.bar)
+        }
+        #endif
+    }
+}
+
+/// Schülerliste links, Formular rechts. Bei wenig Platz (iPad hochkant mit Seitenleiste) wird die Liste
+/// zu einer Auswahl über dem Formular mit Vor/Zurück, damit das Formular nicht zusammengedrückt wird.
+struct ListeMitDetail<Liste: View, Detail: View>: View {
+    let schueler: [Schueler]
+    @Binding var auswahl: UUID?
+    @ViewBuilder let liste: () -> Liste
+    @ViewBuilder let detail: () -> Detail
+
+    private var index: Int? { schueler.firstIndex { $0.id == auswahl } }
+
+    private func blaettern(_ d: Int) {
+        let i = (index ?? -1) + d
+        if schueler.indices.contains(i) { auswahl = schueler[i].id }
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            if geo.size.width >= 700 {
+                HStack(spacing: 0) {
+                    liste().frame(width: 240)
+                    Divider()
+                    detail().frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            } else {
+                VStack(spacing: 0) {
+                    HStack(spacing: 8) {
+                        Button { blaettern(-1) } label: { Image(systemName: "chevron.left") }
+                            .disabled((index ?? 0) <= 0)
+                        Picker("Schüler", selection: $auswahl) {
+                            Text("Schüler wählen").tag(UUID?.none)
+                            ForEach(schueler) { s in Text("\(s.nachname), \(s.vorname)").tag(Optional(s.id)) }
+                        }
+                        .pickerStyle(.menu)
+                        .labelsHidden()
+                        Button { blaettern(1) } label: { Image(systemName: "chevron.right") }
+                            .disabled((index ?? -1) >= schueler.count - 1)
+                        Spacer(minLength: 0)
+                    }
+                    .buttonStyle(.bordered)
+                    .padding(.horizontal).padding(.vertical, 6)
+                    Divider()
+                    detail().frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+        }
+    }
+}

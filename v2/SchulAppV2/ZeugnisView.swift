@@ -28,9 +28,9 @@ struct ZeugnisErstellungView: View {
                     ContentUnavailableView("Keine Schüler", systemImage: "person.3",
                                            description: Text("Trage die Schüler unter Einstellungen → Klassen → \(k.name) ein."))
                 } else {
-                    HStack(spacing: 0) {
-                        liste(k, art: a).frame(width: 240)
-                        Divider()
+                    ListeMitDetail(schueler: k.schuelerSortiert, auswahl: $auswahl) {
+                        liste(k, art: a)
+                    } detail: {
                         Group {
                             if let s = k.schuelerSortiert.first(where: { $0.id == auswahl }) {
                                 ZeugnisFormular(klasse: k, schueler: s, art: a)
@@ -143,6 +143,8 @@ struct ZeugnisFormular: View {
         let rechnung = ZeugnisRechner.berechne(e, klasse: klasse, noten: n)
         let warn = ZeugnisPruefung.warnungen(e, texte: [inhalt.sozial, inhalt.lav, inhalt.engagement, inhalt.bemerkungen] + inhalt.faecher.map(\.text),
                                              noten: n, schueler: schueler, klasse: klasse)
+        // Vorschau nur, wenn neben dem Formular genug Platz ist (iPad hochkant: ausgeblendet statt überlappend).
+        GeometryReader { geo in
         HStack(spacing: 0) {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -161,7 +163,7 @@ struct ZeugnisFormular: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity)
-            if vorschauAn {
+            if vorschauAn && geo.size.width >= 760 {
                 Divider()
                 VStack(spacing: 0) {
                     HStack {
@@ -176,6 +178,7 @@ struct ZeugnisFormular: View {
                 .frame(minWidth: 360, idealWidth: 520, maxWidth: 620)
                 .background(Color.gray.opacity(0.12))
             }
+        }
         }
         .quickLookPreview($vorschau)
         .onAppear {

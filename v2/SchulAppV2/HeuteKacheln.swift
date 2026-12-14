@@ -106,7 +106,8 @@ struct SchnelleBeobachtungKachel: View {
 
     /// Alle Schüler als Knöpfe (Vorname, Nachname abgekürzt); der gewählte ist hervorgehoben.
     private func schuelerRaster(_ k: Klasse) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: groesse == .gross ? 120 : 100), spacing: 6)], spacing: 6) {
+        // Kein LazyVGrid: In den Kacheln (eigenes Layout) misst es seine Höhe unzuverlässig, Kacheln überlappten dann.
+        KachelRaster(minBreite: groesse == .gross ? 120 : 100, abstand: 6) {
             ForEach(k.schuelerSortiert) { s in
                 let gewaehlt = schuelerID == s.id
                 Button { schuelerID = gewaehlt ? nil : s.id } label: {
@@ -398,7 +399,7 @@ struct DirektlinksKachel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if links.isEmpty { Text("Keine Direktlinks.").foregroundStyle(.secondary) }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 8)], spacing: 8) {
+            KachelRaster(minBreite: 130, abstand: 8) {
                 ForEach(links) { l in
                     Button { if let u = l.adresse { openURL(u) } } label: {
                         HStack(spacing: 8) {
@@ -554,7 +555,8 @@ struct KachelRaster: Layout {
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let breite = proposal.width ?? minBreite
+        // Ohne (oder mit unendlicher) Breitenvorgabe nicht breiter als eine normale Spalte werden.
+        let breite = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? min(minBreite, 320)
         return CGSize(width: breite, height: anordnen(subviews, breite: breite).hoehe)
     }
 

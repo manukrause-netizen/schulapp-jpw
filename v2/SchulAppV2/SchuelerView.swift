@@ -197,14 +197,14 @@ struct SchuelerModulView: View {
         }
         .navigationTitle(klasse.map { "Schüler \($0.name)" } ?? "Schüler")
         .onAppear { store.vergesseneNachtragen() }
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Picker("Bereich", selection: $teil) {
-                    ForEach(Teil.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .fixedSize()
+        .bereichsWahl {
+            Picker("Bereich", selection: $teil) {
+                ForEach(Teil.allCases) { Text($0.rawValue).tag($0) }
             }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+        }
+        .toolbar {
             if let k = klasse, teil == .liste {
                 ToolbarItem {
                     Menu {
