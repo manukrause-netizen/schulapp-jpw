@@ -201,7 +201,7 @@ struct HeuteView: View {
                     HStack(spacing: 10) {
                         RoundedRectangle(cornerRadius: 2).fill(FachFarbe.farbe(s.fach)).frame(width: 4, height: 36)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text("\(s.stunde + 1). Stunde · \(store.klassenNamen(s.alleKlassen)) · \(s.fach)").font(.headline)
+                            Text("\(s.stunde + 1). Stunde · \(store.klassenNamen(s.alleKlassen)) · \(s.fachText)").font(.headline)
                             let z = Schuljahr.stunden[s.stunde]
                             Text("\(Schuljahr.zeit(z.beginn))–\(Schuljahr.zeit(z.ende))\(s.raum.isEmpty ? "" : " · " + s.raum)\(s.thema.isEmpty ? "" : " · " + s.thema)")
                                 .font(.caption).foregroundStyle(.secondary).lineLimit(2)
@@ -268,7 +268,7 @@ struct HeuteView: View {
             Text("\(s.stunde + 1).").font(.headline).frame(width: 26)
             RoundedRectangle(cornerRadius: 2).fill(FachFarbe.farbe(s.fach)).frame(width: 4, height: 30)
             VStack(alignment: .leading, spacing: 0) {
-                Text("\(store.klassenNamen(s.alleKlassen)) · \(s.fach)").fontWeight(laeuft ? .semibold : .regular)
+                Text("\(store.klassenNamen(s.alleKlassen)) · \(s.fachText)").fontWeight(laeuft ? .semibold : .regular)
                     .strikethrough(s.ausgefallen)
                 Text("\(Schuljahr.zeit(z.beginn))–\(Schuljahr.zeit(z.ende))\(s.raum.isEmpty ? "" : " · " + s.raum)\(s.ausgefallen ? " · fällt aus" : (s.thema.isEmpty ? "" : " · " + s.thema))")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)

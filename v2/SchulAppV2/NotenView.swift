@@ -109,7 +109,7 @@ extension SyncStore {
 
     /// Fächer, die in der Klasse unterrichtet werden oder schon Noten haben.
     func notenFaecher(klasse: UUID) -> [String] {
-        var f = Set(doc.planStunden.aktiv.filter { $0.alleKlassen.contains(klasse) }.map(\.fach))
+        var f = Set(doc.planStunden.aktiv.filter { $0.alleKlassen.contains(klasse) }.flatMap(\.alleFaecher))
         f.formUnion(doc.noten.aktiv.filter { $0.klasse == klasse }.map(\.fach))
         f.formUnion(doc.nachweise.aktiv.filter { $0.klasse == klasse }.map(\.fach))
         // Alle Fächer, die bei der Klasse angekreuzt sind (auch nicht selbst unterrichtete).

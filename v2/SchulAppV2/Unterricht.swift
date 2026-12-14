@@ -8,11 +8,15 @@ struct Unterricht: Identifiable, Equatable {
     let klasse: UUID
     var weitereKlassen: [UUID] = []
     let fach: String
+    var weitereFaecher: [String] = []
     let raum: String
     let planung: StundenPlanung?
     let abweichend: Bool
     var id: String { "\(Tag.iso(datum))-\(stunde)" }
     var alleKlassen: [UUID] { [klasse] + weitereKlassen }
+    var alleFaecher: [String] { [fach] + weitereFaecher }
+    /// „Deutsch“ oder „ES / TE“
+    var fachText: String { Faecher.text(alleFaecher) }
     var ausgefallen: Bool { planung?.ausgefallen ?? false }
     var thema: String { planung?.thema ?? "" }
     var inhalt: String { planung?.inhalt ?? "" }
@@ -45,10 +49,10 @@ extension SyncStore {
             let p = planung(am: tag, stunde: st, index: index)
             if let p, p.abweichend == true {
                 out.append(Unterricht(datum: Tag.start(tag), stunde: st, klasse: p.klasse, weitereKlassen: p.weitereKlassen ?? [],
-                                      fach: p.fach, raum: v?.raum ?? "", planung: p, abweichend: true))
+                                      fach: p.fach, weitereFaecher: p.weitereFaecher ?? [], raum: v?.raum ?? "", planung: p, abweichend: true))
             } else if let v {
                 out.append(Unterricht(datum: Tag.start(tag), stunde: st, klasse: v.klasse, weitereKlassen: v.weitereKlassen ?? [],
-                                      fach: v.fach, raum: v.raum, planung: p, abweichend: false))
+                                      fach: v.fach, weitereFaecher: v.weitereFaecher ?? [], raum: v.raum, planung: p, abweichend: false))
             }
         }
         return out
@@ -56,13 +60,14 @@ extension SyncStore {
 
     /// Nächster Tag nach `tag`, an dem die Klasse dieses Fach hat (geänderte Stunden berücksichtigt).
     func naechsteStunde(klasse: UUID, fach: String, nach tag: Date) -> Date? {
-        guard doc.planStunden.aktiv.contains(where: { $0.alleKlassen.contains(klasse) && $0.fach == fach })
-                || doc.planungen.aktiv.contains(where: { ($0.klasse == klasse || ($0.weitereKlassen ?? []).contains(klasse)) && $0.fach == fach && $0.abweichend == true })
+        guard doc.planStunden.aktiv.contains(where: { $0.alleKlassen.contains(klasse) && $0.alleFaecher.contains(fach) })
+                || doc.planungen.aktiv.contains(where: { ($0.klasse == klasse || ($0.weitereKlassen ?? []).contains(klasse))
+                    && ($0.fach == fach || ($0.weitereFaecher ?? []).contains(fach)) && $0.abweichend == true })
         else { return nil }
         let idx = planungsIndex()
         var d = Tag.plus(tag, 1)
         for _ in 0..<70 {
-            if unterricht(am: d, index: idx).contains(where: { $0.alleKlassen.contains(klasse) && $0.fach == fach && !$0.ausgefallen }) { return d }
+            if unterricht(am: d, index: idx).contains(where: { $0.alleKlassen.contains(klasse) && $0.alleFaecher.contains(fach) && !$0.ausgefallen }) { return d }
             d = Tag.plus(d, 1)
         }
         return nil

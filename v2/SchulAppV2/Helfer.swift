@@ -211,24 +211,85 @@ struct FachFarbenView: View {
 }
 
 /// Weitere Klassen in derselben Stunde (z. B. Sport 8a + 9a), aufklappbar.
-struct WeitereKlassenAuswahl: View {
+/// Mehrfachauswahl der Klassen einer Stunde (z. B. Sport 8a + 9a). Reihenfolge wie in der Klassenliste.
+struct KlassenAuswahl: View {
     @EnvironmentObject private var store: SyncStore
-    let haupt: UUID?
-    @Binding var weitere: [UUID]
+    @Binding var klassen: [UUID]
+    @State private var offen = false
 
     var body: some View {
-        let andere = store.klassen.filter { $0.id != haupt }
-        if !andere.isEmpty {
-            DisclosureGroup("Weitere Klassen" + (weitere.isEmpty ? "" : ": " + store.klassenNamen(weitere))) {
-                ForEach(andere) { k in
-                    Toggle(k.name, isOn: Binding(
-                        get: { weitere.contains(k.id) },
-                        set: { an in
-                            if an { weitere.append(k.id) } else { weitere.removeAll { $0 == k.id } }
-                        }))
+        DisclosureGroup(isExpanded: $offen) {
+            ForEach(store.klassen) { k in
+                AuswahlZeile(titel: k.name, an: klassen.contains(k.id)) {
+                    var neu = Set(klassen)
+                    if neu.contains(k.id) { neu.remove(k.id) } else { neu.insert(k.id) }
+                    klassen = store.klassen.map(\.id).filter { neu.contains($0) }
                 }
             }
+        } label: {
+            LabeledContent("Klassen") {
+                Text(klassen.isEmpty ? "Bitte wählen" : store.klassenNamen(klassen))
+                    .foregroundStyle(klassen.isEmpty ? .secondary : .primary)
+            }
+            #if os(macOS)
+            .contentShape(Rectangle())
+            .onTapGesture { withAnimation { offen.toggle() } }
+            #endif
         }
+        .onAppear { if klassen.isEmpty { offen = true } }
+    }
+}
+
+/// Mehrfachauswahl der Fächer einer Stunde (z. B. Wahlpflicht ES + TE parallel). Reihenfolge wie in der Fächerliste.
+struct FaecherAuswahl: View {
+    @Binding var faecher: [String]
+    @State private var offen = false
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $offen) {
+            // Gewählte Fächer, die nicht (mehr) in der Liste stehen, trotzdem zeigen.
+            ForEach(Faecher.sortiert(Array(Set(Faecher.alle + faecher))), id: \.self) { f in
+                AuswahlZeile(titel: f, an: faecher.contains(f)) {
+                    var neu = Set(faecher)
+                    if neu.contains(f) { neu.remove(f) } else { neu.insert(f) }
+                    faecher = Faecher.sortiert(Array(neu))
+                }
+            }
+        } label: {
+            LabeledContent("Fächer") {
+                Text(faecher.isEmpty ? "Bitte wählen" : faecher.joined(separator: ", "))
+                    .foregroundStyle(faecher.isEmpty ? .secondary : .primary)
+                    .lineLimit(2)
+            }
+            #if os(macOS)
+            .contentShape(Rectangle())
+            .onTapGesture { withAnimation { offen.toggle() } }
+            #endif
+        }
+        .onAppear { if faecher.isEmpty { offen = true } }
+    }
+}
+
+/// Zeile mit Häkchen für Mehrfachauswahlen (ganze Zeile antippbar).
+struct AuswahlZeile: View {
+    let titel: String
+    let an: Bool
+    let umschalten: () -> Void
+
+    var body: some View {
+        Button(action: umschalten) {
+            HStack {
+                Text(titel).foregroundStyle(.primary)
+                Spacer()
+                Image(systemName: an ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(an ? Color.accentColor : Color.secondary)
+                    .imageScale(.large)
+            }
+            .frame(minHeight: 32)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(an ? .isSelected : [])
     }
 }
 

@@ -200,6 +200,8 @@ struct StundenPlanung: SyncRecord {
     var abweichend: Bool? = nil
     /// Weitere Klassen in dieser Stunde (nur wenn abweichend).
     var weitereKlassen: [UUID]? = nil
+    /// Weitere Fächer in dieser Stunde (nur wenn abweichend), z. B. ES + TE parallel.
+    var weitereFaecher: [String]? = nil
     var geaendert = Date()
     var geloescht = false
 
@@ -372,10 +374,13 @@ struct PlanStunde: SyncRecord {
     var raum: String = ""
     /// Weitere Klassen in derselben Stunde (z. B. Sport 8a + 9a).
     var weitereKlassen: [UUID]? = nil
+    /// Weitere Fächer in derselben Stunde (z. B. Wahlpflicht ES + TE). Ältere Einträge haben nur `fach`.
+    var weitereFaecher: [String]? = nil
     var geaendert = Date()
     var geloescht = false
 
     var alleKlassen: [UUID] { [klasse] + (weitereKlassen ?? []) }
+    var alleFaecher: [String] { [fach] + (weitereFaecher ?? []) }
 }
 
 /// Eigener Termin im Kalender. Nur in der eigenen SchulApp sichtbar, Termine für alle stehen im Schulmanager.
@@ -726,6 +731,12 @@ enum Faecher {
         case "Musik": return "Mu"
         default: return f
         }
+    }
+
+    /// „Deutsch“ bei einem Fach, „ES / TE“ bei mehreren (Kurzformen).
+    static func text(_ f: [String]) -> String {
+        let f = f.filter { !$0.isEmpty }
+        return f.count > 1 ? f.map(kurz).joined(separator: " / ") : (f.first ?? "")
     }
 
     /// Wählbare Fächer einer Gruppe in einer Klasse: die Gruppenfächer der Klasse, sonst alle.
