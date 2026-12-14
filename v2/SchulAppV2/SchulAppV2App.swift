@@ -62,7 +62,7 @@ struct RootView: View {
     enum Item: String, CaseIterable, Identifiable {
         case heute = "Heute", unterricht = "Unterricht", schueler = "Schüler", noten = "Noten", hausaufgaben = "Hausaufgaben",
              proben = "Probentermine", listen = "Listen", kalender = "Kalender",
-             belehrungen = "Belehrungen", drive = "ByCS-Drive", klassen = "Klassen", sync = "Sync"
+             belehrungen = "Belehrungen", drive = "ByCS-Drive", mail = "Dienstmail", klassen = "Klassen", sync = "Sync"
         var id: String { rawValue }
         var symbol: String {
             switch self {
@@ -76,15 +76,17 @@ struct RootView: View {
             case .kalender: return "calendar"
             case .belehrungen: return "exclamationmark.shield"
             case .drive: return "folder"
+            case .mail: return "envelope"
             case .klassen: return "person.3"
             case .sync: return "arrow.triangle.2.circlepath.icloud"
             }
         }
-        static let module: [Item] = [.heute, .unterricht, .schueler, .noten, .hausaufgaben, .proben, .listen, .kalender, .belehrungen, .drive]
+        static let module: [Item] = [.heute, .unterricht, .schueler, .noten, .hausaufgaben, .proben, .listen, .kalender, .belehrungen, .drive, .mail]
         static let einstellungen: [Item] = [.klassen, .sync]
     }
 
     @EnvironmentObject private var store: SyncStore
+    @ObservedObject private var mail = MailBrowser.shared
     @State private var selection: Item? = .heute
     @State private var anpassen = false
 
@@ -100,7 +102,11 @@ struct RootView: View {
         NavigationSplitView {
             List(selection: $selection) {
                 Section("Module") {
-                    ForEach(module) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
+                    ForEach(module) { m in
+                        Label(m.rawValue, systemImage: m.symbol)
+                            .badge(m == .mail ? (mail.ungelesen ?? 0) : 0)
+                            .tag(m)
+                    }
                 }
                 Section("Einstellungen") {
                     ForEach(Item.einstellungen) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
@@ -109,6 +115,8 @@ struct RootView: View {
                 }
             }
             .navigationTitle("SchulApp")
+            // Dienstmail im Hintergrund laden, damit der Zähler ungelesener Mails stimmt.
+            .task { if module.contains(.mail) { mail.ladeStart() } }
             .safeAreaInset(edge: .bottom) { SyncStatusLeiste().padding(10) }
             .sheet(isPresented: $anpassen) {
                 let e = store.doc.einstellungen
@@ -138,6 +146,7 @@ struct RootView: View {
                 case .kalender: KalenderView()
                 case .belehrungen: BelehrungenView()
                 case .drive: DriveView()
+                case .mail: MailView()
                 case .klassen: KlassenView()
                 case .sync: SyncEinstellungenView()
                 case let item:

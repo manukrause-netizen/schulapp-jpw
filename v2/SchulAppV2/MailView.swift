@@ -1,0 +1,549 @@
+import SwiftUI
+import WebKit
+
+/// Dienstmail (Outlook im Web, mail.schule.bayern.de/owa) in der App.
+/// Lädt beim Start im Hintergrund, damit der Zähler ungelesener Mails am Modulnamen
+/// und die Heute-Kachel „Neue Mails“ stimmen. Die Anmeldung bleibt erhalten; auf Wunsch
+/// merkt sich die App die Anmeldedaten im Schlüsselbund dieses Geräts.
+/// Betreffzeilen und Absender bleiben nur im Arbeitsspeicher (nicht in der Sync-Datei).
+@MainActor
+final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate,
+                         WKScriptMessageHandlerWithReply, WKDownloadDelegate {
+    static let shared = MailBrowser()
+    static let host = "mail.schule.bayern.de"
+    static let start = URL(string: "https://mail.schule.bayern.de/owa/#path=/mail")!
+    static let handler = "schulappMail"
+    private static let schluesselBenutzer = "dienstmail.benutzer"
+    private static let schluesselPasswort = "dienstmail.passwort"
+    private static let nieMerken = "v2.mailNichtMerken"
+
+    struct Mail: Identifiable, Equatable {
+        let id: String
+        let von: String
+        let betreff: String
+        let zeit: Date?
+    }
+
+    enum Zustand: Equatable { case unbekannt, anmelden, angemeldet }
+
+    let webView: WKWebView
+    @Published var kannZurueck = false
+    @Published var kannVor = false
+    @Published private(set) var zustand: Zustand = .unbekannt
+    /// Ungelesene Mails im Posteingang (nil = noch unbekannt).
+    @Published private(set) var ungelesen: Int?
+    /// Die neuesten ungelesenen Mails (nur wenn Outlook sie liefert).
+    @Published private(set) var neue: [Mail] = []
+    @Published private(set) var letzterAbruf: Date?
+
+    private var geladen = false
+    private var abrufTask: Task<Void, Never>?
+    private var gefragt = false
+    /// Verhindert eine Schleife, wenn das gespeicherte Passwort nicht mehr stimmt.
+    private var autoAnmeldungVersucht = false
+    private var downloads: [WKDownload: URL] = [:]
+
+    override init() {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .default()
+        config.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15"
+        config.preferences.javaScriptCanOpenWindowsAutomatically = true
+        let ucc = WKUserContentController()
+        // Läuft in einer eigenen „Welt“: Die Seite selbst kann die gespeicherten Daten nicht abfragen.
+        ucc.addUserScript(WKUserScript(source: Self.anmeldeSkript, injectionTime: .atDocumentEnd,
+                                       forMainFrameOnly: true, in: .defaultClient))
+        config.userContentController = ucc
+        webView = WKWebView(frame: .zero, configuration: config)
+        super.init()
+        ucc.addScriptMessageHandler(self, contentWorld: .defaultClient, name: Self.handler)
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        webView.allowsBackForwardNavigationGestures = true
+    }
+
+    /// Einmal laden und danach jede Minute die ungelesenen Mails abfragen.
+    func ladeStart() {
+        guard !geladen else { return }
+        geladen = true
+        webView.load(URLRequest(url: Self.start))
+        abrufTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                await self?.abrufen()
+            }
+        }
+    }
+
+    func posteingang() { webView.load(URLRequest(url: Self.start)) }
+
+    var gespeicherteAnmeldung: Bool { !Keychain.get(Self.schluesselBenutzer).isEmpty }
+
+    func anmeldungVergessen() {
+        Keychain.entfernen(Self.schluesselBenutzer)
+        Keychain.entfernen(Self.schluesselPasswort)
+        UserDefaults.standard.removeObject(forKey: Self.nieMerken)
+        objectWillChange.send()
+    }
+
+    // MARK: Ungelesene Mails
+
+    /// Fragt Outlook nach dem Posteingang. Gelingt das nicht, wird die Zahl aus der Seite gelesen.
+    func abrufen() async {
+        guard let url = webView.url, url.host?.lowercased() == Self.host else { return }
+        if url.path.lowercased().contains("/owa/auth") { setzeAbgemeldet(); return }
+        guard let r = try? await webView.callAsyncJavaScript(Self.abrufSkript, arguments: [:], in: nil,
+                                                              contentWorld: .defaultClient) as? [String: Any],
+              let status = r["status"] as? String else { return }
+        switch status {
+        case "ok":
+            zustand = .angemeldet
+            autoAnmeldungVersucht = false
+            if let n = (r["ungelesen"] as? NSNumber)?.intValue { ungelesen = n }
+            let liste = (r["mails"] as? [[String: Any]]) ?? []
+            let iso = ISO8601DateFormatter()
+            let isoBruch = ISO8601DateFormatter()
+            isoBruch.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            neue = liste.map { m in
+                Mail(id: m["id"] as? String ?? UUID().uuidString,
+                     von: m["von"] as? String ?? "",
+                     betreff: (m["betreff"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "(kein Betreff)",
+                     zeit: (m["zeit"] as? String).flatMap { iso.date(from: $0) ?? isoBruch.date(from: $0) })
+            }
+            letzterAbruf = Date()
+        case "seite":
+            // Nur die Zahl aus der Ordnerliste (ältere Outlook-Version oder Schnittstelle gesperrt).
+            zustand = .angemeldet
+            if let n = (r["ungelesen"] as? NSNumber)?.intValue { ungelesen = n }
+            neue = []
+            letzterAbruf = Date()
+        case "login":
+            setzeAbgemeldet()
+        default:
+            break
+        }
+        dockZahl()
+    }
+
+    private func setzeAbgemeldet() {
+        zustand = .anmelden
+        ungelesen = nil
+        neue = []
+        dockZahl()
+    }
+
+    private func dockZahl() {
+        #if os(macOS)
+        NSApp.dockTile.badgeLabel = (ungelesen ?? 0) > 0 ? String(ungelesen!) : nil
+        #endif
+    }
+
+    /// Sitzungs-Cookies der Dienstmail verfallen sonst beim Beenden der App: 7 Tage aufheben.
+    private func anmeldungHalten() {
+        let store = webView.configuration.websiteDataStore.httpCookieStore
+        store.getAllCookies { cookies in
+            for c in cookies where c.isSessionOnly && c.domain.lowercased().hasSuffix("schule.bayern.de") {
+                var p = c.properties ?? [:]
+                p[.expires] = Date().addingTimeInterval(7 * 24 * 3600)
+                p.removeValue(forKey: .discard)
+                p.removeValue(forKey: .maximumAge)
+                if let neu = HTTPCookie(properties: p) { store.setCookie(neu) }
+            }
+        }
+    }
+
+    private func aktualisieren() {
+        kannZurueck = webView.canGoBack
+        kannVor = webView.canGoForward
+    }
+
+    // MARK: WKNavigationDelegate
+
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { aktualisieren() }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { aktualisieren() }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { aktualisieren() }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        aktualisieren()
+        guard webView.url?.host?.lowercased() == Self.host else { return }
+        if webView.url?.path.lowercased().contains("/owa/auth") == true {
+            setzeAbgemeldet()
+        } else {
+            anmeldungHalten()
+            // Outlook braucht nach dem Laden einen Moment, bis die Ordnerliste steht.
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                await self?.abrufen()
+            }
+        }
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if navigationAction.shouldPerformDownload { decisionHandler(.download); return }
+        // Links in Mails auf fremde Seiten im Browser öffnen, damit die Dienstmail offen bleibt.
+        if navigationAction.navigationType == .linkActivated, let url = navigationAction.request.url,
+           let h = url.host?.lowercased(), !h.hasSuffix("schule.bayern.de") {
+            Self.extern(url)
+            decisionHandler(.cancel)
+            return
+        }
+        decisionHandler(.allow)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
+                 decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        let anhang = (navigationResponse.response as? HTTPURLResponse)?
+            .value(forHTTPHeaderField: "Content-Disposition")?.lowercased().hasPrefix("attachment") ?? false
+        decisionHandler(anhang || !navigationResponse.canShowMIMEType ? .download : .allow)
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        download.delegate = self
+    }
+
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        download.delegate = self
+    }
+
+    // MARK: WKDownloadDelegate (Anhänge)
+
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
+                  suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
+        let ordner = FileManager.default.temporaryDirectory.appendingPathComponent("Dienstmail", isDirectory: true)
+        try? FileManager.default.createDirectory(at: ordner, withIntermediateDirectories: true)
+        let ziel = ordner.appendingPathComponent(suggestedFilename.isEmpty ? "Anhang" : suggestedFilename)
+        try? FileManager.default.removeItem(at: ziel)
+        downloads[download] = ziel
+        completionHandler(ziel)
+    }
+
+    func downloadDidFinish(_ download: WKDownload) {
+        guard let datei = downloads.removeValue(forKey: download) else { return }
+        Self.anhangWeitergeben(datei)
+    }
+
+    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+        downloads.removeValue(forKey: download)
+        Hinweis.zeige("Der Anhang konnte nicht geladen werden.", abbrechen: false) { _ in }
+    }
+
+    // MARK: WKUIDelegate
+
+    /// Neue Fenster: Outlook-Seiten im selben Fenster, fremde Seiten im Browser.
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if navigationAction.targetFrame == nil, let url = navigationAction.request.url {
+            if let h = url.host?.lowercased(), h.hasSuffix("schule.bayern.de") {
+                webView.load(URLRequest(url: url))
+            } else if url.scheme == "http" || url.scheme == "https" || url.scheme == "mailto" {
+                Self.extern(url)
+            }
+        }
+        return nil
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        Hinweis.zeige(message, abbrechen: false) { _ in completionHandler() }
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        Hinweis.zeige(message, abbrechen: true, fertig: completionHandler)
+    }
+
+    // MARK: Anmeldedaten (Schlüsselbund)
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        let origin = message.frameInfo.securityOrigin
+        guard origin.protocol == "https", origin.host.lowercased() == Self.host,
+              let body = message.body as? [String: Any], let typ = body["t"] as? String else {
+            replyHandler(nil, nil); return
+        }
+        switch typ {
+        case "get":
+            let u = Keychain.get(Self.schluesselBenutzer), p = Keychain.get(Self.schluesselPasswort)
+            guard !u.isEmpty, !p.isEmpty else { replyHandler(nil, nil); return }
+            // Nur einmal automatisch abschicken, falls das Passwort inzwischen geändert wurde.
+            let senden = !autoAnmeldungVersucht
+            autoAnmeldungVersucht = true
+            replyHandler(["user": u, "pass": p, "submit": senden], nil)
+        case "save":
+            replyHandler(nil, nil)
+            let u = (body["user"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+            let p = body["pass"] as? String ?? ""
+            merkenAnbieten(benutzer: u, passwort: p)
+        default:
+            replyHandler(nil, nil)
+        }
+    }
+
+    private func merkenAnbieten(benutzer: String, passwort: String) {
+        guard !benutzer.isEmpty, !passwort.isEmpty else { return }
+        if Keychain.get(Self.schluesselBenutzer) == benutzer, Keychain.get(Self.schluesselPasswort) == passwort { return }
+        if gespeicherteAnmeldung {
+            // Passwort wurde geändert: still aktualisieren.
+            Keychain.set(benutzer, for: Self.schluesselBenutzer)
+            Keychain.set(passwort, for: Self.schluesselPasswort)
+            return
+        }
+        guard !gefragt, !UserDefaults.standard.bool(forKey: Self.nieMerken) else { return }
+        gefragt = true
+        Hinweis.zeige("Anmeldedaten der Dienstmail auf diesem Gerät merken?\n\nSie werden verschlüsselt im Schlüsselbund gespeichert (nicht in der Sync-Datei). Die App meldet sich dann selbst wieder an, damit der Zähler neuer Mails stimmt.",
+                      abbrechen: true) { ja in
+            if ja {
+                Keychain.set(benutzer, for: Self.schluesselBenutzer)
+                Keychain.set(passwort, for: Self.schluesselPasswort)
+            } else {
+                UserDefaults.standard.set(true, forKey: Self.nieMerken)
+            }
+            self.objectWillChange.send()
+        }
+    }
+
+    // MARK: Hilfen
+
+    static func extern(_ url: URL) {
+        #if os(macOS)
+        NSWorkspace.shared.open(url)
+        #else
+        UIApplication.shared.open(url)
+        #endif
+    }
+
+    static func anhangWeitergeben(_ datei: URL) {
+        #if os(macOS)
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = datei.lastPathComponent
+        panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        if panel.runModal() == .OK, let ziel = panel.url {
+            try? FileManager.default.removeItem(at: ziel)
+            try? FileManager.default.copyItem(at: datei, to: ziel)
+        }
+        #else
+        let vc = UIActivityViewController(activityItems: [datei], applicationActivities: nil)
+        let szene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        var oben = szene?.windows.first { $0.isKeyWindow }?.rootViewController
+        while let p = oben?.presentedViewController { oben = p }
+        if let pop = vc.popoverPresentationController, let v = oben?.view {
+            pop.sourceView = v
+            pop.sourceRect = CGRect(x: v.bounds.midX, y: v.bounds.midY, width: 1, height: 1)
+            pop.permittedArrowDirections = []
+        }
+        oben?.present(vc, animated: true)
+        #endif
+    }
+
+    /// Fragt Outlook (Exchange) im Namen der angemeldeten Seite: Ungelesen-Zahl des Posteingangs
+    /// und die neuesten ungelesenen Mails. Klappt das nicht, Zahl aus der Ordnerliste lesen.
+    static let abrufSkript = #"""
+    function ausSeite() {
+      var t = document.title || '';
+      var m = t.match(/\((\d{1,5})\)/);
+      if (m) return parseInt(m[1], 10);
+      var items = document.querySelectorAll('[role="treeitem"],[role="option"],[data-folder-name]');
+      for (var i = 0; i < items.length; i++) {
+        var el = items[i];
+        var s = ((el.getAttribute('aria-label') || el.getAttribute('title') || '') + ' ' + (el.textContent || '')).replace(/\s+/g, ' ').trim();
+        if (!/^(Posteingang|Inbox)\b/i.test(s)) continue;
+        var z = s.match(/^(?:Posteingang|Inbox)\D*?(\d{1,5})/i);
+        return z ? parseInt(z[1], 10) : 0;
+      }
+      return null;
+    }
+    if (/\/owa\/auth/i.test(location.pathname) || document.querySelector('input[type=password]')) return {status: 'login'};
+    var canary = (document.cookie.match(/(?:^|;\s*)X-OWA-CANARY=([^;]+)/i) || [])[1] || '';
+    async function rufe(aktion, body) {
+      var r = await fetch('/owa/service.svc?action=' + aktion + '&app=Mail', {
+        method: 'POST', credentials: 'same-origin',
+        headers: {'Action': aktion, 'Content-Type': 'application/json; charset=utf-8',
+                  'X-OWA-CANARY': canary, 'X-Requested-With': 'XMLHttpRequest'},
+        body: JSON.stringify(body)
+      });
+      if (r.status === 440 || r.status === 401) throw 'login';
+      if (!r.ok) throw 'http';
+      return r.json();
+    }
+    var kopf = {__type: 'JsonRequestHeaders:#Exchange', RequestServerVersion: 'Exchange2013'};
+    var inbox = [{__type: 'DistinguishedFolderId:#Exchange', Id: 'inbox'}];
+    function feld(f) { return {__type: 'PropertyUri:#Exchange', FieldURI: f}; }
+    try {
+      var g = await rufe('GetFolder', {__type: 'GetFolderJsonRequest:#Exchange', Header: kopf,
+        Body: {__type: 'GetFolderRequest:#Exchange',
+               FolderShape: {__type: 'FolderResponseShape:#Exchange', BaseShape: 'Default'}, FolderIds: inbox}});
+      var ordner = g.Body.ResponseMessages.Items[0].Folders[0];
+      var anzahl = ordner.UnreadCount || 0;
+      var mails = [];
+      if (anzahl > 0) {
+        var sortierungen = ['DateTimeReceived', 'item:DateTimeReceived', null];
+        var items = null;
+        for (var k = 0; k < sortierungen.length && items === null; k++) {
+          try {
+            var body = {__type: 'FindItemRequest:#Exchange',
+                   ItemShape: {__type: 'ItemResponseShape:#Exchange', BaseShape: 'Default'},
+                   ParentFolderIds: inbox, Traversal: 'Shallow',
+                   Paging: {__type: 'IndexedPageView:#Exchange', BasePoint: 'Beginning', Offset: 0, MaxEntriesReturned: 40}};
+            if (sortierungen[k]) body.SortOrder = [{__type: 'SortResults:#Exchange', Order: 'Descending', Path: feld(sortierungen[k])}];
+            var f = await rufe('FindItem', {__type: 'FindItemJsonRequest:#Exchange', Header: kopf, Body: body});
+            var rm = f.Body.ResponseMessages.Items[0];
+            if (rm.ResponseClass && rm.ResponseClass !== 'Success') continue;
+            items = rm.RootFolder.Items || [];
+          } catch (e) { if (e === 'login') throw e; }
+        }
+        (items || []).filter(function (x) { return x.IsRead === false; })
+          .sort(function (a, b) { return String(b.DateTimeReceived || '').localeCompare(String(a.DateTimeReceived || '')); })
+          .slice(0, 15).forEach(function (x) {
+            var von = x.From && x.From.Mailbox ? (x.From.Mailbox.Name || x.From.Mailbox.EmailAddress || '') : '';
+            mails.push({id: x.ItemId ? x.ItemId.Id : '', von: von, betreff: x.Subject || '', zeit: x.DateTimeReceived || ''});
+          });
+      }
+      return {status: 'ok', ungelesen: anzahl, mails: mails};
+    } catch (e) {
+      if (e === 'login') return {status: 'login'};
+      var n = ausSeite();
+      return n === null ? {status: 'unbekannt'} : {status: 'seite', ungelesen: n};
+    }
+    """#
+
+    /// Trägt gespeicherte Anmeldedaten auf der Outlook-Anmeldeseite ein und bietet nach dem
+    /// Anmelden an, sie zu merken.
+    static let anmeldeSkript = #"""
+    (function () {
+      if (location.hostname.toLowerCase() !== 'mail.schule.bayern.de' || window.__schulappMail) return;
+      window.__schulappMail = true;
+      var H = window.webkit && webkit.messageHandlers && webkit.messageHandlers.schulappMail;
+      if (!H) return;
+      function sichtbar(el) { return !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length)); }
+      function pw() { return Array.prototype.filter.call(document.querySelectorAll('input[type=password]'), sichtbar)[0] || null; }
+      function user(p) {
+        var scope = (p && p.form) || document;
+        var l = Array.prototype.filter.call(scope.querySelectorAll('#username,input[name=username],input[type=email],input[type=text]'), sichtbar);
+        return l[0] || null;
+      }
+      function setze(el, v) {
+        if (!el || !v || el.value) return;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v);
+        el.dispatchEvent(new Event('input', {bubbles: true}));
+        el.dispatchEvent(new Event('change', {bubbles: true}));
+      }
+      function absenden(p) {
+        var b = document.querySelector('.signinbutton,[onclick*="clkLgn"],button[type=submit],input[type=submit]');
+        if (b) b.click(); else if (p.form) p.form.submit();
+      }
+      var p = pw();
+      if (!p) return;
+      var u = user(p);
+      H.postMessage({t: 'get'}).then(function (c) {
+        if (!c) return;
+        setze(u, c.user); setze(p, c.pass);
+        if (c.submit && u && u.value && p.value) setTimeout(function () { absenden(p); }, 400);
+      }).catch(function () {});
+      var gesendet = '';
+      function merken() {
+        var uv = u ? u.value.trim() : '', pv = p.value;
+        if (!uv || !pv || uv + '\n' + pv === gesendet) return;
+        gesendet = uv + '\n' + pv;
+        H.postMessage({t: 'save', user: uv, pass: pv}).catch(function () {});
+      }
+      document.addEventListener('submit', merken, true);
+      document.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('.signinbutton,button,input[type=submit],[role=button]')) merken();
+      }, true);
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') merken();
+      }, true);
+    })();
+    """#
+}
+
+#if os(macOS)
+struct MailWebView: NSViewRepresentable {
+    let browser: MailBrowser
+    func makeNSView(context: Context) -> WKWebView { browser.webView }
+    func updateNSView(_ nsView: WKWebView, context: Context) {}
+}
+#else
+struct MailWebView: UIViewRepresentable {
+    let browser: MailBrowser
+    func makeUIView(context: Context) -> WKWebView { browser.webView }
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+}
+#endif
+
+struct MailView: View {
+    @ObservedObject private var browser = MailBrowser.shared
+
+    var body: some View {
+        MailWebView(browser: browser)
+            .onAppear { browser.ladeStart() }
+            .navigationTitle("Dienstmail")
+            .toolbar {
+                ToolbarItemGroup(placement: .navigation) {
+                    Button { browser.webView.goBack() } label: { Label("Zurück", systemImage: "chevron.left") }
+                        .disabled(!browser.kannZurueck)
+                    Button { browser.webView.goForward() } label: { Label("Vor", systemImage: "chevron.right") }
+                        .disabled(!browser.kannVor)
+                }
+                ToolbarItemGroup {
+                    Button { browser.posteingang() } label: { Label("Posteingang", systemImage: "tray") }
+                    Button { browser.webView.reload() } label: { Label("Neu laden", systemImage: "arrow.clockwise") }
+                    if browser.gespeicherteAnmeldung {
+                        Menu {
+                            Button("Gespeicherte Anmeldung löschen", systemImage: "key.slash", role: .destructive) {
+                                browser.anmeldungVergessen()
+                            }
+                        } label: { Label("Anmeldung", systemImage: "key") }
+                        .help("Anmeldedaten der Dienstmail im Schlüsselbund dieses Geräts")
+                    }
+                }
+            }
+    }
+}
+
+/// Heute-Kachel „Neue Mails“: ungelesene Mails im Posteingang der Dienstmail.
+struct NeueMailsKachel: View {
+    @ObservedObject private var mail = MailBrowser.shared
+    var oeffnen: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            switch mail.zustand {
+            case .anmelden:
+                Text("Nicht angemeldet.").foregroundStyle(.secondary)
+                Button("Dienstmail öffnen und anmelden", action: oeffnen)
+            case .unbekannt:
+                HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Dienstmail wird geladen …") }
+                    .foregroundStyle(.secondary)
+            case .angemeldet:
+                let n = mail.ungelesen ?? 0
+                if n == 0 {
+                    Text("Keine ungelesenen Mails.").foregroundStyle(.secondary)
+                } else {
+                    Text(n == 1 ? "1 ungelesene Mail" : "\(n) ungelesene Mails").font(.title3.bold())
+                    ForEach(mail.neue) { m in
+                        Button(action: oeffnen) {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Circle().fill(Color.accentColor).frame(width: 7, height: 7)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(m.von).font(.subheadline.bold()).lineLimit(1)
+                                    Text(m.betreff).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                Spacer(minLength: 4)
+                                if let z = m.zeit {
+                                    Text(Calendar.current.isDateInToday(z)
+                                         ? z.formatted(date: .omitted, time: .shortened)
+                                         : z.formatted(.dateTime.day().month()))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .onAppear { mail.ladeStart() }
+    }
+}

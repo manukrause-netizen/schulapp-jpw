@@ -20,7 +20,7 @@ struct HeuteView: View {
     /// Bekommt ein Modul eine Kachel, hier einen Fall mit `modul` ergänzen: Er erscheint dann
     /// automatisch unter „Heute anpassen“ (neue Kacheln werden hinten angehängt).
     enum KarteTyp: String, CaseIterable {
-        case tag, stunden, hausaufgaben, beobachtung, listen, belehrungen, proben, termine, todo
+        case tag, stunden, hausaufgaben, beobachtung, listen, belehrungen, proben, termine, todo, mail
         var name: String {
             switch self {
             case .tag: return "Datum und Countdown"
@@ -32,6 +32,7 @@ struct HeuteView: View {
             case .proben: return "Proben"
             case .termine: return "Termine heute"
             case .todo: return "To-dos"
+            case .mail: return "Neue Mails"
             }
         }
         var symbol: String {
@@ -45,6 +46,7 @@ struct HeuteView: View {
             case .proben: return "doc.text.magnifyingglass"
             case .termine: return "calendar"
             case .todo: return "checklist"
+            case .mail: return "envelope.badge"
             }
         }
         /// Modul, das sich über den Kacheltitel öffnet.
@@ -57,6 +59,7 @@ struct HeuteView: View {
             case .belehrungen: return .belehrungen
             case .proben: return .proben
             case .termine: return .kalender
+            case .mail: return .mail
             case .tag, .todo: return nil
             }
         }
@@ -105,6 +108,8 @@ struct HeuteView: View {
         case .proben: probenKarte
         case .termine: termineKarte
         case .todo: todoKarte
+        case .mail:
+            Karte(titel: typ.name, symbol: typ.symbol, oeffnen: oeffner(typ)) { NeueMailsKachel { modulOeffnen(.mail) } }
         }
     }
 

@@ -23,6 +23,15 @@ Die App merkt sich den Ordner als Lesezeichen und braucht kein Passwort fürs By
 
 Datenmodell: `Model.swift` (`SyncDocument`, `Klasse`, `Hausaufgabe`, `Probe`). Neue Felder immer optional lesen, damit ältere App-Versionen die Datei weiter öffnen können.
 
+## Modul Dienstmail
+
+`MailView.swift`: Outlook im Web (`mail.schule.bayern.de/owa`) in der App. Die App lädt die Dienstmail beim Start im Hintergrund und fragt jede Minute über die Outlook-Schnittstelle der angemeldeten Seite (`/owa/service.svc`, GetFolder/FindItem) die ungelesenen Mails im Posteingang ab; klappt das nicht, liest sie die Zahl aus der Ordnerliste. Zähler am Modulnamen, am Mac auch am Dock-Symbol, Heute-Kachel „Neue Mails“.
+
+- Sitzungs-Cookies von `schule.bayern.de` werden 7 Tage aufgehoben, damit die Anmeldung das Beenden der App übersteht.
+- Anmeldedaten nur nach Rückfrage im Schlüsselbund dieses Geräts (`dienstmail.benutzer`/`dienstmail.passwort`), nie in der Sync-Datei oder im Repo. Löschen über das Schlüssel-Menü im Modul.
+- Absender und Betreff bleiben nur im Arbeitsspeicher.
+- Links in Mails öffnen im Browser, Anhänge werden gespeichert (Mac) bzw. geteilt (iPad).
+
 ## Bauen
 
 `v2/SchulAppV2.xcodeproj` in Xcode 16 oder neuer öffnen, Team unter *Signing & Capabilities* wählen, Ziel „My Mac“ oder ein iPad wählen und starten. Die App heißt „SchulApp 2“ (Bundle-ID `de.jpwtheres.schulapp.v2`) und lässt sich neben Version 1 installieren.
