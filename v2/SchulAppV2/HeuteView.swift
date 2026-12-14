@@ -163,7 +163,9 @@ struct HeuteView: View {
         .task(id: store.doc.einstellungen.aktiveAbos) { await abo.laden(store.doc.einstellungen.aktiveAbos) }
         .task {
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                // Zur vollen Minute aktualisieren, damit „noch … Min“ stimmt.
+                let sek = 60 - Calendar.current.component(.second, from: Date())
+                try? await Task.sleep(nanoseconds: UInt64(sek) * 1_000_000_000)
                 jetzt = Date()
             }
         }
@@ -243,7 +245,7 @@ struct HeuteView: View {
         let min = Tag.minutenSeitMitternacht(jetzt)
         let stunden = store.unterricht(am: heute).filter { !$0.ausgefallen }
         if let s = stunden.first(where: { let z = Schuljahr.stunden[$0.stunde]; return z.beginn <= min && min < z.ende }) {
-            return ("JETZT", s)
+            return ("JETZT · " + Self.rest(bis: Schuljahr.stunden[s.stunde].ende, min: min).uppercased(), s)
         }
         if let s = stunden.filter({ Schuljahr.stunden[$0.stunde].beginn > min }).min(by: { $0.stunde < $1.stunde }) {
             return ("ALS NÄCHSTES", s)
@@ -279,16 +281,14 @@ struct HeuteView: View {
         let alle = (store.unterricht(am: heute).map(HeuteZeile.stunde) + store.aufsichten(am: heute).map(HeuteZeile.aufsicht))
             .sorted { $0.beginn < $1.beginn }
         let min = Tag.minutenSeitMitternacht(jetzt)
-        // Klein und Breit: Vorbeies ausblenden, damit das Wichtige sichtbar bleibt. Hoch/Groß: ganzer Tag.
-        let zeilen = g.istHoch ? alle : alle.filter { min < $0.ende }
+        // In jeder Größe der ganze Tag; Vorbeies ist blass.
+        let zeilen = alle
         let spalten = g.istBreit ? [GridItem(.flexible(), spacing: 16, alignment: .top), GridItem(.flexible(), spacing: 16, alignment: .top)]
                                  : [GridItem(.flexible(), alignment: .top)]
         return Karte(titel: "Stunden heute", symbol: "clock", oeffnen: oeffner(.stunden)) {
             if alle.isEmpty {
                 Text(Schuljahr.istSchultag(heute) ? "Im Stundenplan steht heute nichts." : "Heute ist kein Unterricht.")
                     .foregroundStyle(.secondary)
-            } else if zeilen.isEmpty {
-                Label("Für heute ist alles vorbei.", systemImage: "checkmark.circle").foregroundStyle(.secondary)
             }
             LazyVGrid(columns: spalten, alignment: .leading, spacing: 8) {
                 ForEach(zeilen) { zeile in
@@ -297,9 +297,6 @@ struct HeuteView: View {
                     case .aufsicht(let a): aufsichtsZeile(a, min: min)
                     }
                 }
-            }
-            if !g.istHoch && zeilen.count < alle.count {
-                Text("\(alle.count - zeilen.count) schon vorbei").font(.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -317,11 +314,14 @@ struct HeuteView: View {
                     .font(.caption).foregroundStyle(.secondary).lineLimit(ausfuehrlich ? 2 : 1)
             }
             Spacer()
-            if laeuft { Text("jetzt").font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 3)
+            if laeuft { Text(Self.rest(bis: z.ende, min: min)).font(.caption.bold().monospacedDigit()).padding(.horizontal, 8).padding(.vertical, 3)
                 .background(Capsule().fill(Color.accentColor.opacity(0.15))) }
         }
         .opacity(min >= z.ende ? 0.5 : 1)
     }
+
+    /// „noch 23 Min“ bis zum Ende der laufenden Stunde bzw. Aufsicht.
+    static func rest(bis ende: Int, min: Int) -> String { "noch \(max(ende - min, 1)) Min" }
 
     private func aufsichtsZeile(_ a: Aufsicht, min: Int) -> some View {
         let pa = Schuljahr.pausen.first { $0.beginn == a.pause }
@@ -336,7 +336,7 @@ struct HeuteView: View {
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
-            if laeuft { Text("jetzt").font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 3)
+            if laeuft { Text(Self.rest(bis: ende, min: min)).font(.caption.bold().monospacedDigit()).padding(.horizontal, 8).padding(.vertical, 3)
                 .background(Capsule().fill(Color.orange.opacity(0.15))) }
         }
         .opacity(min >= ende ? 0.5 : 1)
