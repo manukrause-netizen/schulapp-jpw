@@ -72,8 +72,30 @@ struct Schueler: Codable, Equatable, Hashable, Identifiable {
     var foerderbereiche: [String]? = nil
     var dyskalkulie: Bool? = nil
     var sonstiges: String? = nil
+    /// Fächerwahl: Gruppe (Faecher.Wahlgruppe.id) → gewähltes Fach, z. B. "religion" → "Evangelische Religionslehre".
+    var faecherWahl: [String: String]? = nil
 
     var name: String { "\(nachname), \(vorname)" }
+
+    /// Gewähltes Fach einer Wahlgruppe (nil = nicht festgelegt).
+    func wahl(_ g: Faecher.Wahlgruppe) -> String? { faecherWahl?[g.id] }
+
+    mutating func setzeWahl(_ g: Faecher.Wahlgruppe, _ fach: String?) {
+        var w = faecherWahl ?? [:]
+        w[g.id] = fach
+        faecherWahl = w.isEmpty ? nil : w
+    }
+
+    /// Hat dieses Kind das Fach? Fächer einer Wahlgruppe nur, wenn sie gewählt sind (ohne Wahl: alle).
+    func belegt(_ fach: String) -> Bool {
+        guard let g = Faecher.gruppe(von: fach), let w = wahl(g) else { return true }
+        return w == fach
+    }
+
+    /// Kurzform der Fächerwahl, z. B. „ev · TE · Ku“.
+    var faecherKurz: String {
+        Faecher.wahlgruppen.compactMap { g in wahl(g).map(Faecher.kurz) }.joined(separator: " · ")
+    }
 
     /// Kurze Hinweise für die Liste, z. B. „LRS · Notenaussetzung · Medikamente“.
     var kurzinfo: [String] {
@@ -671,6 +693,51 @@ enum Faecher {
     /// Im Stundenplan nötig, aber ohne Noten.
     static let ohneNoten: Set<String> = ["Sprechstunde", "Wochenplan", "Förderunterricht"]
     static var mitNoten: [String] { alle.filter { !ohneNoten.contains($0) } }
+
+    /// Fächer, von denen jedes Kind nur eines hat (Religion/Ethik, Wahlpflichtfach, Kunst/Musik).
+    struct Wahlgruppe: Identifiable, Hashable {
+        let id: String
+        let titel: String
+        let faecher: [String]
+    }
+
+    static let wahlgruppen = [
+        Wahlgruppe(id: "religion", titel: "Religion / Ethik",
+                   faecher: ["Evangelische Religionslehre", "Katholische Religionslehre", "Ethik",
+                             "Orthodoxe Religionslehre", "Islamischer Unterricht"]),
+        Wahlgruppe(id: "wahlpflicht", titel: "Wahlpflichtfach",
+                   faecher: ["Technik", "Ernährung und Soziales", "Wirtschaft und Kommunikation"]),
+        Wahlgruppe(id: "musisch", titel: "Kunst / Musik", faecher: ["Kunst", "Musik"])
+    ]
+
+    static func gruppe(von fach: String) -> Wahlgruppe? { wahlgruppen.first { $0.faecher.contains(fach) } }
+
+    /// Kurzform für Listen und Kacheln.
+    static func kurz(_ f: String) -> String {
+        switch f {
+        case "Evangelische Religionslehre": return "ev"
+        case "Katholische Religionslehre": return "rk"
+        case "Orthodoxe Religionslehre": return "orth"
+        case "Islamischer Unterricht": return "IU"
+        case "Technik": return "TE"
+        case "Ernährung und Soziales": return "ES"
+        case "Wirtschaft und Kommunikation": return "WiK"
+        case "Kunst": return "Ku"
+        case "Musik": return "Mu"
+        default: return f
+        }
+    }
+
+    /// Wählbare Fächer einer Gruppe in einer Klasse: die Gruppenfächer der Klasse, sonst alle.
+    static func auswahl(_ g: Wahlgruppe, klassenFaecher: [String]) -> [String] {
+        let k = g.faecher.filter { klassenFaecher.contains($0) }
+        return k.isEmpty ? g.faecher : k
+    }
+
+    /// Sortiert nach der Liste oben.
+    static func sortiert(_ f: [String]) -> [String] {
+        f.sorted { (alle.firstIndex(of: $0) ?? 999, $0) < (alle.firstIndex(of: $1) ?? 999, $1) }
+    }
 
     static let alle = [
         "Deutsch", "Mathematik", "Englisch",

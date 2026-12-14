@@ -78,6 +78,7 @@ struct KlasseBearbeitenView: View {
                 func leer(_ x: String?) -> Bool { (x ?? "").trimmingCharacters(in: .whitespaces).isEmpty }
                 if a.geburtsdatum == nil { a.geburtsdatum = s.geburtsdatum }
                 if leer(a.geschlecht) { a.geschlecht = s.geschlecht }
+                for (g, f) in s.faecherWahl ?? [:] where a.faecherWahl?[g] == nil { a.faecherWahl = (a.faecherWahl ?? [:]).merging([g: f]) { x, _ in x } }
                 if leer(a.telefon1) { a.telefon1 = s.telefon1 }
                 if leer(a.telefon2) { a.telefon2 = s.telefon2 }
                 if leer(a.strasse) && leer(a.plz) && leer(a.ort) {
@@ -115,6 +116,21 @@ struct KlasseBearbeitenView: View {
                 Toggle("Ich bin Klassenleitung", isOn: Binding(get: { klasse.klassenleitung == true },
                                                                 set: { klasse.klassenleitung = $0 ? true : nil }))
                 Section {
+                    NavigationLink {
+                        KlassenFaecherAuswahl(klasse: $klasse)
+                    } label: {
+                        LabeledContent("Fächer der Klasse", value: klasse.faecher.isEmpty ? "keine gewählt" : "\(klasse.faecher.count)")
+                    }
+                    NavigationLink {
+                        KlassenFaecherWahlView(klasse: $klasse)
+                    } label: {
+                        Text("Fächerwahl der Schüler (Religion, Wahlpflicht, Kunst/Musik)")
+                    }
+                    .disabled((klasse.schueler ?? []).isEmpty)
+                } header: {
+                    Text("Fächer")
+                }
+                Section {
                     ForEach(klasse.schuelerSortiert) { s in
                         HStack {
                             Button { schuelerBearbeiten = s } label: {
@@ -122,6 +138,9 @@ struct KlasseBearbeitenView: View {
                                     Text(s.name)
                                     if !s.kurzinfo.isEmpty {
                                         Text(s.kurzinfo.joined(separator: " · ")).font(.caption).foregroundStyle(.orange)
+                                    }
+                                    if !s.faecherKurz.isEmpty {
+                                        Text(s.faecherKurz).font(.caption).foregroundStyle(.secondary)
                                     }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -184,7 +203,7 @@ struct KlasseBearbeitenView: View {
                 }
             }
             .sheet(item: $schuelerBearbeiten) { sch in
-                SchuelerBearbeiten(s: sch) { neu in
+                SchuelerBearbeiten(s: sch, klassenFaecher: klasse.faecher) { neu in
                     if let i = klasse.schueler?.firstIndex(where: { $0.id == neu.id }) { klasse.schueler?[i] = neu }
                 }
             }

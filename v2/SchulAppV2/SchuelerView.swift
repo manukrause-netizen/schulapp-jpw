@@ -4,6 +4,7 @@ import SwiftUI
 struct SchuelerBearbeiten: View {
     @Environment(\.dismiss) private var dismiss
     @State var s: Schueler
+    var klassenFaecher: [String] = []
     let fertig: (Schueler) -> Void
 
     private func text(_ k: WritableKeyPath<Schueler, String?>) -> Binding<String> {
@@ -33,6 +34,7 @@ struct SchuelerBearbeiten: View {
                                    in: ...Date(), displayedComponents: .date)
                     }
                 }
+                FaecherWahlAbschnitt(s: $s, klassenFaecher: klassenFaecher)
                 Section("Kontakt") {
                     telefon("Telefon 1", \.telefon1)
                     telefon("Telefon 2", \.telefon2)
@@ -493,6 +495,14 @@ struct SchuelerUebersicht: View {
                         }
                         LabeledContent("Klasse", value: store.klassenName(klasse))
                     }
+                    let wahl = Faecher.wahlgruppen.compactMap { g in s.wahl(g).map { (g.titel, $0) } }
+                    Section("Fächer") {
+                        if wahl.isEmpty {
+                            Text("Religion, Wahlpflichtfach und Kunst/Musik sind noch nicht festgelegt.").foregroundStyle(.secondary)
+                        }
+                        ForEach(wahl, id: \.0) { LabeledContent($0.0, value: $0.1) }
+                        Button("Fächer zuordnen …", systemImage: "books.vertical") { bearbeiten = true }
+                    }
                     if s.telefon1 != nil || s.telefon2 != nil {
                         Section("Kontakt") {
                             if let t = s.telefon1 { telefon("Telefon 1", t) }
@@ -536,7 +546,7 @@ struct SchuelerUebersicht: View {
             }
             .sheet(isPresented: $bearbeiten) {
                 if let s {
-                    SchuelerBearbeiten(s: s) { neu in
+                    SchuelerBearbeiten(s: s, klassenFaecher: store.klasse(klasse)?.faecher ?? []) { neu in
                         guard var k = store.klasse(klasse), let i = k.schueler?.firstIndex(where: { $0.id == neu.id }) else { return }
                         k.schueler?[i] = neu
                         store.speichere(k, in: \.klassen)

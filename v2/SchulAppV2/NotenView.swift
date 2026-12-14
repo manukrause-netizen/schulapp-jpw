@@ -112,7 +112,10 @@ extension SyncStore {
         var f = Set(doc.planStunden.aktiv.filter { $0.alleKlassen.contains(klasse) }.map(\.fach))
         f.formUnion(doc.noten.aktiv.filter { $0.klasse == klasse }.map(\.fach))
         f.formUnion(doc.nachweise.aktiv.filter { $0.klasse == klasse }.map(\.fach))
+        // Alle Fächer, die bei der Klasse angekreuzt sind (auch nicht selbst unterrichtete).
+        f.formUnion(doc.klassen.first { $0.id == klasse }?.faecher ?? [])
         f.remove("")
+        f.remove("Klassenrat")
         f.subtract(Faecher.ohneNoten)
         return f.sorted { (Faecher.alle.firstIndex(of: $0) ?? 999, $0) < (Faecher.alle.firstIndex(of: $1) ?? 999, $1) }
     }
@@ -135,7 +138,8 @@ struct NotenTabelle {
         probe = store.probenGewicht(klasse: klasse.id, fach: fach)
         nachweise = store.doc.nachweise.aktiv.filter { $0.klasse == klasse.id && $0.fach == fach }
             .sorted { ($0.datum, $0.art.kurz) < ($1.datum, $1.art.kurz) }
-        schueler = klasse.schuelerSortiert
+        // Bei Wahlfächern (Religion/Ethik, Wahlpflicht, Kunst/Musik) nur, wer das Fach hat.
+        schueler = klasse.schuelerSortiert.filter { $0.belegt(fach) }
         let ids = Set(nachweise.map(\.id))
         let noten = store.doc.noten.aktiv.filter { $0.klasse == klasse.id && $0.fach == fach }
         var idx: [String: Note] = [:]
@@ -344,7 +348,9 @@ struct NotenVerwaltungView: View {
                                            description: Text("Wähle oben ein Fach. Fächer aus deinem Stundenplan stehen ganz oben."))
                 } else if t.schueler.isEmpty {
                     ContentUnavailableView("Keine Schüler", systemImage: "person.3",
-                                           description: Text("Trage die Schüler unter Einstellungen → Klassen → \(k.name) ein."))
+                                           description: Text((k.schueler ?? []).isEmpty
+                                                             ? "Trage die Schüler unter Einstellungen → Klassen → \(k.name) ein."
+                                                             : "In \(k.name) hat niemand \(f) gewählt. Die Fächerwahl steht unter Einstellungen → Klassen → \(k.name) → Fächerwahl."))
                 } else {
                     tabelle(t)
                 }
@@ -374,7 +380,7 @@ struct NotenVerwaltungView: View {
                     if f.isEmpty { Text("Bitte wählen").tag("") }
                     Text(Self.uebersicht).tag(Self.uebersicht)
                     if !unterrichtet.isEmpty {
-                        Section("Unterrichtet") { ForEach(unterrichtet, id: \.self) { Text($0).tag($0) } }
+                        Section("Fächer der Klasse") { ForEach(unterrichtet, id: \.self) { Text($0).tag($0) } }
                     }
                     Section("Alle Fächer") {
                         ForEach(Faecher.mitNoten.filter { !unterrichtet.contains($0) }, id: \.self) { Text($0).tag($0) }
@@ -622,7 +628,7 @@ struct NachweisBearbeiten: View {
     @State private var vorschau: URL?
 
     private var schueler: [Schueler] {
-        store.doc.klassen.first { $0.id == nw.klasse }?.schuelerSortiert ?? []
+        (store.doc.klassen.first { $0.id == nw.klasse }?.schuelerSortiert ?? []).filter { $0.belegt(nw.fach) }
     }
 
     var body: some View {

@@ -860,9 +860,14 @@ extension SyncStore {
             ?? ZeugnisEintrag(klasse: klasse, schueler: schueler, schuljahr: sj, art: art)
     }
 
-    /// Fächer im Zeugnis: alle Fächer mit Noten in der Klasse plus zusätzlich aufgenommene.
+    /// Fächer im Zeugnis: alle Fächer der Klasse und mit Noten plus zusätzlich aufgenommene.
+    /// Bei Wahlfächern (Religion/Ethik, Wahlpflichtfach, Kunst/Musik) nur das gewählte Fach des Kindes.
     func zeugnisFaecher(_ e: ZeugnisEintrag) -> [String] {
         var f = Set(notenFaecher(klasse: e.klasse))
+        if let s = klasse(e.klasse)?.schueler?.first(where: { $0.id == e.schueler }) {
+            f = f.filter { s.belegt($0) }
+            f.formUnion(Faecher.wahlgruppen.compactMap { s.wahl($0) })
+        }
         f.formUnion(e.faecher ?? [])
         f.formUnion(e.noten.keys)
         f.subtract(e.ohneFaecher ?? [])
