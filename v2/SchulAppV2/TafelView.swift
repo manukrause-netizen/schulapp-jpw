@@ -508,6 +508,15 @@ struct FlussLayout: Layout {
 enum TafelModus { case bearbeiten, praesentieren, export }
 
 private struct TafelStatischKey: EnvironmentKey { static let defaultValue = false }
+private struct TafelSkalaKey: EnvironmentKey { static let defaultValue: CGFloat = 1 }
+extension EnvironmentValues {
+    /// Faktor Bildschirmpunkte je Tafelpunkt; feste Größen in den Bausteinen werden damit multipliziert.
+    var tafelSkala: CGFloat {
+        get { self[TafelSkalaKey.self] }
+        set { self[TafelSkalaKey.self] = newValue }
+    }
+}
+
 extension EnvironmentValues {
     /// Beim Export als Bild: Texte statt Eingabefelder.
     var tafelStatisch: Bool {
@@ -536,9 +545,9 @@ struct TafelFlaeche: View {
         } else {
             GeometryReader { geo in
                 let skala = max(0.1, min(geo.size.width / B, geo.size.height / H))
+                // Ohne scaleEffect: alles wird in echten Bildschirmpunkten gezeichnet (Lage × Skala),
+                // damit Eingabefelder und Knöpfe in Editor und Präsentation gleich sitzen.
                 inhalt(skala: skala)
-                    .scaleEffect(skala, anchor: .topLeading)
-                    .frame(width: B * skala, height: H * skala, alignment: .topLeading)
                     .coordinateSpace(name: "tafelAussen")
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: modus == .praesentieren ? .center : .top)
             }
@@ -548,16 +557,16 @@ struct TafelFlaeche: View {
 
     private func inhalt(skala: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
-            Hintergrund(eckig: modus != .bearbeiten)
+            Hintergrund(eckig: modus != .bearbeiten, skala: skala)
             if let b = s.bild {
                 ForEach(b.bausteine) { bs in
                     BausteinRahmen(b: bs, skala: skala, modus: modus, klasse: klasse)
                 }
-                ZeichenEbene(striche: b.striche, aktuell: s.aktuell)
-                    .frame(width: B, height: H)
+                ZeichenEbene(striche: b.striche, aktuell: s.aktuell, skala: skala)
+                    .frame(width: B * skala, height: H * skala)
                 if s.zeichnen && modus != .export {
                     Color.clear
-                        .frame(width: B, height: H)
+                        .frame(width: B * skala, height: H * skala)
                         .contentShape(Rectangle())
                         .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("tafelAussen"))
                             .onChanged { v in
@@ -568,31 +577,35 @@ struct TafelFlaeche: View {
                 }
             }
         }
-        .frame(width: B, height: H, alignment: .topLeading)
+        .frame(width: B * skala, height: H * skala, alignment: .topLeading)
         .environment(\.tafelStatisch, modus == .export)
+        .environment(\.tafelSkala, skala)
     }
 }
 
 private struct Hintergrund: View {
     let eckig: Bool
+    let skala: CGFloat
     var body: some View {
-        RoundedRectangle(cornerRadius: eckig ? 0 : 16)
+        RoundedRectangle(cornerRadius: eckig ? 0 : 16 * skala)
             .fill(Color(red: 0.97, green: 0.97, blue: 0.96))
             .overlay(
                 Canvas { ctx, size in
+                    var c = ctx
+                    c.scaleBy(x: skala, y: skala)
                     var y: CGFloat = 12
-                    while y < size.height {
+                    while y < size.height / skala {
                         var x: CGFloat = 12
-                        while x < size.width {
-                            ctx.fill(Path(ellipseIn: CGRect(x: x - 1.2, y: y - 1.2, width: 2.4, height: 2.4)), with: .color(.black.opacity(0.12)))
+                        while x < size.width / skala {
+                            c.fill(Path(ellipseIn: CGRect(x: x - 1.2, y: y - 1.2, width: 2.4, height: 2.4)), with: .color(.black.opacity(0.12)))
                             x += 24
                         }
                         y += 24
                     }
                 }
             )
-            .clipShape(RoundedRectangle(cornerRadius: eckig ? 0 : 16))
-            .frame(width: CGFloat(Tafelbild.breite), height: CGFloat(Tafelbild.hoehe))
+            .clipShape(RoundedRectangle(cornerRadius: eckig ? 0 : 16 * skala))
+            .frame(width: CGFloat(Tafelbild.breite) * skala, height: CGFloat(Tafelbild.hoehe) * skala)
     }
 }
 
@@ -600,9 +613,12 @@ private struct Hintergrund: View {
 struct ZeichenEbene: View {
     let striche: [TafelStrich]
     let aktuell: TafelStrich?
+    var skala: CGFloat = 1
 
     var body: some View {
-        Canvas { ctx, _ in
+        Canvas { ctx0, _ in
+            var ctx = ctx0
+            ctx.scaleBy(x: skala, y: skala)
             for st in striche + (aktuell.map { [$0] } ?? []) {
                 let p = st.punktListe
                 guard let p0 = p.first else { continue }
@@ -633,6 +649,14 @@ struct BausteinRahmen: View {
 
     private var kopfSichtbar: Bool { modus == .bearbeiten && !s.zeichnen }
 
+    /// Lage und Größe in Bildschirmpunkten (gespeichert wird in Tafel-Koordinaten 1280 × 720).
+    private var angezeigt: TafelBaustein {
+        var v = b
+        let k = Double(skala)
+        v.x *= k; v.y *= k; v.w *= k; v.h *= k
+        return v
+    }
+
     /// Am Mac blass, bis die Maus darüber ist (in V1 erst beim Darüberfahren sichtbar).
     private var kopfDeckkraft: Double {
         #if os(macOS)
@@ -643,12 +667,13 @@ struct BausteinRahmen: View {
     }
 
     var body: some View {
-        BausteinInhalt(b: b, klasse: klasse)
-            .frame(width: b.w, height: b.h)
-            .background(RoundedRectangle(cornerRadius: 14).fill(b.typ == .notiz ? TafelFarbe.color(b.farbe) : Color.white))
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.black.opacity(0.12), lineWidth: 0.5))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.red, lineWidth: s.blinken.contains(b.id) ? 6 : 0))
+        let r = 14 * skala
+        BausteinInhalt(b: angezeigt, klasse: klasse)
+            .frame(width: angezeigt.w, height: angezeigt.h)
+            .background(RoundedRectangle(cornerRadius: r).fill(b.typ == .notiz ? TafelFarbe.color(b.farbe) : Color.white))
+            .clipShape(RoundedRectangle(cornerRadius: r))
+            .overlay(RoundedRectangle(cornerRadius: r).stroke(Color.black.opacity(0.12), lineWidth: 0.5))
+            .overlay(RoundedRectangle(cornerRadius: r).stroke(Color.red, lineWidth: s.blinken.contains(b.id) ? 6 * skala : 0))
             .shadow(color: .black.opacity(start != nil ? 0.18 : 0.07), radius: start != nil ? 15 : 5, y: start != nil ? 6 : 2)
             .allowsHitTesting(!s.zeichnen)
             .overlay(alignment: .top) {
@@ -660,7 +685,7 @@ struct BausteinRahmen: View {
             #if os(macOS)
             .onHover { ueber = $0 }
             #endif
-            .offset(x: b.x, y: b.y)
+            .offset(x: angezeigt.x, y: angezeigt.y)
             .zIndex(start != nil ? 1 : 0)
     }
 
@@ -704,7 +729,7 @@ struct BausteinRahmen: View {
                 .accessibilityLabel("Baustein entfernen")
         }
         .padding(.leading, 10).padding(.trailing, 4)
-        .frame(width: max(b.w, 200), height: 32)
+        .frame(width: max(angezeigt.w, 200), height: 32)
         .foregroundStyle(.white)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color(white: 0.15).opacity(0.92)))
         .contentShape(Rectangle())

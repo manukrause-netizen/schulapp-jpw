@@ -13,11 +13,12 @@ struct BausteinInhalt: View {
     @EnvironmentObject private var abo: KalenderAbo
     @ObservedObject private var s = TafelSitzung.shared
     @Environment(\.tafelStatisch) private var statisch
+    @Environment(\.tafelSkala) private var k
     let b: TafelBaustein
     let klasse: UUID?
 
     func fs(_ anteil: Double, _ gewicht: Font.Weight = .regular) -> Font {
-        .system(size: max(9, b.h * anteil), weight: gewicht)
+        .system(size: max(9 * k, b.h * anteil), weight: gewicht)
     }
 
     private func setze(_ f: @escaping (inout TafelBaustein) -> Void) { s.baustein(b.id, f) }
@@ -33,7 +34,7 @@ struct BausteinInhalt: View {
             case .countdown: countdown
             case .text:
                 TafelTextFeld(text: text(), schrift: fs(b.schrift ?? 0.18, .heavy), mehrzeilig: true)
-                    .padding(12)
+                    .padding(12 * k)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .bild: BildBaustein(b: b)
             case .qr: qr
@@ -54,7 +55,7 @@ struct BausteinInhalt: View {
             case .gruppen: gruppen
             case .notiz:
                 TafelTextFeld(text: text("Notiz"), schrift: fs(0.11), mehrzeilig: true, ausrichtung: .leading)
-                    .padding(14)
+                    .padding(14 * k)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .foregroundStyle(Color(white: 0.1))
             }
@@ -87,7 +88,7 @@ struct BausteinInhalt: View {
     private var countdown: some View {
         VStack(spacing: b.h * 0.03) {
             TafelTextFeld(text: text("Wochenplan"), schrift: fs(0.3, .heavy), mehrzeilig: false)
-            HStack(spacing: 8) {
+            HStack(spacing: 8 * k) {
                 Text("bis")
                 if statisch {
                     Text(b.uhrzeit ?? "08:45")
@@ -107,7 +108,7 @@ struct BausteinInhalt: View {
                     .font(fs(0.1, .semibold)).monospacedDigit().foregroundStyle(.secondary)
             }
         }
-        .padding(10)
+        .padding(10 * k)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -128,14 +129,14 @@ struct BausteinInhalt: View {
             if !statisch {
                 TextField("https://…", text: Binding(get: { b.link ?? "" }, set: { v in setze { $0.link = v } }))
                     .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 15))
+                    .font(.system(size: 15 * k))
                     #if os(iOS)
                     .keyboardType(.URL).textInputAutocapitalization(.never)
                     #endif
                     .autocorrectionDisabled()
             }
         }
-        .padding(14)
+        .padding(14 * k)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -154,31 +155,31 @@ struct BausteinInhalt: View {
             .foregroundStyle(Color.accentColor)
             .frame(height: b.h * 0.34)
             Text(p.name).font(fs(0.17, .bold)).lineLimit(1).minimumScaleFactor(0.5)
-            HStack(spacing: 4) {
+            HStack(spacing: 4 * k) {
                 ForEach(TafelPhase.allCases, id: \.self) { q in
                     Button(q.rawValue) { setze { $0.wahl = q.rawValue } }.buttonStyle(MiniKnopf(aktiv: q == p))
                 }
             }
         }
-        .padding(10)
+        .padding(10 * k)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var ampel: some View {
-        let d = min(b.w - 40, (b.h - 50) / 3)
-        return VStack(spacing: 10) {
+        let d = min(b.w - 40 * k, (b.h - 50 * k) / 3)
+        return VStack(spacing: 10 * k) {
             ForEach([("r", Color.red, "Rot: Stopp"), ("y", Color.yellow, "Gelb: leise"), ("g", Color.green, "Grün: los")], id: \.0) { k, c, l in
                 Button { setze { $0.wahl = k } } label: {
                     Circle().fill(c.opacity(b.wahl == k ? 1 : 0.18))
-                        .frame(width: max(10, d), height: max(10, d))
-                        .shadow(color: b.wahl == k ? c.opacity(0.7) : .clear, radius: 12)
+                        .frame(width: max(10 * k, d), height: max(10 * k, d))
+                        .shadow(color: b.wahl == k ? c.opacity(0.7) : .clear, radius: 12 * k)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(l)
             }
         }
-        .padding(.vertical, 14).padding(.horizontal, 12)
-        .background(RoundedRectangle(cornerRadius: 22).fill(Color(white: 0.16)))
+        .padding(.vertical, 14 * k).padding(.horizontal, 12 * k)
+        .background(RoundedRectangle(cornerRadius: 22 * k).fill(Color(white: 0.16)))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -186,13 +187,13 @@ struct BausteinInhalt: View {
 
     private var punkte: some View {
         let teams = b.teams ?? []
-        return HStack(spacing: 8) {
+        return HStack(spacing: 8 * k) {
             ForEach(Array(teams.enumerated()), id: \.offset) { i, t in
                 VStack(spacing: b.h * 0.02) {
                     TafelTextFeld(text: Binding(get: { t.name }, set: { v in setze { if i < ($0.teams?.count ?? 0) { $0.teams?[i].name = v } } }),
                                   schrift: fs(0.09, .semibold), mehrzeilig: false)
                     Text("\(t.punkte)").font(fs(0.3, .bold)).monospacedDigit()
-                    HStack(spacing: 4) {
+                    HStack(spacing: 4 * k) {
                         Button("−") { setze { if i < ($0.teams?.count ?? 0) { $0.teams![i].punkte = max(0, $0.teams![i].punkte - 1) } } }
                             .accessibilityLabel("Punkt abziehen")
                         Button("+") { setze { if i < ($0.teams?.count ?? 0) { $0.teams![i].punkte += 1 } } }
@@ -203,7 +204,7 @@ struct BausteinInhalt: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .padding(10)
+        .padding(10 * k)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -224,7 +225,7 @@ struct BausteinInhalt: View {
                 }
                 .frame(width: b.h * 0.48, height: b.h * 0.48)
             }
-            HStack(spacing: 4) {
+            HStack(spacing: 4 * k) {
                 ForEach([1, 3, 5, 10, 15], id: \.self) { m in
                     Button("\(m)′") {
                         setze { $0.minuten = m }
@@ -233,7 +234,7 @@ struct BausteinInhalt: View {
                     .buttonStyle(MiniKnopf(aktiv: b.minuten == m))
                 }
             }
-            HStack(spacing: 4) {
+            HStack(spacing: 4 * k) {
                 Button(l.timerLaeuft ? "Pause" : "Start") {
                     s.lauf(b.id) { z in
                         if z.timerLaeuft {
@@ -248,7 +249,7 @@ struct BausteinInhalt: View {
             }
             .buttonStyle(MiniKnopf())
         }
-        .padding(8)
+        .padding(8 * k)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -257,7 +258,7 @@ struct BausteinInhalt: View {
     private var wuerfel: some View {
         let l = s.lauf(b.id)
         let n = b.anzahl ?? 2
-        let g = min(b.h * 0.55, (b.w - 60) / CGFloat(n) - 10)
+        let g = min(b.h * 0.55, (b.w - 60 * k) / CGFloat(n) - 10 * k)
         return Button {
             Task { @MainActor in
                 for _ in 0..<9 {
@@ -268,7 +269,7 @@ struct BausteinInhalt: View {
         } label: {
             VStack(spacing: b.h * 0.05) {
                 HStack(spacing: b.w * 0.06) {
-                    ForEach(0..<n, id: \.self) { i in Wuerfel(wert: l.wuerfel[min(i, 1)]).frame(width: max(20, g), height: max(20, g)) }
+                    ForEach(0..<n, id: \.self) { i in Wuerfel(wert: l.wuerfel[min(i, 1)]).frame(width: max(20 * k, g), height: max(20 * k, g)) }
                 }
                 Text("Tippen zum Würfeln").font(fs(0.08)).foregroundStyle(.secondary)
             }
@@ -288,18 +289,18 @@ struct BausteinInhalt: View {
             (Text((l.aufgabe.isEmpty ? "?" : l.aufgabe) + " = ")
              + Text(l.loesungZeigen ? l.loesung : "?").foregroundColor(l.loesungZeigen ? .accentColor : Color(white: 0.1)))
                 .font(fs(0.26, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.4)
-            HStack(spacing: 4) {
+            HStack(spacing: 4 * k) {
                 Button("Neue Aufgabe") { neueAufgabe(stufe) }
                 Button("Lösung") { s.lauf(b.id) { $0.loesungZeigen = true } }
             }
             .buttonStyle(MiniKnopf())
-            HStack(spacing: 4) {
+            HStack(spacing: 4 * k) {
                 ForEach(Kopfrechnen.stufen, id: \.0) { k, name in
                     Button(name) { setze { $0.wahl = k }; neueAufgabe(k) }.buttonStyle(MiniKnopf(aktiv: stufe == k))
                 }
             }
         }
-        .padding(10)
+        .padding(10 * k)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear { if l.aufgabe.isEmpty && !statisch { neueAufgabe(stufe) } }
     }
@@ -317,7 +318,7 @@ struct BausteinInhalt: View {
         let titel = ["brown": "Tiefes Rauschen (Meer)", "pink": "Regen", "white": "Weißes Rauschen"][art] ?? "Rauschen"
         return VStack(spacing: b.h * 0.05) {
             Text(titel).font(fs(0.12, .bold))
-            HStack(spacing: 4) {
+            HStack(spacing: 4 * k) {
                 ForEach([("brown", "Meer"), ("pink", "Regen"), ("white", "Rauschen")], id: \.0) { k, name in
                     Button(name) {
                         setze { $0.wahl = k }
@@ -340,7 +341,7 @@ struct BausteinInhalt: View {
             }
             .buttonStyle(MiniKnopf(aktiv: true))
         }
-        .padding(10)
+        .padding(10 * k)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -348,15 +349,15 @@ struct BausteinInhalt: View {
 
     private var ziel: some View {
         let n = b.anzahl ?? 10, h = b.stand ?? 0
-        let stern = min((b.w - 40) / CGFloat(n) - 4, b.h * 0.24)
+        let stern = min((b.w - 40 * k) / CGFloat(n) - 4 * k, b.h * 0.24)
         return VStack(spacing: b.h * 0.04) {
             TafelTextFeld(text: text(), schrift: fs(0.12, .bold), mehrzeilig: true)
-            HStack(spacing: 4) {
+            HStack(spacing: 4 * k) {
                 ForEach(0..<n, id: \.self) { i in
                     Button { setze { $0.stand = h == i + 1 ? i : i + 1 } } label: {
                         Image(systemName: i < h ? "star.fill" : "star").resizable().scaledToFit()
                             .foregroundStyle(i < h ? Color.yellow : Color.secondary.opacity(0.5))
-                            .frame(width: max(8, stern), height: max(8, stern))
+                            .frame(width: max(8 * k, stern), height: max(8 * k, stern))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(i + 1) von \(n)")
@@ -364,7 +365,7 @@ struct BausteinInhalt: View {
             }
             Text(h >= n ? "Ziel erreicht!" : "\(h) von \(n)").font(fs(0.08, .semibold))
         }
-        .padding(12)
+        .padding(12 * k)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -382,13 +383,13 @@ struct BausteinInhalt: View {
                     Spacer(minLength: 6)
                     Text(p.isEmpty ? "–" : p[((i + o) % p.count + p.count) % p.count].name)
                         .font(fs(0.075, .bold)).foregroundStyle(.white)
-                        .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(Color.accentColor))
+                        .padding(.horizontal, 8 * k).padding(.vertical, 3 * k)
+                        .background(RoundedRectangle(cornerRadius: 6 * k).fill(Color.accentColor))
                 }
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 18).padding(.vertical, 14)
+        .padding(.horizontal, 18 * k).padding(.vertical, 14 * k)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
@@ -396,13 +397,13 @@ struct BausteinInhalt: View {
 
     private var stimmung: some View {
         let v = b.zaehler ?? [0, 0, 0, 0, 0]
-        let g = min((b.w - 60) / 5 - 8, b.h * 0.45)
+        let g = min((b.w - 60 * k) / 5 - 8 * k, b.h * 0.45)
         return VStack(spacing: b.h * 0.04) {
             HStack(spacing: b.w * 0.03) {
                 ForEach(0..<5, id: \.self) { i in
                     Button { setze { var z = $0.zaehler ?? [0, 0, 0, 0, 0]; z[i] += 1; $0.zaehler = z } } label: {
-                        VStack(spacing: 2) {
-                            Gesicht(stufe: i).frame(width: max(16, g), height: max(16, g))
+                        VStack(spacing: 2 * k) {
+                            Gesicht(stufe: i).frame(width: max(16 * k, g), height: max(16 * k, g))
                             Text("\(i < v.count ? v[i] : 0)").font(fs(0.1, .bold)).monospacedDigit()
                         }
                     }
@@ -412,7 +413,7 @@ struct BausteinInhalt: View {
             }
             Text("Wie geht es dir heute? Tippen zum Abstimmen").font(fs(0.08)).foregroundStyle(.secondary)
         }
-        .padding(10)
+        .padding(10 * k)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -430,8 +431,8 @@ struct BausteinInhalt: View {
                 }
             }
             .frame(height: b.h * 0.12)
-            .padding(.horizontal, 20)
-            HStack(spacing: 4) {
+            .padding(.horizontal, 20 * k)
+            HStack(spacing: 4 * k) {
                 Button("Zu laut (−10)") {
                     let neu = max(0, st - 10)
                     setze { $0.stand = neu }
@@ -442,7 +443,7 @@ struct BausteinInhalt: View {
             .buttonStyle(MiniKnopf())
         }
         .animation(.easeOut(duration: 0.3), value: st)
-        .padding(10)
+        .padding(10 * k)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -452,7 +453,7 @@ struct BausteinInhalt: View {
         let p = store.tafelSchueler(klasse)
         let d = Set(b.liste ?? [])
         return ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 8 * k) {
                 Text("Fertig: \(p.filter { d.contains($0.id) }.count) von \(p.count)").font(fs(0.09, .bold))
                 if p.isEmpty { Text("In der Klasse sind noch keine Schüler eingetragen.").foregroundStyle(.secondary) }
                 FlussLayout(abstand: 6) {
@@ -464,7 +465,7 @@ struct BausteinInhalt: View {
                     }
                 }
             }
-            .padding(14)
+            .padding(14 * k)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -476,8 +477,8 @@ struct BausteinInhalt: View {
         let namen = Dictionary(p.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
         let groesse = b.anzahl ?? 3
         let gr = b.gruppen ?? []
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 4) {
+        return VStack(alignment: .leading, spacing: 8 * k) {
+            HStack(spacing: 4 * k) {
                 ForEach([2, 3, 4, 5], id: \.self) { n in
                     Button("\(n)er") { setze { $0.anzahl = n } }.buttonStyle(MiniKnopf(aktiv: groesse == n))
                 }
@@ -496,21 +497,21 @@ struct BausteinInhalt: View {
                 Spacer(minLength: 0)
             } else {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 8)], alignment: .leading, spacing: 8) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 120 * k), spacing: 8 * k)], alignment: .leading, spacing: 8 * k) {
                         ForEach(Array(gr.enumerated()), id: \.offset) { i, g in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Gruppe \(i + 1)").font(.system(size: 15, weight: .bold))
-                                ForEach(g, id: \.self) { Text(namen[$0] ?? "–").font(.system(size: 15)) }
+                            VStack(alignment: .leading, spacing: 2 * k) {
+                                Text("Gruppe \(i + 1)").font(.system(size: 15 * k, weight: .bold))
+                                ForEach(g, id: \.self) { Text(namen[$0] ?? "–").font(.system(size: 15 * k)) }
                             }
-                            .padding(8)
+                            .padding(8 * k)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.08)))
+                            .background(RoundedRectangle(cornerRadius: 8 * k).fill(Color.secondary.opacity(0.08)))
                         }
                     }
                 }
             }
         }
-        .padding(14)
+        .padding(14 * k)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
@@ -519,6 +520,8 @@ struct BausteinInhalt: View {
 
 struct BausteinWerkzeuge: View {
     @ObservedObject private var s = TafelSitzung.shared
+    /// Kopfleiste wird nicht mitskaliert.
+    private let k: CGFloat = 1
     let b: TafelBaustein
     let klasse: UUID?
     @State private var foto: PhotosPickerItem?
@@ -526,7 +529,7 @@ struct BausteinWerkzeuge: View {
     private func setze(_ f: @escaping (inout TafelBaustein) -> Void) { s.baustein(b.id, f) }
 
     var body: some View {
-        HStack(spacing: 3) {
+        HStack(spacing: 3 * k) {
             switch b.typ {
             case .text:
                 Button("A−") { setze { $0.schrift = max(0.06, ($0.schrift ?? 0.18) - 0.03) } }.accessibilityLabel("Kleiner")
@@ -582,20 +585,21 @@ struct BausteinWerkzeuge: View {
 
 struct BildBaustein: View {
     @Environment(\.tafelStatisch) private var statisch
+    @Environment(\.tafelSkala) private var k
     let b: TafelBaustein
     @State private var foto: PhotosPickerItem?
 
     var body: some View {
         Group {
             if let d = b.bild, let cg = Self.cgBild(d) {
-                Image(decorative: cg, scale: 1).resizable().scaledToFit().padding(4)
+                Image(decorative: cg, scale: 1).resizable().scaledToFit().padding(4 * k)
             } else if statisch {
                 Image(systemName: "photo").font(.system(size: b.h * 0.2)).foregroundStyle(.secondary)
             } else {
                 PhotosPicker(selection: $foto, matching: .images) {
-                    VStack(spacing: 6) {
+                    VStack(spacing: 6 * k) {
                         Image(systemName: "photo").font(.system(size: b.h * 0.2))
-                        Text("Bild wählen").font(.system(size: max(12, b.h * 0.09)))
+                        Text("Bild wählen").font(.system(size: max(12 * k, b.h * 0.09)))
                     }
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -638,6 +642,7 @@ struct BildBaustein: View {
 }
 
 struct HeuteBaustein: View {
+    @Environment(\.tafelSkala) private var k
     @EnvironmentObject private var store: SyncStore
     @EnvironmentObject private var abo: KalenderAbo
     let b: TafelBaustein
@@ -651,7 +656,7 @@ struct HeuteBaustein: View {
         return d
     }
 
-    private func fs(_ a: Double, _ g: Font.Weight = .regular) -> Font { .system(size: max(9, b.h * a), weight: g) }
+    private func fs(_ a: Double, _ g: Font.Weight = .regular) -> Font { .system(size: max(9 * k, b.h * a), weight: g) }
 
     var body: some View {
         let o = b.versatz ?? 0
@@ -675,19 +680,19 @@ struct HeuteBaustein: View {
                     .font(fs(0.1, .bold)).foregroundStyle(Color.accentColor)
                 if klasse == nil { Text("Lege zuerst eine Klasse an.").font(fs(0.08)).foregroundStyle(.secondary) }
                 ForEach(ha) { h in
-                    HStack(spacing: 10) {
+                    HStack(spacing: 10 * k) {
                         Text(Faecher.kurz(h.fach)).font(fs(0.075, .bold)).foregroundStyle(.white)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(RoundedRectangle(cornerRadius: 6).fill(FachFarbe.farbe(h.fach)))
+                            .padding(.horizontal, 6 * k).padding(.vertical, 2 * k)
+                            .background(RoundedRectangle(cornerRadius: 6 * k).fill(FachFarbe.farbe(h.fach)))
                         Text(h.text).font(fs(0.095)).strikethrough(h.kontrolliert ?? false).opacity(h.kontrolliert ?? false ? 0.5 : 1)
                         if h.kontrolliert ?? false { Text("kontrolliert").font(fs(0.06, .semibold)).foregroundStyle(.green) }
                     }
                 }
                 ForEach(proben) { p in
-                    HStack(spacing: 10) {
+                    HStack(spacing: 10 * k) {
                         Text("Probe").font(fs(0.075, .bold)).foregroundStyle(.white)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(RoundedRectangle(cornerRadius: 6).fill(Color.red))
+                            .padding(.horizontal, 6 * k).padding(.vertical, 2 * k)
+                            .background(RoundedRectangle(cornerRadius: 6 * k).fill(Color.red))
                         Text(p.titel).font(fs(0.095))
                     }
                 }
@@ -698,13 +703,14 @@ struct HeuteBaustein: View {
                     }
                 }
             }
-            .padding(.horizontal, 18).padding(.vertical, 14)
+            .padding(.horizontal, 18 * k).padding(.vertical, 14 * k)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
 
 struct GluecksradBaustein: View {
+    @Environment(\.tafelSkala) private var k
     @EnvironmentObject private var store: SyncStore
     @ObservedObject private var s = TafelSitzung.shared
     let b: TafelBaustein
@@ -718,7 +724,7 @@ struct GluecksradBaustein: View {
     var body: some View {
         let l = s.lauf(b.id)
         let namen = store.tafelSchueler(klasse).filter { !l.raus.contains($0.id) }
-        let d = max(40, min(b.w - 30, b.h * 0.68))
+        let d = max(40 * k, min(b.w - 30 * k, b.h * 0.68))
         VStack(spacing: b.h * 0.02) {
             ZStack(alignment: .top) {
                 Canvas { ctx, size in
@@ -739,9 +745,9 @@ struct GluecksradBaustein: View {
                         var c = ctx
                         c.translateBy(x: m.x, y: m.y)
                         c.rotate(by: .radians((Double(i) + 0.5) * seg))
-                        let schrift = max(8, min(22 * r / 195, r * 0.9 * seg))
+                        let schrift = max(8 * k, min(22 * r / 195, r * 0.9 * seg))
                         c.draw(Text(i < namen.count ? namen[i].name : "—").font(.system(size: schrift, weight: .semibold)).foregroundColor(Color(white: 0.1)),
-                               at: CGPoint(x: r - 10, y: 0), anchor: .trailing)
+                               at: CGPoint(x: r - 10 * k, y: 0), anchor: .trailing)
                     }
                 }
                 .frame(width: d, height: d)
@@ -749,21 +755,21 @@ struct GluecksradBaustein: View {
                 .animation(.timingCurve(0.12, 0.7, 0.2, 1, duration: 3), value: l.drehung)
                 // Zeiger oben
                 Path { p in
-                    p.move(to: CGPoint(x: 0, y: 0)); p.addLine(to: CGPoint(x: 22, y: 0)); p.addLine(to: CGPoint(x: 11, y: 22)); p.closeSubpath()
+                    p.move(to: CGPoint(x: 0, y: 0)); p.addLine(to: CGPoint(x: 22 * k, y: 0)); p.addLine(to: CGPoint(x: 11 * k, y: 22 * k)); p.closeSubpath()
                 }
                 .fill(Color(white: 0.15))
-                .frame(width: 22, height: 22)
-                .offset(y: -6)
+                .frame(width: 22 * k, height: 22 * k)
+                .offset(y: -6 * k)
             }
-            Text(l.gezogen.isEmpty ? " " : l.gezogen).font(.system(size: max(10, b.h * 0.07), weight: .bold))
-            HStack(spacing: 4) {
+            Text(l.gezogen.isEmpty ? " " : l.gezogen).font(.system(size: max(10 * k, b.h * 0.07), weight: .bold))
+            HStack(spacing: 4 * k) {
                 Button("Drehen") { drehen(namen) }.buttonStyle(MiniKnopf(aktiv: true)).disabled(l.dreht || namen.isEmpty)
                 if !l.raus.isEmpty {
                     Button("Alle zurück (\(l.raus.count))") { s.lauf(b.id) { $0.raus = []; $0.gezogen = "" } }.buttonStyle(MiniKnopf())
                 }
             }
         }
-        .padding(8)
+        .padding(8 * k)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -816,14 +822,15 @@ struct MiniKnopf: ButtonStyle {
     var aktiv = false
     var farbe: Color = .accentColor
     @Environment(\.isEnabled) private var an
+    @Environment(\.tafelSkala) private var k
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 17, weight: .semibold))
+            .font(.system(size: 17 * k, weight: .semibold))
             .lineLimit(1)
-            .padding(.horizontal, 10).padding(.vertical, 5)
+            .padding(.horizontal, 10 * k).padding(.vertical, 5 * k)
             .foregroundStyle(aktiv ? Color.white : Color(white: 0.15))
-            .background(RoundedRectangle(cornerRadius: 8).fill(aktiv ? farbe : Color.secondary.opacity(configuration.isPressed ? 0.3 : 0.14)))
+            .background(RoundedRectangle(cornerRadius: 8 * k).fill(aktiv ? farbe : Color.secondary.opacity(configuration.isPressed ? 0.3 : 0.14)))
             .opacity(an ? 1 : 0.4)
             .contentShape(Rectangle())
     }
