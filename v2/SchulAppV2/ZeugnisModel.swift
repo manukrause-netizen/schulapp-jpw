@@ -455,7 +455,17 @@ struct ZeugnisSprache {
 
     /// Text eines Feldes. Die erste Nennung ist immer der Vorname, danach wechseln Pronomen, Name und „der Schüler“.
     func setze(_ text: String) -> String {
-        var zaehler = 0
+        var z = 0
+        return setze(text, zaehler: &z)
+    }
+
+    /// Form der n-ten Nennung: 0 = Vorname, 1 = Pronomen, 2 = „der Schüler/die Schülerin“.
+    private static func form(_ z: Int) -> Int { z == 0 ? 0 : [1, 0, 2][(z - 1) % 3] }
+
+    /// Wie `setze`, aber die Zählung läuft über mehrere Felder weiter (ganzes Zeugnis ohne Wiederholungen).
+    /// Ein Feld beginnt nie mit einem Pronomen, weil sonst der Bezug fehlt.
+    func setze(_ text: String, zaehler: inout Int) -> String {
+        var ersteNennung = true
         var out = ""
         var rest = Substring(text)
         while let r = rest.range(of: #"\[(N|D|er|ihm|ihn|sein|VN|DS|DSD)\]"#, options: .regularExpression) {
@@ -464,7 +474,9 @@ struct ZeugnisSprache {
             var ersatz: String
             switch token {
             case "N", "D":
-                let form = zaehler == 0 ? 0 : [1, 0, 2][(zaehler - 1) % 3]
+                if ersteNennung { while Self.form(zaehler) == 1 { zaehler += 1 } }
+                ersteNennung = false
+                let form = Self.form(zaehler)
                 zaehler += 1
                 let nom = token == "N"
                 switch (form, g) {
@@ -494,6 +506,12 @@ struct ZeugnisSprache {
         }
         out += rest
         return out
+    }
+
+    /// Kommentar zur Auswahl: Schülername als Platzhalter, Pronomen passend zum Geschlecht.
+    func platzhalter(_ text: String) -> String {
+        let t = text.replacingOccurrences(of: #"\[(N|D|VN|DS)\]"#, with: "[Name]", options: .regularExpression)
+        return setze(t)
     }
 
     /// Steht die Einfügestelle am Satzanfang?
@@ -749,7 +767,20 @@ extension SyncStore {
 
     /// Fertiger Text eines Feldes: von Hand geändert oder aus den Kommentaren, mit wechselnder Bezeichnung.
     func zeugnisText(_ e: ZeugnisEintrag, _ feld: String, sprache: ZeugnisSprache, jahrgang: Int?) -> String {
-        e.texte[feld] ?? sprache.setze(rohtext(e, feld, jahrgang: jahrgang))
+        zeugnisTexte(e, sprache: sprache, jahrgang: jahrgang)[feld]
+            ?? e.texte[feld] ?? sprache.setze(rohtext(e, feld, jahrgang: jahrgang))
+    }
+
+    /// Alle Felder in Zeugnisreihenfolge. Die Bezeichnung (Vorname, Pronomen, „der Schüler“) wechselt
+    /// über das ganze Zeugnis weiter, damit sich nichts wiederholt.
+    func zeugnisTexte(_ e: ZeugnisEintrag, sprache: ZeugnisSprache, jahrgang: Int?) -> [String: String] {
+        var z = 0
+        var t: [String: String] = [:]
+        for feld in ["sozial", "lav"] + zeugnisFaecher(e).map(Bausteine.fachID) {
+            if let h = e.texte[feld] { t[feld] = h; continue }
+            t[feld] = sprache.setze(rohtext(e, feld, jahrgang: jahrgang), zaehler: &z)
+        }
+        return t
     }
 }
 
@@ -775,6 +806,11 @@ enum Zeugnis {
     ]
     static let wahlpflicht: Set<String> = ["Technik", "Wirtschaft und Kommunikation", "Ernährung und Soziales"]
     static let notenWahl = ["1", "2", "3", "4", "5", "6", "i. L.", "–"]
+
+    /// Im Zeugnis unter „Wahlpflichtfächer“ (ab Jgst. 7 auch Musik und Kunst, wie im edoop-Zeugnis).
+    static func istWahlpflicht(_ f: String, jahrgang: Int?) -> Bool {
+        wahlpflicht.contains(f) || ((jahrgang ?? 0) >= 7 && (f == "Musik" || f == "Kunst"))
+    }
 
     static func sortiert(_ f: [String]) -> [String] {
         f.sorted { (reihenfolge.firstIndex(of: $0) ?? 900, $0) < (reihenfolge.firstIndex(of: $1) ?? 900, $1) }

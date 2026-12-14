@@ -266,9 +266,14 @@ struct ZeugnisFormular: View {
         Binding(get: { e.wahl?[tb] }, set: { var w = e.wahl ?? [:]; w[tb] = $0; e.wahl = w })
     }
 
-    private func zeile(_ titel: String, _ tb: String) -> some View {
+    private func zeile(_ titel: String, _ tb: String, feld: String) -> some View {
         StufenZeile(titel: titel, teilbereich: tb, auswahl: stufe(tb), wahl: wahl(tb), leg: leg,
-                    jahrgang: klasse.jahrgang, sprache: sprache, praesens: art.praesens)
+                    jahrgang: klasse.jahrgang, sprache: sprache, praesens: art.praesens) { satz in
+            // Von Hand geänderter Text: gewählten Kommentar anhängen, sonst entsteht der Text automatisch.
+            if let alt = e.texte[feld] {
+                e.texte[feld] = alt.trimmingCharacters(in: .whitespacesAndNewlines) + (alt.isEmpty ? "" : " ") + satz
+            }
+        }
     }
 
     private func feldText(_ feld: String) -> String {
@@ -305,7 +310,7 @@ struct ZeugnisFormular: View {
             .sorted { $0.datum > $1.datum }
         return Karte(titel: titel, symbol: feld == "sozial" ? "person.2" : "brain.head.profile") {
             ForEach(teil) { t in
-                zeile(t.name, t.id)
+                zeile(t.name, t.id, feld: feld)
             }
             if !beobachtungen.isEmpty {
                 DisclosureGroup("Beobachtungen aus dem Modul Schüler (\(beobachtungen.count))") {
@@ -319,7 +324,7 @@ struct ZeugnisFormular: View {
                     }
                 }
             }
-            textFeld(feld, platzhalter: "Stufe antippen, Kommentar wählen oder selbst schreiben")
+            textFeld(feld, platzhalter: "Kommentare oben auswählen oder selbst schreiben")
         }
     }
 
@@ -365,10 +370,10 @@ struct ZeugnisFormular: View {
             }
             if let ks = Bausteine.kompetenzen[f] {
                 ForEach(Array(ks.enumerated()), id: \.offset) { i, k in
-                    zeile(k, Bausteine.kompetenzID(f, i))
+                    zeile(k, Bausteine.kompetenzID(f, i), feld: Bausteine.fachID(f))
                 }
             } else {
-                zeile("Bemerkung", Bausteine.fachID(f))
+                zeile("Bemerkung", Bausteine.fachID(f), feld: Bausteine.fachID(f))
             }
             textFeld(Bausteine.fachID(f), platzhalter: "Text zum Fach (optional)")
             Divider()
@@ -551,7 +556,8 @@ struct ZeugnisFormular: View {
     }
 }
 
-/// Stufen 1–5b (bzw. Legende im LEG) für einen Teilbereich, darunter die Kommentare der Stufe zur Auswahl.
+/// Kommentar-Auswahl eines Teilbereichs als Dropdown: alle Kommentare aller Stufen, davor die Note grau,
+/// der Schülername als Platzhalter. Antippen überträgt den Kommentar ins Zeugnis.
 struct StufenZeile: View {
     let titel: String
     let teilbereich: String
@@ -561,58 +567,102 @@ struct StufenZeile: View {
     let jahrgang: Int?
     let sprache: ZeugnisSprache
     let praesens: Bool
+    /// Wird nach der Auswahl mit dem fertigen Satz aufgerufen (z. B. um ihn an einen von Hand geänderten Text anzuhängen).
+    var gewaehlt: ((String) -> Void)? = nil
     @EnvironmentObject private var store: SyncStore
+    @State private var offen = false
 
     private var stufen: [(String, String)] {
         leg ? [("1", "fast immer"), ("2", "oft"), ("3", "teilweise"), ("5a", "zu wenig")]
             : Bausteine.stufen.map { ($0, $0) }
     }
 
+    private var aktiv: Kommentar? {
+        guard let st = auswahl else { return nil }
+        let liste = store.kommentare(teilbereich, stufe: st, jahrgang: jahrgang)
+        return liste.first { $0.id == wahl } ?? liste.first
+    }
+
+    private func name(_ st: String) -> String { stufen.first { $0.0 == st }?.1 ?? st }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Text(titel).font(.callout.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
-                ForEach(stufen, id: \.0) { st, name in
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(titel).font(.callout.weight(.medium))
+                .frame(width: 170, alignment: .leading)
+            Button { offen = true } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    if let st = auswahl {
+                        Text(name(st)).monospacedDigit().foregroundStyle(.secondary)
+                            .frame(minWidth: leg ? 64 : 22, alignment: .leading)
+                        Text(aktiv.map { sprache.platzhalter($0.text(praesens)) } ?? "–")
+                            .lineLimit(2).multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        Text("Kommentar wählen …").foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.secondary)
+                }
+                .font(.callout)
+                .padding(.vertical, 6).padding(.horizontal, 10)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.1)))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .popover(isPresented: $offen, arrowEdge: .bottom) { liste }
+        }
+        .padding(.vertical, 1)
+    }
+
+    private var liste: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     Button {
-                        auswahl = auswahl == st ? nil : st
+                        auswahl = nil
+                        offen = false
                     } label: {
-                        Text(name).font(.callout.monospacedDigit())
-                            .frame(minWidth: leg ? 74 : 30, minHeight: 28)
-                            .background(RoundedRectangle(cornerRadius: 7).fill(auswahl == st ? Color.accentColor : Color.secondary.opacity(0.12)))
-                            .foregroundStyle(auswahl == st ? Color.white : Color.primary)
+                        Text("Keine Angabe").foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 6).padding(.horizontal, 10).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help(leg ? name : "Stufe \(name)")
-                }
-            }
-            if let st = auswahl {
-                let liste = store.kommentare(teilbereich, stufe: st, jahrgang: jahrgang)
-                let aktiv = liste.first { $0.id == wahl }?.id ?? liste.first?.id
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(liste) { k in
-                        Button {
-                            wahl = k.id
-                        } label: {
-                            HStack(alignment: .top, spacing: 8) {
-                                Image(systemName: k.id == aktiv ? "largecircle.fill.circle" : "circle")
-                                    .foregroundStyle(k.id == aktiv ? Color.accentColor : Color.secondary)
-                                Text(sprache.setze(k.text(praesens)))
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .multilineTextAlignment(.leading)
-                                Text(k.quelle.rawValue).font(.caption2).foregroundStyle(.secondary)
+                    ForEach(stufen, id: \.0) { st, stName in
+                        let kommentare = store.kommentare(teilbereich, stufe: st, jahrgang: jahrgang)
+                        if !kommentare.isEmpty { Divider() }
+                        ForEach(kommentare) { k in
+                            let an = auswahl == st && aktiv?.id == k.id
+                            Button {
+                                auswahl = st
+                                wahl = k.id
+                                gewaehlt?(sprache.setze(k.text(praesens)))
+                                offen = false
+                            } label: {
+                                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                    Text(stName).monospacedDigit().foregroundStyle(.secondary)
+                                        .frame(width: leg ? 64 : 22, alignment: .leading)
+                                    Text(sprache.platzhalter(k.text(praesens)))
+                                        .multilineTextAlignment(.leading)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    if k.quelle != .edoop {
+                                        Text(k.quelle.rawValue).font(.caption2).foregroundStyle(.tertiary)
+                                    }
+                                }
+                                .font(.callout)
+                                .padding(.vertical, 6).padding(.horizontal, 10)
+                                .background(an ? Color.accentColor.opacity(0.15) : Color.clear)
+                                .contentShape(Rectangle())
                             }
-                            .font(.callout)
-                            .padding(.vertical, 4).padding(.horizontal, 6)
-                            .background(RoundedRectangle(cornerRadius: 6).fill(k.id == aktiv ? Color.accentColor.opacity(0.1) : Color.clear))
-                            .contentShape(Rectangle())
+                            .buttonStyle(.plain)
+                            .id(st + k.id)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
-                .padding(.leading, 8)
+                .padding(.vertical, 6)
             }
+            .onAppear { if let st = auswahl, let k = aktiv { proxy.scrollTo(st + k.id, anchor: .center) } }
         }
-        .padding(.vertical, 2)
+        .frame(width: 580, height: 460)
     }
 }
 
