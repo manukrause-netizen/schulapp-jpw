@@ -141,6 +141,7 @@ final class SyncStore: ObservableObject {
                 let ok = ordner.startAccessingSecurityScopedResource()
                 defer { if ok { ordner.stopAccessingSecurityScopedResource() } }
                 let datei = Self.syncDatei(ordner)
+                Self.frischHolen(datei)
                 var key = k
                 var entfernt: SyncDocument?
                 if let daten = try Self.lesen(datei) {
@@ -177,6 +178,20 @@ final class SyncStore: ObservableObject {
     }
 
     // MARK: Dateien
+
+    /// Liegt die Sync-Datei bei einem Dateianbieter (ByCS-Drive-App am iPad), hält das System oft eine
+    /// zwischengespeicherte Kopie und liefert beim Lesen einen alten Stand: Änderungen vom anderen Gerät
+    /// fehlen dann und werden beim Zurückschreiben sogar überschrieben. Darum die lokale Kopie vor dem Lesen
+    /// verwerfen, damit der Anbieter den aktuellen Stand vom Server holt. Noch nicht hochgeladene Dateien
+    /// bleiben unangetastet; normale Ordner (z. B. Nextcloud-Ordner am Mac) sind nicht betroffen.
+    nonisolated static func frischHolen(_ url: URL) {
+        guard let w = try? url.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemIsUploadedKey,
+                                                        .ubiquitousItemIsUploadingKey]),
+              w.isUbiquitousItem == true,
+              w.ubiquitousItemIsUploaded != false, w.ubiquitousItemIsUploading != true else { return }
+        try? FileManager.default.evictUbiquitousItem(at: url)
+        try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+    }
 
     nonisolated static func lesen(_ url: URL) throws -> Data? {
         var fehler: NSError?
