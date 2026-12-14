@@ -202,7 +202,7 @@ struct TafelView: View {
             } else {
                 HStack(alignment: .top, spacing: 16) {
                     if leiste {
-                        TafelLeiste(sichtbar: sichtbar, auswahlID: $auswahlID, klasseFilter: filterKlasse,
+                        TafelLeiste(sichtbar: sichtbar, auswahlID: $auswahlID, klasseFilter: $klasseFilter,
                                     neu: neu, kopie: kopie, umbenennen: { neuerName = s.bild?.name ?? ""; umbenennen = true },
                                     loeschen: { loeschen = true })
                             .frame(width: 236)
@@ -262,11 +262,6 @@ struct TafelView: View {
     private var werkzeugleiste: some ToolbarContent {
         ToolbarItem {
             Menu {
-                Picker("Klasse", selection: $klasseFilter) {
-                    Text("Alle Klassen").tag("")
-                    ForEach(store.klassen) { Text($0.name).tag($0.id.uuidString) }
-                }
-                .pickerStyle(.menu)
                 Toggle("Seitenleiste zeigen", isOn: $leiste)
                 Divider()
                 Menu("Exportieren") {
@@ -355,7 +350,7 @@ struct TafelLeiste: View {
     @ObservedObject private var s = TafelSitzung.shared
     let sichtbar: [Tafelbild]
     @Binding var auswahlID: String
-    let klasseFilter: UUID?
+    @Binding var klasseFilter: String
     let neu: () -> Void
     let kopie: () -> Void
     let umbenennen: () -> Void
@@ -364,6 +359,14 @@ struct TafelLeiste: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
+                abschnitt("Klasse")
+                Picker("Klasse", selection: $klasseFilter) {
+                    Text("Alle Klassen").tag("")
+                    ForEach(store.klassen) { Text($0.name).tag($0.id.uuidString) }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 abschnitt("Tafelbilder")
                 Picker("Tafelbild", selection: Binding(get: { s.bild?.id.uuidString ?? "" }, set: { auswahlID = $0 })) {
                     ForEach(sichtbar) { t in
@@ -382,12 +385,25 @@ struct TafelLeiste: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
                 if let b = s.bild {
-                    let k = b.klasse ?? klasseFilter ?? store.klassen.first?.id
-                    if let k {
-                        Toggle("nur für Klasse \(store.klassenName(k))", isOn: Binding(
-                            get: { b.klasse != nil },
-                            set: { an in s.aendern { $0.klasse = an ? k : nil } }))
-                            .font(.callout)
+                    HStack {
+                        Text("Gilt für").font(.callout)
+                        Picker("Gilt für", selection: Binding(
+                            get: { b.klasse?.uuidString ?? "" },
+                            set: { v in
+                                let k = UUID(uuidString: v)
+                                s.aendern { $0.klasse = k }
+                                // Sonst verschwindet das Tafelbild aus der Liste, wenn oben eine andere Klasse gewählt ist.
+                                if let k, !klasseFilter.isEmpty { klasseFilter = k.uuidString }
+                            })) {
+                            Text("alle Klassen").tag("")
+                            ForEach(store.klassen) { Text("nur " + $0.name).tag($0.id.uuidString) }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                    }
+                    if b.klasse == nil {
+                        Text("Schüler für Glücksrad, Gruppen & Co.: \(UUID(uuidString: klasseFilter).map { store.klassenName($0) } ?? store.klassen.first?.name ?? "–") (oben unter Klasse wählen)")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 if s.zeichnen { stift }

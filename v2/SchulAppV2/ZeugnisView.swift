@@ -44,6 +44,7 @@ struct ZeugnisErstellungView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
+                ErklaerLeiste(text: "Zeugnistexte nach den Zeugnisvorgaben der JPW. Schuljahr \(ZeugnisTermine.schuljahr), \(a.rawValue) im \(a.praesens ? "Präsens" : "Präteritum").")
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .quickLookPreview($vorschau)
@@ -64,8 +65,6 @@ struct ZeugnisErstellungView: View {
                 ForEach(arten) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.menu).fixedSize()
-            Text("Schuljahr \(ZeugnisTermine.schuljahr) · \(a.praesens ? "Präsens" : "Präteritum")")
-                .font(.caption).foregroundStyle(.secondary)
             Spacer()
             Menu {
                 Button("Alle Zeugnisse der Klasse (PDF)", systemImage: "doc.on.doc") {

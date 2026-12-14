@@ -91,7 +91,7 @@ struct RootView: View {
             case .sync: return "arrow.triangle.2.circlepath.icloud"
             }
         }
-        static let module: [Item] = [.heute, .unterricht, .schueler, .noten, .hausaufgaben, .proben, .listen, .tafel, .kalender, .belehrungen, .drive, .mail]
+        static let module: [Item] = [.heute, .unterricht, .tafel, .schueler, .noten, .hausaufgaben, .proben, .listen, .kalender, .belehrungen, .drive, .mail]
         static let einstellungen: [Item] = [.klassen, .sync]
     }
 

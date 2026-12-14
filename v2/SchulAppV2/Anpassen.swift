@@ -16,9 +16,16 @@ struct ReihenfolgeAnpassen: View {
     let speichern: ([String], [String]) -> Void
 
     /// Gespeicherte Reihenfolge mit neuen Einträgen am Ende.
+    /// Neue Einträge kommen an ihre Standardstelle (hinter ihren Vorgänger in `alle`).
     static func ordnen(_ alle: [String], gespeichert: [String]?) -> [String] {
-        let g = (gespeichert ?? []).filter { alle.contains($0) }
-        return g + alle.filter { !g.contains($0) }
+        var g = (gespeichert ?? []).filter { alle.contains($0) }
+        guard !g.isEmpty else { return alle }
+        for (i, neu) in alle.enumerated() where !g.contains(neu) {
+            let vorher = alle[..<i].last { g.contains($0) }
+            let pos = vorher.flatMap { g.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+            g.insert(neu, at: pos)
+        }
+        return g
     }
 
     private func eintrag(_ id: String) -> Eintrag? { eintraege.first { $0.id == id } }
