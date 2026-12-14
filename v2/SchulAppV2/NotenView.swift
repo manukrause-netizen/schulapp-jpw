@@ -45,6 +45,21 @@ struct NotenModulView: View {
     }
 }
 
+/// Erklärung am unteren Bildschirmrand (Noten, Zeugniserstellung, Qualimodus).
+struct ErklaerLeiste: View {
+    let text: String
+    var body: some View {
+        VStack(spacing: 0) {
+            Divider()
+            Label(text, systemImage: "info.circle")
+                .font(.caption).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal).padding(.vertical, 8)
+        }
+        .background(.bar)
+    }
+}
+
 // MARK: - Daten
 
 extension SyncStore {
@@ -487,12 +502,13 @@ struct NotenVerwaltungView: View {
                         .padding(.vertical, 6)
                     }
                     .padding(.bottom)
-                    Text(u.faecher.isEmpty ? "In dieser Klasse gibt es noch keine Noten."
-                         : "Gewichtete Schnitte je Fach. „Ø alle“ ist das Mittel der Fachschnitte. Fach antippen öffnet die Notenliste.")
-                        .font(.caption).foregroundStyle(.secondary).padding(.horizontal)
                 }
                 .frame(minWidth: geo.size.width, alignment: .leading)
             }
+        }
+        .safeAreaInset(edge: .bottom) {
+            ErklaerLeiste(text: u.faecher.isEmpty ? "In dieser Klasse gibt es noch keine Noten."
+                          : "Gewichtete Schnitte je Fach. „Ø alle“ ist das Mittel der Fachschnitte. Fach antippen öffnet die Notenliste.")
         }
     }
 
@@ -505,12 +521,12 @@ struct NotenVerwaltungView: View {
                         Text("Lege mit „+ Leistungsnachweis“ die erste Probe, Kurzprobe oder mündliche Note für die ganze Klasse an. Einzelne Noten trägst du in der Spalte „Einzeln“ ein.")
                             .font(.callout).foregroundStyle(.secondary).padding()
                     }
-                    Text("Gewichtung steht im Spaltenkopf (×2 = 2-fach) und wird beim Eintragen festgelegt. Standard: Probe \(t.probe)-fach, Kurzprobe und Mündlich 1-fach, Sonstiges 0,5-fach. Spaltenkopf antippen zum Bearbeiten, Notenspiegel und Löschen.")
-                        .font(.caption).foregroundStyle(.secondary).padding(.horizontal)
-                        .frame(maxWidth: 700, alignment: .leading)
                 }
                 .frame(minWidth: geo.size.width, alignment: .leading)
             }
+        }
+        .safeAreaInset(edge: .bottom) {
+            ErklaerLeiste(text: "Gewichtung steht im Spaltenkopf (×2 = 2-fach) und wird beim Eintragen festgelegt. Standard: Probe \(t.probe)-fach, Kurzprobe und Mündlich 1-fach, Sonstiges 0,5-fach. Spaltenkopf antippen zum Bearbeiten, Notenspiegel und Löschen.")
         }
     }
 

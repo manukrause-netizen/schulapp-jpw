@@ -32,6 +32,17 @@ Datenmodell: `Model.swift` (`SyncDocument`, `Klasse`, `Hausaufgabe`, `Probe`). N
 - Absender und Betreff bleiben nur im Arbeitsspeicher.
 - Links in Mails öffnen im Browser, Anhänge werden gespeichert (Mac) bzw. geteilt (iPad).
 
+## Modul Tafel
+
+`TafelModel.swift`, `TafelView.swift`, `TafelBausteine.swift`, `TafelTon.swift`: das Whiteboard der Version 1 nativ.
+
+- Mehrere Tafelbilder (neu, Kopie, umbenennen, löschen, „nur für Klasse …“), Klassenfilter; liegen als `tafeln` in der Sync-Datei (Zeichnung als Striche, Bilder als JPEG ≤ 1200 px).
+- Fläche 1280 × 720, wird passend skaliert. Bausteine an der Kopfleiste verschieben, am Griff unten rechts vergrößern (rastet auf 10 ein).
+- Zeichnen: 5 Farben, Fein/Mittel/Dick, Radierer, Rückgängig, Alles löschen.
+- Präsentieren: iPad Vollbild, Mac eigenes Fenster im Vollbild (Esc beendet); Zeichnen auch in der Präsentation.
+- Export als PNG, PDF (A4 quer) oder Tafelbild-Datei (JSON); Import liest auch Tafelbild-Dateien der Web-App (ohne deren Zeichnung).
+- Bausteine: Uhr, Countdown, Text/Aufgabe, Bild, QR-Code (Core Image), Heute vorzulegen, Arbeitsphase, Ampel, Punktestand, Timer (Signalton), Würfel, Glücksrad, Kopfrechnen, Klangkulisse (Rauschen über AVAudioEngine), Klassenziel, Dienste, Stimmung, Geräuschbudget, Wer ist fertig?, Gruppen, Notizzettel. Der V1-Baustein „Sitzplan“ fehlt, solange V2 kein Sitzplan-Modul hat.
+
 ## Bauen
 
 `v2/SchulAppV2.xcodeproj` in Xcode 16 oder neuer öffnen, Team unter *Signing & Capabilities* wählen, Ziel „My Mac“ oder ein iPad wählen und starten. Die App heißt „SchulApp 2“ (Bundle-ID `de.jpwtheres.schulapp.v2`) und lässt sich neben Version 1 installieren.

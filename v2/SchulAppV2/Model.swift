@@ -613,11 +613,12 @@ struct SyncDocument: Codable, Equatable {
     var zeugnisse: [ZeugnisEintrag] = []
     var zeugnisBausteine: [ZeugnisBaustein] = []
     var quali: [QualiEintrag] = []
+    var tafeln: [Tafelbild] = []
     var einstellungen = Einstellungen()
 
     init() {}
 
-    enum CodingKeys: String, CodingKey { case format, version, klassen, hausaufgaben, proben, planStunden, termine, aufgaben, listen, lernbereiche, planungen, taetigkeiten, noten, nachweise, belehrungen, belehrungsEintraege, schuelerEintraege, aufsichten, zeugnisse, zeugnisBausteine, quali, einstellungen }
+    enum CodingKeys: String, CodingKey { case format, version, klassen, hausaufgaben, proben, planStunden, termine, aufgaben, listen, lernbereiche, planungen, taetigkeiten, noten, nachweise, belehrungen, belehrungsEintraege, schuelerEintraege, aufsichten, zeugnisse, zeugnisBausteine, quali, tafeln, einstellungen }
 
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -642,6 +643,7 @@ struct SyncDocument: Codable, Equatable {
         zeugnisse = try c.decodeIfPresent([ZeugnisEintrag].self, forKey: .zeugnisse) ?? []
         zeugnisBausteine = try c.decodeIfPresent([ZeugnisBaustein].self, forKey: .zeugnisBausteine) ?? []
         quali = try c.decodeIfPresent([QualiEintrag].self, forKey: .quali) ?? []
+        tafeln = try c.decodeIfPresent([Tafelbild].self, forKey: .tafeln) ?? []
         einstellungen = try c.decodeIfPresent(Einstellungen.self, forKey: .einstellungen) ?? Einstellungen()
     }
 
@@ -668,6 +670,7 @@ struct SyncDocument: Codable, Equatable {
         m.zeugnisse = mergeRecords(a.zeugnisse, b.zeugnisse)
         m.zeugnisBausteine = mergeRecords(a.zeugnisBausteine, b.zeugnisBausteine)
         m.quali = mergeRecords(a.quali, b.quali)
+        m.tafeln = mergeRecords(a.tafeln, b.tafeln)
         m.einstellungen = b.einstellungen.geaendert > a.einstellungen.geaendert ? b.einstellungen : a.einstellungen
         return m
     }
