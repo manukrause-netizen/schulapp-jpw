@@ -42,6 +42,7 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     /// Verhindert eine Schleife, wenn das gespeicherte Passwort nicht mehr stimmt.
     private var autoAnmeldungVersucht = false
     private var downloads: [WKDownload: URL] = [:]
+    private var nachKlickTask: Task<Void, Never>?
 
     override init() {
         let config = WKWebViewConfiguration()
@@ -51,6 +52,8 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
         let ucc = WKUserContentController()
         // Läuft in einer eigenen „Welt“: Die Seite selbst kann die gespeicherten Daten nicht abfragen.
         ucc.addUserScript(WKUserScript(source: Self.anmeldeSkript, injectionTime: .atDocumentEnd,
+                                       forMainFrameOnly: true, in: .defaultClient))
+        ucc.addUserScript(WKUserScript(source: Self.aktivSkript, injectionTime: .atDocumentEnd,
                                        forMainFrameOnly: true, in: .defaultClient))
         config.userContentController = ucc
         webView = WKWebView(frame: .zero, configuration: config)
@@ -269,6 +272,9 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
             let senden = !autoAnmeldungVersucht
             autoAnmeldungVersucht = true
             replyHandler(["user": u, "pass": p, "submit": senden], nil)
+        case "aktiv":
+            replyHandler(nil, nil)
+            nachKlick()
         case "save":
             replyHandler(nil, nil)
             let u = (body["user"] as? String ?? "").trimmingCharacters(in: .whitespaces)
@@ -299,6 +305,19 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
                 UserDefaults.standard.set(true, forKey: Self.nieMerken)
             }
             self.objectWillChange.send()
+        }
+    }
+
+    /// Nach einem Klick in der Dienstmail (z. B. Mail geöffnet) den Zähler gleich neu holen.
+    /// Outlook markiert die Mail erst kurz danach als gelesen, daher mehrmals kurz hintereinander.
+    private func nachKlick() {
+        nachKlickTask?.cancel()
+        nachKlickTask = Task { [weak self] in
+            for warten in [700, 1500, 3000, 5000] as [UInt64] {
+                try? await Task.sleep(nanoseconds: warten * 1_000_000)
+                if Task.isCancelled { return }
+                await self?.abrufen()
+            }
         }
     }
 
@@ -404,6 +423,27 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
       var n = ausSeite();
       return n === null ? {status: 'unbekannt'} : {status: 'seite', ungelesen: n};
     }
+    """#
+
+    /// Meldet Klicks und Tasten in Outlook, damit der Zähler sofort nachzieht.
+    static let aktivSkript = #"""
+    (function () {
+      if (location.hostname.toLowerCase() !== 'mail.schule.bayern.de' || window.__schulappAktiv) return;
+      window.__schulappAktiv = true;
+      var H = window.webkit && webkit.messageHandlers && webkit.messageHandlers.schulappMail;
+      if (!H) return;
+      var zuletzt = 0;
+      function melden() {
+        var jetzt = Date.now();
+        if (jetzt - zuletzt < 400) return;
+        zuletzt = jetzt;
+        H.postMessage({t: 'aktiv'}).catch(function () {});
+      }
+      document.addEventListener('click', melden, true);
+      document.addEventListener('keyup', function (e) {
+        if (/^(Arrow|Enter|Delete|Backspace| )/.test(e.key) || e.key === 'q') melden();
+      }, true);
+    })();
     """#
 
     /// Trägt gespeicherte Anmeldedaten auf der Outlook-Anmeldeseite ein und bietet nach dem
