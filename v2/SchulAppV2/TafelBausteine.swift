@@ -168,11 +168,11 @@ struct BausteinInhalt: View {
     private var ampel: some View {
         let d = min(b.w - 40 * k, (b.h - 50 * k) / 3)
         return VStack(spacing: 10 * k) {
-            ForEach([("r", Color.red, "Rot: Stopp"), ("y", Color.yellow, "Gelb: leise"), ("g", Color.green, "Grün: los")], id: \.0) { k, c, l in
-                Button { setze { $0.wahl = k } } label: {
-                    Circle().fill(c.opacity(b.wahl == k ? 1 : 0.18))
+            ForEach([("r", Color.red, "Rot: Stopp"), ("y", Color.yellow, "Gelb: leise"), ("g", Color.green, "Grün: los")], id: \.0) { farbe, c, l in
+                Button { setze { $0.wahl = farbe } } label: {
+                    Circle().fill(c.opacity(b.wahl == farbe ? 1 : 0.18))
                         .frame(width: max(10 * k, d), height: max(10 * k, d))
-                        .shadow(color: b.wahl == k ? c.opacity(0.7) : .clear, radius: 12 * k)
+                        .shadow(color: b.wahl == farbe ? c.opacity(0.7) : .clear, radius: 12 * k)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(l)
