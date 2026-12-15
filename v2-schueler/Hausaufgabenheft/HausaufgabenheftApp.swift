@@ -113,69 +113,25 @@ extension EnvironmentValues {
     }
 }
 
-/// Karte wie auf „Heute“ der Lehrer-App (Stil der Apple-Widgets, Höhe nach Inhalt).
+/// Karte wie in der Lehrer-App: abgerundet, leicht abgesetzt.
 struct Karte<Inhalt: View>: View {
     var titel: String? = nil
     var symbol: String? = nil
-    /// Antippen des Titels öffnet den zugehörigen Bereich.
-    var oeffnen: (() -> Void)? = nil
     @ViewBuilder var inhalt: Inhalt
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let titel {
-                if let oeffnen {
-                    Button(action: oeffnen) {
-                        HStack {
-                            Label(titel, systemImage: symbol ?? "circle")
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.caption.bold())
-                        }
-                        .font(.headline).foregroundStyle(.secondary)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                } else {
-                    Label(titel, systemImage: symbol ?? "circle").font(.headline).foregroundStyle(.secondary)
-                }
+                Label(titel, systemImage: symbol ?? "circle")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .labelStyle(.titleAndIcon)
             }
             inhalt
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.background.secondary))
-    }
-}
-
-/// Kacheln in Spalten, jede so hoch wie ihr Inhalt (wie KachelRaster der Lehrer-App).
-struct KachelRaster: Layout {
-    var minBreite: CGFloat = 320
-    var abstand: CGFloat = 16
-
-    private func anordnen(_ subviews: Subviews, breite: CGFloat) -> (rahmen: [CGRect], hoehe: CGFloat) {
-        let n = max(1, Int((breite + abstand) / (minBreite + abstand)))
-        let spaltenBreite = (breite - CGFloat(n - 1) * abstand) / CGFloat(n)
-        var hoehen = Array(repeating: CGFloat(0), count: n)
-        var rahmen: [CGRect] = []
-        for v in subviews {
-            let h = v.sizeThatFits(ProposedViewSize(width: spaltenBreite, height: nil)).height
-            let s = hoehen.indices.min { hoehen[$0] < hoehen[$1] } ?? 0
-            rahmen.append(CGRect(x: CGFloat(s) * (spaltenBreite + abstand), y: hoehen[s], width: spaltenBreite, height: h))
-            hoehen[s] += h + abstand
-        }
-        return (rahmen, max((hoehen.max() ?? 0) - abstand, 0))
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let breite = proposal.width ?? minBreite
-        return CGSize(width: breite, height: anordnen(subviews, breite: breite).hoehe)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (v, r) in zip(subviews, anordnen(subviews, breite: bounds.width).rahmen) {
-            v.place(at: CGPoint(x: bounds.minX + r.minX, y: bounds.minY + r.minY),
-                    proposal: ProposedViewSize(width: r.width, height: r.height))
-        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
     }
 }
 
