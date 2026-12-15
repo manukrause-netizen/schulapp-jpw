@@ -29,6 +29,12 @@ final class SyncStore: ObservableObject {
     @Published private(set) var ordnerName: String?
 
     nonisolated static let dateiname = "SchulApp.sync"
+
+    /// Der gewählte Ort ist entweder ein Ordner (darin liegt SchulApp.sync) oder direkt die Sync-Datei.
+    /// Die Datei direkt zu wählen braucht es am iPad: Die ByCS-Drive-App erlaubt in der Dateien-App
+    /// keine Ordnerauswahl für andere Apps (Ordner sind dort ausgegraut), Dateien aber schon.
+    nonisolated static func istDatei(_ ort: URL) -> Bool { !ort.hasDirectoryPath && ort.pathExtension.lowercased() == "sync" }
+    nonisolated static func syncDatei(_ ort: URL) -> URL { istDatei(ort) ? ort : ort.appendingPathComponent(dateiname) }
     private static let bookmarkKey = "v2.syncOrdner"
     private static let passwortKey = "syncPasswort"
 
@@ -61,7 +67,7 @@ final class SyncStore: ObservableObject {
         await Task.detached {
             let ok = ordner.startAccessingSecurityScopedResource()
             defer { if ok { ordner.stopAccessingSecurityScopedResource() } }
-            return (try? lesen(ordner.appendingPathComponent(dateiname))) != nil
+            return (try? lesen(syncDatei(ordner))) != nil
         }.value
     }
 
@@ -134,7 +140,7 @@ final class SyncStore: ObservableObject {
             let (zusammen, neuerKey) = try await Task.detached { () throws -> (SyncDocument, SyncCrypto.Key) in
                 let ok = ordner.startAccessingSecurityScopedResource()
                 defer { if ok { ordner.stopAccessingSecurityScopedResource() } }
-                let datei = ordner.appendingPathComponent(Self.dateiname)
+                let datei = Self.syncDatei(ordner)
                 var key = k
                 var entfernt: SyncDocument?
                 if let daten = try Self.lesen(datei) {
@@ -148,7 +154,8 @@ final class SyncStore: ObservableObject {
                 let zusammen = entfernt.map { SyncDocument.merge($0, lokal) } ?? lokal
                 if entfernt != zusammen {
                     let plain = try SyncDocument.encoder().encode(zusammen)
-                    try Self.schreiben(try SyncCrypto.encrypt(plain, with: schluessel), nach: datei, neu: entfernt == nil)
+                    try Self.schreiben(try SyncCrypto.encrypt(plain, with: schluessel), nach: datei, neu: entfernt == nil,
+                                      atomar: !Self.istDatei(ordner))
                 }
                 return (zusammen, schluessel)
             }.value
@@ -184,11 +191,14 @@ final class SyncStore: ObservableObject {
     }
 
     /// Schreibt die Datei. Ist sie neu, wird nie eine (vielleicht noch nicht geladene) Datei überschrieben.
-    nonisolated static func schreiben(_ daten: Data, nach url: URL, neu: Bool) throws {
+    /// Ist nur die Datei selbst freigegeben (nicht ihr Ordner), wird direkt hineingeschrieben,
+    /// weil atomares Schreiben eine Hilfsdatei im Ordner bräuchte.
+    nonisolated static func schreiben(_ daten: Data, nach url: URL, neu: Bool, atomar: Bool = true) throws {
         var fehler: NSError?
         var schreibFehler: Error?
-        NSFileCoordinator().coordinate(writingItemAt: url, options: neu ? [] : .forReplacing, error: &fehler) { u in
-            do { try daten.write(to: u, options: neu ? [.withoutOverwriting] : [.atomic]) } catch { schreibFehler = error }
+        NSFileCoordinator().coordinate(writingItemAt: url, options: neu || !atomar ? [] : .forReplacing, error: &fehler) { u in
+            let optionen: Data.WritingOptions = neu ? [.withoutOverwriting] : (atomar ? [.atomic] : [])
+            do { try daten.write(to: u, options: optionen) } catch { schreibFehler = error }
         }
         if let e = fehler ?? schreibFehler { throw e }
     }
