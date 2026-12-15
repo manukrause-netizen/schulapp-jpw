@@ -28,7 +28,7 @@ enum PDFWandler {
     nonisolated static let endungen: Set<String> = textEndungen.union(webEndungen)
     #else
     nonisolated static let endungen: Set<String> = textEndungen.union(iWorkEndungen)
-        .union(["doc", "docx", "dot", "dotx", "rtf", "odt", "html", "htm", "xlsx", "xlsm"])
+        .union(["doc", "docx", "docm", "dot", "dotx", "rtf", "odt", "html", "htm", "xlsx", "xlsm"])
     #endif
 
     /// Lässt sich die Endung (mit oder ohne Punkt) auf diesem Gerät umwandeln?
@@ -208,11 +208,17 @@ enum PDFWandler {
             return try iWorkVorschau(daten)
         case "xlsx", "xlsm":
             return try await tabelle(XLSX.zeilen(daten))
+        case "docx", "dotx", "docm":
+            // Eigener Leser, weil der Word-Import von macOS die Bilder weglässt.
+            if let text = try? DocxLeser.text(daten, breite: a4.width - 2 * rand), text.length > 0 {
+                return try drucken(text, seite: a4)
+            }
+            fallthrough
         default:
             let typ: NSAttributedString.DocumentType
             switch ext {
             case "doc", "dot": typ = .docFormat
-            case "docx", "dotx": typ = .officeOpenXML
+            case "docx", "dotx", "docm": typ = .officeOpenXML
             case "odt": typ = .openDocument
             case "html", "htm": typ = .html
             default: typ = .rtf
@@ -261,7 +267,13 @@ enum PDFWandler {
         info.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] = ziel
 
         let breite = seite.width - 2 * rand
-        let ansicht = NSTextView(frame: NSRect(x: 0, y: 0, width: breite, height: 10))
+        // TextKit 1 ausdrücklich: nur damit werden Tabellen (NSTextTable) und Bilder sicher gedruckt.
+        let speicher = NSTextStorage()
+        let layout = NSLayoutManager()
+        speicher.addLayoutManager(layout)
+        let behaelter = NSTextContainer(size: NSSize(width: breite, height: .greatestFiniteMagnitude))
+        layout.addTextContainer(behaelter)
+        let ansicht = NSTextView(frame: NSRect(x: 0, y: 0, width: breite, height: 10), textContainer: behaelter)
         ansicht.appearance = NSAppearance(named: .aqua)
         ansicht.drawsBackground = true
         ansicht.backgroundColor = .white
