@@ -268,6 +268,7 @@ struct SyncEinstellungenView: View {
                 }
                 .disabled(store.syncLaeuft)
             }
+            SchuelerAppEinstellungenView()
             Section {
                 Button("Anderen Ordner oder anderes Sync-Passwort …") { neuFragen = true }
             } footer: {

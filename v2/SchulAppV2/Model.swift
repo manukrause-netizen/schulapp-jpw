@@ -467,6 +467,8 @@ struct Einstellungen: Codable, Equatable {
     var moduleAus: [String]?
     /// Schule, Schulleitung, Zeugnisdaten und „-/-“ für die Zeugniserstellung.
     var zeugnis: ZeugnisVorgaben?
+    /// Schüler-App: eigene Kennung der Lehrkraft (Dateiname im Klassen-Space) und angezeigter Name.
+    var schuelerApp: SchuelerAppEinstellungen?
     var geaendert = Date(timeIntervalSince1970: 0)
 
     /// Die Abos, die tatsächlich geladen werden.
@@ -474,6 +476,21 @@ struct Einstellungen: Codable, Equatable {
         if let k = kalenderKategorien, !k.isEmpty { return k.filter(\.aktiv) }
         if let a = kalenderAbo, !a.isEmpty { return [KalenderKategorie(name: "Schulmanager", url: a, aktiv: true)] }
         return []
+    }
+}
+
+/// Einstellungen für die Schüler-App „Mein Hausaufgabenheft“ (Klassen-Spaces „Hausaufgaben <Klasse>“ im ByCS-Drive).
+struct SchuelerAppEinstellungen: Codable, Equatable {
+    /// Zufällige Kennung, gleich auf allen Geräten der Lehrkraft; Dateiname „<kennung>.json“ im Klassen-Space.
+    var kennung: String
+    /// Name, den die Schüler bei den Hausaufgaben sehen (z. B. „Hr. Krause“); leer = keiner.
+    var name: String = ""
+    /// Hausaufgaben automatisch in die Klassen-Spaces schreiben.
+    var aktiv: Bool = true
+
+    static func neu() -> SchuelerAppEinstellungen {
+        let z = Array("abcdefghijkmnpqrstuvwxyz23456789")
+        return SchuelerAppEinstellungen(kennung: "lk-" + String((0..<10).map { _ in z.randomElement()! }))
     }
 }
 

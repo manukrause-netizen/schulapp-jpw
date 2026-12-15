@@ -19,6 +19,11 @@ struct SchulAppV2App: App {
             .environmentObject(store)
             .environmentObject(abo)
             .task { await store.start() }
+            // Schüler-App: Hausaufgaben nach Änderungen in die Klassenordner im ByCS-Drive schreiben.
+            .onChange(of: store.doc.hausaufgaben) { KlassenOrdner.shared.planen(store, abo) }
+            .onChange(of: store.doc.proben) { KlassenOrdner.shared.planen(store, abo) }
+            .onChange(of: abo.ereignisse) { KlassenOrdner.shared.planen(store, abo) }
+            .onChange(of: store.zustand) { _, z in if z == .bereit { KlassenOrdner.shared.planen(store, abo) } }
             .task {
                 // Alle 5 Minuten abgleichen, solange die App offen ist.
                 while !Task.isCancelled {
