@@ -2,8 +2,9 @@ import SwiftUI
 
 struct HeuteView: View {
     @EnvironmentObject private var heft: Heft
+    @EnvironmentObject private var drive: DriveZugang
     @Environment(\.abrufen) private var abrufen
-    @AppStorage("reiter") private var reiter: HauptView.Reiter = .heute
+    @Environment(\.horizontalSizeClass) private var breite
     @State private var neueHA: EigeneHausaufgabe?
 
     private var heute: Date { Tag.start(Date()) }
@@ -20,55 +21,49 @@ struct HeuteView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 18) {
+                kopf
                 if let f = Schuljahr.ferien(am: heute), f.von != f.bis {
                     ferienJetzt(f)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 16)], spacing: 16) {
+                if breite == .regular {
+                    // iPad: Hausaufgaben groß links, rechts vier Kacheln im Raster.
+                    HStack(alignment: .top, spacing: 18) {
+                        hausaufgabenKarte.frame(maxWidth: .infinity)
+                        Grid(horizontalSpacing: 18, verticalSpacing: 18) {
+                            GridRow { probeKarte; todoKarte }
+                            GridRow { ferienKarte; einstellungenKarte }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                } else {
                     hausaufgabenKarte
-                    probeKarte
-                    ferienKarte
-                    if !heft.offeneToDos.isEmpty { todoKarte }
-                }
-                if !bisNaechstenSchultag.isEmpty {
-                    Text("Bis \(Tag.relativ(naechsterSchultag))").font(.title3.bold()).padding(.top, 4)
-                    VStack(spacing: 0) {
-                        ForEach(bisNaechstenSchultag) { z in
-                            HAZeileView(z: z)
-                            if z.id != bisNaechstenSchultag.last?.id { Divider().padding(.leading, 104) }
-                        }
-                    }
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
-                }
-                if !danach.isEmpty {
-                    Text("Danach").font(.title3.bold()).padding(.top, 4)
-                    VStack(spacing: 0) {
-                        ForEach(danach.prefix(4)) { z in
-                            HAZeileView(z: z, mitDatum: true)
-                            if z.id != danach.prefix(4).last?.id { Divider().padding(.leading, 104) }
-                        }
-                    }
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
-                    if danach.count > 4 {
-                        Button("Alle Hausaufgaben") { reiter = .hausaufgaben }
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
+                        probeKarte; todoKarte; ferienKarte; einstellungenKarte
                     }
                 }
             }
-            .padding()
-            .frame(maxWidth: 900)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 16)
+            .frame(maxWidth: 1100)
             .frame(maxWidth: .infinity)
         }
         .background(Color(.systemGroupedBackground))
         .refreshable { await abrufen() }
-        .navigationTitle(begruessung)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button { neueHA = EigeneHausaufgabe(fach: "Deutsch", text: "", faellig: naechsterSchultag) } label: {
-                    Label("Eigene Hausaufgabe", systemImage: "plus")
-                }
-            }
-        }
+        .navigationTitle("Übersicht")
+        .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $neueHA) { h in EigeneHABearbeiten(ha: h, istNeu: true) }
+    }
+
+    /// Große Begrüßung statt Leiste oben.
+    private var kopf: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(begruessung).font(.system(size: 38, weight: .heavy))
+            Text([Date().formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "de_DE"))),
+                  heft.daten.klasse.map { "Klasse \($0)" }].compactMap { $0 }.joined(separator: " · "))
+                .font(.title3).foregroundStyle(.secondary)
+        }
+        .padding(.top, 8)
     }
 
     private var begruessung: String {
@@ -78,68 +73,78 @@ struct HeuteView: View {
         return "Guten Abend"
     }
 
-    // MARK: Karten
+    // MARK: Kacheln
 
     private var hausaufgabenKarte: some View {
         let alle = bisNaechstenSchultag
-        let offen = alle.filter { !$0.erledigt }.count
-        return Karte(titel: "Bis \(Tag.relativ(naechsterSchultag))", symbol: "book") {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(offen)").font(.system(size: 44, weight: .bold, design: .rounded))
-                Text("offen").foregroundStyle(.secondary)
+        let fertig = alle.filter(\.erledigt).count
+        let offen = alle.count - fertig
+        return Kachel(titel: "Hausaufgaben", symbol: "book.fill", farbe: .accentColor, ziel: .hausaufgaben) {
+            HStack(alignment: .center) {
+                GrosseZahl(wert: "\(offen)", einheit: "offen bis \(Tag.relativ(naechsterSchultag))")
+                Spacer(minLength: 8)
+                if !alle.isEmpty { Ring(anteil: Double(fertig) / Double(alle.count), text: "\(fertig)/\(alle.count)") }
             }
             if alle.isEmpty {
                 Text("Nichts auf 🎉").foregroundStyle(.secondary)
             } else {
-                Text(offen == 0 ? "Alles erledigt 🎉" : "\(alle.count - offen) von \(alle.count) erledigt")
-                    .foregroundStyle(.secondary)
-                ProgressView(value: Double(alle.count - offen), total: Double(alle.count))
+                VStack(spacing: 0) {
+                    ForEach(alle) { z in
+                        Divider()
+                        HStack(spacing: 8) {
+                            Haken(an: z.erledigt) { withAnimation { heft.umschalten(z) } }
+                            FachMarke(fach: z.fach)
+                            Text(z.text)
+                                .strikethrough(z.erledigt)
+                                .foregroundStyle(z.erledigt ? .secondary : .primary)
+                                .lineLimit(2)
+                            Spacer(minLength: 0)
+                        }
+                    }
+                }
+            }
+            if !danach.isEmpty {
+                Text(danach.count == 1 ? "danach noch 1 Hausaufgabe" : "danach noch \(danach.count) Hausaufgaben")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            HStack {
+                Spacer()
+                Button { neueHA = EigeneHausaufgabe(fach: "Deutsch", text: "", faellig: naechsterSchultag) } label: {
+                    Label("Eigene Hausaufgabe", systemImage: "plus").font(.callout.weight(.semibold))
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
             }
         }
-        .onTapGesture { reiter = .hausaufgaben }
     }
 
     private var probeKarte: some View {
         let p = heft.kommendeProben.first
-        return Karte(titel: "Nächste Probe", symbol: "doc.text") {
+        return Kachel(titel: "Nächste Probe", symbol: "doc.text.fill", farbe: .orange, ziel: .proben) {
             if let p {
                 let n = Tag.tage(bis: p.datum)
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(n == 0 ? "Heute" : "\(n)").font(.system(size: 44, weight: .bold, design: .rounded))
-                    if n > 0 { Text(n == 1 ? "Tag" : "Tage").foregroundStyle(.secondary) }
+                GrosseZahl(wert: n == 0 ? "Heute" : "\(n)", einheit: n == 0 ? "" : (n == 1 ? "Tag" : "Tage"))
+                Text([p.fach, p.thema].filter { !$0.isEmpty }.joined(separator: ": "))
+                    .font(.headline).lineLimit(2)
+                Text(Tag.lang(p.datum)).font(.callout).foregroundStyle(.secondary)
+                if let q = heft.kommendeProben.dropFirst().first {
+                    Text("danach: \(q.fach) · \(Tag.kurz(q.datum))").font(.callout).foregroundStyle(.secondary)
                 }
-                Text([p.fach, p.thema].filter { !$0.isEmpty }.joined(separator: ": ")).lineLimit(2)
-                Text(Tag.lang(p.datum)).font(.caption).foregroundStyle(.secondary)
             } else {
-                Text("–").font(.system(size: 44, weight: .bold, design: .rounded))
+                GrosseZahl(wert: "–", einheit: "")
                 Text("Keine angekündigt").foregroundStyle(.secondary)
-            }
-        }
-        .onTapGesture { reiter = .proben }
-    }
-
-    @ViewBuilder private var ferienKarte: some View {
-        if let f = Schuljahr.naechsteFerien(ab: heute) {
-            Karte(titel: f.name, symbol: "sun.max") {
-                if f.von <= heute {
-                    Text("Jetzt! ☀️").font(.system(size: 44, weight: .bold, design: .rounded))
-                    Text("bis \(Tag.kurz(f.bis))").foregroundStyle(.secondary)
-                } else {
-                    let n = Schuljahr.schultage(bis: f.von, ab: heute)
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("\(n)").font(.system(size: 44, weight: .bold, design: .rounded))
-                        Text(n == 1 ? "Schultag" : "Schultage").foregroundStyle(.secondary)
-                    }
-                    Text(f.von == f.bis ? Tag.kurz(f.von) : "\(Tag.kurz(f.von)) bis \(Tag.kurz(f.bis))")
-                        .foregroundStyle(.secondary)
-                }
             }
         }
     }
 
     private var todoKarte: some View {
-        Karte(titel: "To-do", symbol: "checklist") {
-            ForEach(heft.offeneToDos.prefix(3)) { t in
+        let offen = heft.offeneToDos
+        return Kachel(titel: "To-do", symbol: "checklist", farbe: .green, ziel: .todo) {
+            GrosseZahl(wert: "\(offen.count)", einheit: "offen")
+            if offen.isEmpty {
+                Text("Alles erledigt 🎉").foregroundStyle(.secondary)
+            }
+            ForEach(offen.prefix(3)) { t in
                 HStack(spacing: 8) {
                     Image(systemName: "circle").foregroundStyle(.secondary)
                     Text(t.text).lineLimit(1)
@@ -149,11 +154,42 @@ struct HeuteView: View {
                     }
                 }
             }
-            if heft.offeneToDos.count > 3 {
-                Text("und \(heft.offeneToDos.count - 3) weitere").font(.caption).foregroundStyle(.secondary)
+            if offen.count > 3 {
+                Text("und \(offen.count - 3) weitere").font(.caption).foregroundStyle(.secondary)
             }
         }
-        .onTapGesture { reiter = .todo }
+    }
+
+    @ViewBuilder private var ferienKarte: some View {
+        if let f = Schuljahr.naechsteFerien(ab: heute) {
+            Kachel(titel: f.name, symbol: "sun.max.fill", farbe: .yellow, ziel: nil) {
+                if f.von <= heute {
+                    GrosseZahl(wert: "Jetzt!", einheit: "")
+                    Text("bis \(Tag.kurz(f.bis))").foregroundStyle(.secondary)
+                } else {
+                    let n = Schuljahr.schultage(bis: f.von, ab: heute)
+                    GrosseZahl(wert: "\(n)", einheit: n == 1 ? "Schultag" : "Schultage")
+                    Text(f.von == f.bis ? Tag.kurz(f.von) : "\(Tag.kurz(f.von)) bis \(Tag.kurz(f.bis))")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } else {
+            Color.clear.frame(height: 0)
+        }
+    }
+
+    private var einstellungenKarte: some View {
+        Kachel(titel: "Einstellungen", symbol: "gearshape.fill", farbe: .gray, ziel: .mehr) {
+            switch drive.zustand {
+            case .angemeldet: Label("ByCS angemeldet", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            case .abgemeldet: Label("Nicht angemeldet", systemImage: "exclamationmark.circle.fill").foregroundStyle(.red)
+            default: Text("Anmeldung wird geprüft …").foregroundStyle(.secondary)
+            }
+            if let d = heft.daten.letzterAbruf {
+                Text("Zuletzt geladen \(d.formatted(.dateTime.weekday(.abbreviated).hour().minute().locale(Locale(identifier: "de_DE"))))")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+        }
     }
 
     /// In den Ferien: großer Gruß statt Hausaufgaben.
@@ -170,5 +206,70 @@ struct HeuteView: View {
             }
             .frame(maxWidth: .infinity)
         }
+    }
+}
+
+/// Große, antippbare Kachel der Übersicht: farbiges Symbol, Titel, Pfeil; ein Tipp öffnet den Bereich.
+struct Kachel<Inhalt: View>: View {
+    let titel: String
+    let symbol: String
+    let farbe: Color
+    let ziel: HauptView.Reiter?
+    @ViewBuilder var inhalt: Inhalt
+    @Environment(\.oeffnen) private var oeffnen
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: symbol)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 34, height: 34)
+                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(farbe))
+                Text(titel).font(.title3.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                if ziel != nil {
+                    Image(systemName: "chevron.right").font(.headline).foregroundStyle(.tertiary)
+                }
+            }
+            inhalt
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, minHeight: 190, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .onTapGesture { if let ziel { oeffnen(ziel) } }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(ziel != nil ? .isButton : [])
+    }
+}
+
+/// Große Zahl mit kleiner Einheit daneben.
+struct GrosseZahl: View {
+    let wert: String
+    let einheit: String
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(wert).font(.system(size: 52, weight: .heavy, design: .rounded))
+                .lineLimit(1).minimumScaleFactor(0.6)
+            if !einheit.isEmpty { Text(einheit).font(.title3).foregroundStyle(.secondary) }
+        }
+    }
+}
+
+/// Fortschrittsring wie in der Lehrer-App.
+struct Ring: View {
+    let anteil: Double
+    let text: String
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.accentColor.opacity(0.15), lineWidth: 10)
+            Circle().trim(from: 0, to: max(0.001, anteil))
+                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Text(text).font(.headline.weight(.bold)).foregroundStyle(Color.accentColor)
+        }
+        .frame(width: 76, height: 76)
+        .animation(.easeOut, value: anteil)
     }
 }
