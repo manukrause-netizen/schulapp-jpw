@@ -33,7 +33,8 @@ struct EinrichtungView: View {
             Form {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
-                        Image("SchulAppLogo").resizable().scaledToFit().frame(height: 56)
+                        Image("AppLogo").resizable().frame(width: 56, height: 56)
+                            .clipShape(RoundedRectangle(cornerRadius: 12.6, style: .continuous))
                         Text("Willkommen bei Lehrerpult").font(.title2.bold())
                         Text("Deine Daten liegen verschlüsselt in deinem persönlichen ByCS-Drive. So hast du auf iPad und Mac denselben Stand, und niemand außer dir kann sie lesen.")
                             .foregroundStyle(.secondary)

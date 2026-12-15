@@ -15,7 +15,8 @@ struct MehrView: View {
         Form {
             Section {
                 HStack(spacing: 14) {
-                    Image("SchulAppLogo").resizable().scaledToFit().frame(width: 56, height: 56)
+                    Image("AppLogo").resizable().frame(width: 56, height: 56)
+                        .clipShape(RoundedRectangle(cornerRadius: 12.6, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Schülerheft").font(.headline)
                         Text(schule ?? "Mein Hausaufgabenheft").font(.subheadline).foregroundStyle(.secondary)

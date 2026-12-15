@@ -163,6 +163,7 @@ struct RootView: View {
             dockLayout
             #endif
         }
+        .mitAppMarke()
         // Dienstmail im Hintergrund laden, damit der Zähler ungelesener Mails stimmt.
         .task { if module.contains(.mail) { mail.ladeStart() } }
         .sheet(isPresented: $anpassen) {
@@ -262,18 +263,25 @@ struct ModulDock: View {
     let ungelesen: Int
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 2) {
-                    ForEach(module) { knopf($0) }
-                    Rectangle().fill(.quaternary).frame(width: 40, height: 1).padding(.vertical, 4)
-                    knopf(.einstellungen)
+        GeometryReader { geo in
+            // Knopfhöhe so wählen, dass alle Module ohne Scrollen hineinpassen (zwischen 40 und 56 pt).
+            let anzahl = CGFloat(module.count + 1)
+            let frei = geo.size.height - 20 - 9 - 62
+            let hoehe = min(56, max(40, (frei / anzahl).rounded(.down) - 2))
+            VStack(spacing: 0) {
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 2) {
+                        ForEach(module) { knopf($0, hoehe: hoehe) }
+                        Rectangle().fill(.quaternary).frame(width: 40, height: 1).padding(.vertical, 4)
+                        knopf(.einstellungen, hoehe: hoehe)
+                    }
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(.vertical, 10)
-                .frame(maxWidth: .infinity)
+                .scrollBounceBehavior(.basedOnSize)
+                SyncStatusLeiste(kompakt: true)
+                    .padding(.top, 4).padding(.bottom, 8)
             }
-            SyncStatusLeiste(kompakt: true)
-                .padding(.top, 4).padding(.bottom, 8)
         }
         .frame(width: 84)
         .background(
@@ -286,7 +294,7 @@ struct ModulDock: View {
         .padding(.leading, 8)
     }
 
-    private func knopf(_ m: RootView.Item) -> some View {
+    private func knopf(_ m: RootView.Item, hoehe: CGFloat) -> some View {
         let aktiv: Bool
         if m == .einstellungen {
             aktiv = selection.map { [RootView.Item.einstellungen, .klassen, .schule, .sync].contains($0) } ?? false
@@ -294,7 +302,7 @@ struct ModulDock: View {
             aktiv = selection == m
         }
         return DockKnopf(titel: m.rawValue, symbol: m.symbol, farbe: m.farbe, aktiv: aktiv,
-                         badge: m == .mail ? ungelesen : 0) { selection = m }
+                         badge: m == .mail ? ungelesen : 0, hoehe: hoehe) { selection = m }
     }
 }
 
@@ -304,17 +312,21 @@ struct DockKnopf: View {
     let farbe: Color
     let aktiv: Bool
     let badge: Int
+    /// Gesamthöhe des Knopfs; Symbol und Schrift werden danach skaliert (Standard 56).
+    var hoehe: CGFloat = 56
     let aktion: () -> Void
+
+    private var symbolGroesse: CGFloat { min(32, max(22, hoehe - 24)) }
 
     var body: some View {
         Button(action: aktion) {
-            VStack(spacing: 3) {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+            VStack(spacing: hoehe < 48 ? 2 : 3) {
+                RoundedRectangle(cornerRadius: symbolGroesse / 4, style: .continuous)
                     .fill(farbe)
-                    .frame(width: 32, height: 32)
+                    .frame(width: symbolGroesse, height: symbolGroesse)
                     .overlay {
                         Image(systemName: symbol)
-                            .font(.system(size: 15, weight: .medium))
+                            .font(.system(size: symbolGroesse * 0.47, weight: .medium))
                             .foregroundStyle(.white)
                     }
                     .overlay(alignment: .topTrailing) {
@@ -329,14 +341,14 @@ struct DockKnopf: View {
                         }
                     }
                 Text(titel)
-                    .font(.system(size: 10, weight: aktiv ? .semibold : .medium))
+                    .font(.system(size: hoehe < 48 ? 9 : 10, weight: aktiv ? .semibold : .medium))
                     .tracking(-0.2)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                     .foregroundStyle(aktiv ? Color.primary : Color.secondary)
             }
             .frame(width: 78)
-            .padding(.top, 4).padding(.bottom, 3)
+            .padding(.top, hoehe < 48 ? 2 : 4).padding(.bottom, hoehe < 48 ? 2 : 3)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(aktiv ? Color.primary.opacity(0.08) : Color.clear))
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
