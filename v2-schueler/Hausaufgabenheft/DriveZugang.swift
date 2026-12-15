@@ -47,6 +47,8 @@ final class DriveZugang: NSObject, ObservableObject, WKNavigationDelegate, WKUID
         let ende = Date().addingTimeInterval(sekunden)
         while Date() < ende {
             if let t = await token(), !t.isEmpty { return t }
+            // Landet die Seite auf der ByCS-Anmeldung, ist niemand angemeldet: nicht länger warten.
+            if !webView.isLoading, let host = webView.url?.host, host.hasPrefix("auth.") { return nil }
             try? await Task.sleep(nanoseconds: 500_000_000)
         }
         return nil
