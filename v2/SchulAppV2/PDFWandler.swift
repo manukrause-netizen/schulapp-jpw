@@ -245,7 +245,7 @@ enum PDFWandler {
 
     /// Pages, Numbers und Keynote speichern meist eine fertige Vorschau-PDF in der Datei (ZIP).
     private static func iWorkVorschau(_ daten: Data) throws -> Data {
-        let eintraege = try XLSX.zipEintraege(daten)
+        let eintraege = try XLSX.zipEintraege(daten) { $0.lowercased().hasSuffix("preview.pdf") }
         let pdf = eintraege.first { $0.key.lowercased().hasSuffix("preview.pdf") }?.value
         guard let pdf, pdf.starts(with: Array("%PDF".utf8)) else { throw Fehler.keineVorschau }
         return pdf

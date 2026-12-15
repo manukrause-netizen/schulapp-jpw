@@ -6,7 +6,7 @@ import AppKit
 /// für die PDF-Umwandlung beim Austeilen. Nur Bordmittel (ZIP-Leser aus DateiLeser, XMLParser).
 enum DocxLeser {
     static func text(_ daten: Data, breite: CGFloat) throws -> NSAttributedString {
-        let dateien = try XLSX.zipEintraege(daten)
+        let dateien = try XLSX.zipEintraege(daten) { $0.hasPrefix("word/") }
         guard let dokument = dateien["word/document.xml"] else { throw DateiLeser.Fehler.unlesbar }
         let p = Parser(dateien: dateien, breite: breite)
         let x = XMLParser(data: dokument)
@@ -71,6 +71,7 @@ enum DocxLeser {
         private let dateien: [String: Data]
         private let breite: CGFloat
         private var bilder: [String: String] = [:]          // rId → Pfad im ZIP
+        private var vorab: [String: NSImage] = [:]          // Bilder vor dem Parsen dekodiert
         private let nummerierung: Nummerierung
         private var zaehler: [String: Int] = [:]           // "numId|ebene" → laufende Nummer
         private let grundGroesse: CGFloat
@@ -132,6 +133,10 @@ enum DocxLeser {
                 bilder = r.ziele.mapValues { ziel in
                     ziel.hasPrefix("/") ? String(ziel.dropFirst()) : "word/" + ziel
                 }
+            }
+            // Bilder vorab dekodieren: NSImage mitten im laufenden XMLParser bricht das Parsen ab.
+            for pfad in Set(bilder.values) {
+                if let d = dateien[pfad], let i = NSImage(data: d) { vorab[pfad] = i }
             }
         }
 
@@ -218,7 +223,7 @@ enum DocxLeser {
                 b.setWidth(0.5, type: .absoluteValueType, for: .border)
                 b.setWidth(3, type: .absoluteValueType, for: .padding)
                 b.verticalAlignment = .topAlignment
-                if let w = zellBreite { b.setValue(w, type: .absoluteValueType, for: .width) }
+                if let w = aktuelleZellBreite { b.setValue(w, type: .absoluteValueType, for: .width) }
                 p.textBlocks = [b]
                 zelleHatAbsatz = true
             }
@@ -258,12 +263,23 @@ enum DocxLeser {
             return s
         }
 
+        /// Zellbreite in pt: eigene Breite (tcW) oder aus dem Tabellenraster; zu breite Tabellen auf Seitenbreite skaliert.
+        private var aktuelleZellBreite: CGFloat? {
+            var w = zellBreite
+            if w == nil, spalte < spaltenBreiten.count {
+                w = spaltenBreiten[spalte..<min(spaltenBreiten.count, spalte + zellSpanne)].reduce(0, +)
+            }
+            guard let w else { return nil }
+            let summe = spaltenBreiten.reduce(0, +)
+            return summe > breite ? w * breite / summe : min(w, breite)
+        }
+
         // MARK: Bild
 
         private func bild(_ rId: String?) {
-            guard let rId, let pfad = bilder[rId], let d = dateien[pfad], let img = NSImage(data: d) else { return }
+            guard let rId, let pfad = bilder[rId], let img = vorab[pfad]?.copy() as? NSImage else { return }
             var g = bildGroesse ?? img.size
-            let maxBreite = tabelle != nil ? (zellBreite ?? breite / 2) - 8 : breite
+            let maxBreite = tabelle != nil ? (aktuelleZellBreite ?? breite / 2) - 8 : breite
             if g.width > maxBreite { g = CGSize(width: maxBreite, height: g.height * maxBreite / g.width) }
             if g.height > 700 { g = CGSize(width: g.width * 700 / g.height, height: 700) }
             img.size = g
@@ -357,17 +373,7 @@ enum DocxLeser {
             case "w:rPr": if !imAbsatzPr { imLaufPr = false }
             case "w:t": imText = false
             case "w:tcPr":
-                if imZellPr {
-                    imZellPr = false
-                    // Breite aus dem Tabellenraster, wenn die Zelle keine eigene hat
-                    if zellBreite == nil, spalte < spaltenBreiten.count {
-                        zellBreite = spaltenBreiten[spalte..<min(spaltenBreiten.count, spalte + zellSpanne)].reduce(0, +)
-                    }
-                    if let w = zellBreite {
-                        let summe = max(spaltenBreiten.reduce(0, +), 1)
-                        zellBreite = summe > breite ? w * breite / summe : w
-                    }
-                }
+                imZellPr = false
             case "w:tc":
                 if tabellenTiefe == 1 {
                     if !zelleHatAbsatz { absatzEnde() }
