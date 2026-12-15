@@ -6,8 +6,6 @@ struct HausaufgabenheftApp: App {
     @StateObject private var drive = DriveZugang()
     @Environment(\.scenePhase) private var phase
 
-    init() { Stil.schriftenLaden() }
-
     var body: some Scene {
         WindowGroup {
             HauptView()
@@ -25,7 +23,7 @@ extension Notification.Name {
 }
 
 struct HauptView: View {
-    enum Reiter: String { case heute, hausaufgaben, proben, todo }
+    enum Reiter: String { case heute, hausaufgaben, proben, todo, mehr }
 
     @EnvironmentObject private var heft: Heft
     @EnvironmentObject private var drive: DriveZugang
@@ -35,16 +33,18 @@ struct HauptView: View {
 
     var body: some View {
         TabView(selection: $reiter) {
-            NavigationStack { HeuteView().mehrKnopf() }
+            NavigationStack { HeuteView() }
                 .tabItem { Label("Heute", systemImage: "sun.max") }.tag(Reiter.heute)
-            NavigationStack { HausaufgabenView().mehrKnopf() }
+            NavigationStack { HausaufgabenView() }
                 .tabItem { Label("Hausaufgaben", systemImage: "book") }
                 .badge(heft.offeneHA.filter { Tag.tage(bis: $0.faellig) <= 1 }.count)
                 .tag(Reiter.hausaufgaben)
-            NavigationStack { ProbenView().mehrKnopf() }
+            NavigationStack { ProbenView() }
                 .tabItem { Label("Proben", systemImage: "doc.text") }.tag(Reiter.proben)
-            NavigationStack { ToDoView().mehrKnopf() }
+            NavigationStack { ToDoView() }
                 .tabItem { Label("To-do", systemImage: "checklist") }.tag(Reiter.todo)
+            NavigationStack { MehrView() }
+                .tabItem { Label("Mehr", systemImage: "ellipsis.circle") }.tag(Reiter.mehr)
         }
         .overlay(alignment: .top) {
             if let meldung {
@@ -127,16 +127,16 @@ struct Karte<Inhalt: View>: View {
                 if let oeffnen {
                     Button(action: oeffnen) {
                         HStack {
-                            KartenTitel(titel: titel, symbol: symbol)
+                            Label(titel, systemImage: symbol ?? "circle")
                             Spacer()
                             Image(systemName: "chevron.right").font(.caption.bold())
                         }
-                        .foregroundStyle(.secondary)
+                        .font(.headline).foregroundStyle(.secondary)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 } else {
-                    KartenTitel(titel: titel, symbol: symbol)
+                    Label(titel, systemImage: symbol ?? "circle").font(.headline).foregroundStyle(.secondary)
                 }
             }
             inhalt
@@ -220,33 +220,4 @@ struct FachWahl: View {
         }
         .pickerStyle(.menu)
     }
-}
-
-/// Einstellungen und Konto liegen hinter „…“ oben rechts auf jeder Seite statt in einem eigenen Reiter.
-struct MehrKnopf: ViewModifier {
-    @State private var zeigen = false
-
-    func body(content: Content) -> some View {
-        content
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { zeigen = true } label: {
-                        Label("Mehr", systemImage: "ellipsis.circle")
-                    }
-                    .accessibilityLabel("Einstellungen und Konto")
-                }
-            }
-            .sheet(isPresented: $zeigen) {
-                NavigationStack {
-                    MehrView()
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) { Button("Fertig") { zeigen = false } }
-                        }
-                }
-            }
-    }
-}
-
-extension View {
-    func mehrKnopf() -> some View { modifier(MehrKnopf()) }
 }

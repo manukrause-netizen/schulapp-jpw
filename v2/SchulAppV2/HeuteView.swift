@@ -143,10 +143,6 @@ struct HeuteView: View {
 
     var body: some View {
         ScrollView {
-            SeitenKopf(titel: "Heute",
-                       zeile: jetzt.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "de_DE"))),
-                       sticker: jetztOderNaechste.map { store.klassenNamen($0.stunde.alleKlassen) })
-                .padding([.horizontal, .top])
             KachelRaster {
                 ForEach(karten, id: \.self) { k in
                     karte(k)
@@ -168,7 +164,6 @@ struct HeuteView: View {
             if bearbeiten { ausgeblendeteKacheln.padding([.horizontal, .bottom]) }
         }
         .navigationTitle("Heute")
-        .ohneSeitentitel()
         .toolbar {
             Button { withAnimation { bearbeiten.toggle() } } label: {
                 if bearbeiten { Text("Fertig").bold() } else { Label("Bearbeiten", systemImage: "square.grid.2x2") }
@@ -236,15 +231,15 @@ struct HeuteView: View {
     }
 
     @ViewBuilder private func datumUndCountdown(_ g: KachelGroesse) -> some View {
+        Text(jetzt.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(Locale(identifier: "de_DE"))))
+            .font(g == .gross ? .largeTitle.bold() : .title2.bold())
         if let f = Schuljahr.ferien(am: heute) {
             Label("\(f.name) bis \(Tag.relativ(f.bis))", systemImage: "sun.max.fill").foregroundStyle(.green)
         } else if let f = Schuljahr.naechsteFerien(ab: heute) {
             let n = Schuljahr.schultage(bis: f.von, ab: heute)
-            HStack(spacing: 10) {
-                Sticker("Noch \(n) Schultag\(n == 1 ? "" : "e")", groesse: 13)
-                Text("bis \(f.name == "Buß- und Bettag" ? "zum Buß- und Bettag" : "zu den \(f.name)")")
-                    .foregroundStyle(.secondary)
-            }
+            Label("Noch \(n) Schultag\(n == 1 ? "" : "e") bis \(f.name == "Buß- und Bettag" ? "zum Buß- und Bettag" : "zu den \(f.name)")",
+                  systemImage: "hourglass")
+                .foregroundStyle(.secondary)
             if g.istHoch, let danach = Schuljahr.naechsteFerien(ab: Tag.plus(f.bis, 1)) {
                 Label("Danach: \(danach.name) ab \(danach.von.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "de_DE"))))",
                       systemImage: "calendar").font(.callout).foregroundStyle(.secondary)
@@ -257,7 +252,7 @@ struct HeuteView: View {
         if let n = jetztOderNaechste {
             let s = n.stunde
             if !g.istBreit { Divider().padding(.vertical, 4) }
-            Sticker(n.titel, groesse: 12)
+            Text(n.titel).font(.caption.bold()).foregroundStyle(.secondary)
             HStack(spacing: 10) {
                 RoundedRectangle(cornerRadius: 2).fill(FachFarbe.farbe(s.fach)).frame(width: 4, height: 36)
                 VStack(alignment: .leading, spacing: 1) {
@@ -269,7 +264,7 @@ struct HeuteView: View {
             }
             let danach = store.unterricht(am: heute).filter { !$0.ausgefallen && $0.stunde > s.stunde }.sorted { $0.stunde < $1.stunde }
             if g != .klein && !danach.isEmpty {
-                Text("DANACH").font(.mono(12, fett: true, relativeTo: .caption)).tracking(1.2).foregroundStyle(.secondary).padding(.top, 4)
+                Text("DANACH").font(.caption.bold()).foregroundStyle(.secondary).padding(.top, 4)
                 ForEach(danach.prefix(g.istHoch ? 8 : 2)) { d in
                     HStack(spacing: 8) {
                         Text("\(d.stunde + 1).").font(.callout.monospacedDigit()).foregroundStyle(.secondary).frame(width: 22, alignment: .leading)
@@ -504,17 +499,17 @@ struct Karte<Inhalt: View>: View {
                 if let oeffnen {
                     Button(action: oeffnen) {
                         HStack {
-                            KartenTitel(titel: titel, symbol: symbol)
+                            Label(titel, systemImage: symbol ?? "circle")
                             Spacer()
                             Image(systemName: "chevron.right").font(.caption.bold())
                         }
-                        .foregroundStyle(.secondary)
+                        .font(.headline).foregroundStyle(.secondary)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .help("\(titel) öffnen")
                 } else {
-                    KartenTitel(titel: titel, symbol: symbol)
+                    Label(titel, systemImage: symbol ?? "circle").font(.headline).foregroundStyle(.secondary)
                 }
             }
             inhalt
