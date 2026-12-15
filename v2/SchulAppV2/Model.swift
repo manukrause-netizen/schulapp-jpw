@@ -490,6 +490,8 @@ struct Einstellungen: Codable, Equatable {
     var zeugnis: ZeugnisVorgaben?
     /// Schüler-App: eigene Kennung der Lehrkraft (Dateiname im Klassen-Space) und angezeigter Name.
     var schuelerApp: SchuelerAppEinstellungen?
+    /// Logo der Schule für Exporte (PNG, verkleinert), siehe Schulprofil.swift.
+    var schulLogo: Data?
     var geaendert = Date(timeIntervalSince1970: 0)
 
     /// Die Abos, die tatsächlich geladen werden.

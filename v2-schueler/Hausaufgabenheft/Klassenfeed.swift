@@ -34,16 +34,19 @@ struct Klassenfeed: Codable, Equatable {
     var klasse: String
     /// Name, wie ihn die Lehrkraft eingetragen hat (z. B. „Hr. Krause“); optional.
     var lehrkraft: String?
+    /// Name der Schule aus den Einstellungen der Lehrer-App (Teach4All → Schule); optional.
+    var schule: String?
     /// ISO-8601-Zeitpunkt der letzten Änderung.
     var stand: String
     var hausaufgaben: [Hausaufgabe]
     var proben: [Probe]
 
-    enum CodingKeys: String, CodingKey { case typ, version, klasse, lehrkraft, stand, hausaufgaben, proben }
+    enum CodingKeys: String, CodingKey { case typ, version, klasse, lehrkraft, schule, stand, hausaufgaben, proben }
 
-    init(klasse: String, lehrkraft: String?, stand: Date, hausaufgaben: [Hausaufgabe], proben: [Probe]) {
+    init(klasse: String, lehrkraft: String?, schule: String? = nil, stand: Date, hausaufgaben: [Hausaufgabe], proben: [Probe]) {
         self.klasse = klasse
         self.lehrkraft = lehrkraft
+        self.schule = schule
         self.stand = ISO8601DateFormatter().string(from: stand)
         self.hausaufgaben = hausaufgaben
         self.proben = proben
@@ -55,6 +58,7 @@ struct Klassenfeed: Codable, Equatable {
         version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
         klasse = try c.decodeIfPresent(String.self, forKey: .klasse) ?? ""
         lehrkraft = try c.decodeIfPresent(String.self, forKey: .lehrkraft)
+        schule = try? c.decodeIfPresent(String.self, forKey: .schule)
         stand = try c.decodeIfPresent(String.self, forKey: .stand) ?? ""
         hausaufgaben = (try? c.decodeIfPresent([Hausaufgabe].self, forKey: .hausaufgaben)) ?? []
         proben = (try? c.decodeIfPresent([Probe].self, forKey: .proben)) ?? []

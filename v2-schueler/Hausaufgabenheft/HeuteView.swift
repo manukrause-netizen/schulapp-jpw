@@ -23,6 +23,9 @@ struct HeuteView: View {
 
     var body: some View {
         ScrollView {
+            SeitenKopf(titel: "Heute", zeile: Tag.lang(jetzt),
+                       sticker: heft.daten.klasse.map { "Klasse \($0)" })
+                .padding([.horizontal, .top])
             KachelRaster {
                 tagKarte
                 hausaufgabenKarte
@@ -34,6 +37,7 @@ struct HeuteView: View {
         }
         .refreshable { await abrufen() }
         .navigationTitle("Heute")
+        .ohneSeitentitel()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { neueHA = EigeneHausaufgabe(fach: "Deutsch", text: "", faellig: naechsterSchultag) } label: {
@@ -54,8 +58,6 @@ struct HeuteView: View {
 
     private var tagKarte: some View {
         Karte {
-            Text(jetzt.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(Locale(identifier: "de_DE"))))
-                .font(.title2.bold())
             if let f = Schuljahr.ferien(am: heute) {
                 Label("\(f.name) bis \(Tag.relativ(f.bis))", systemImage: "sun.max.fill").foregroundStyle(.green)
                 let schule = Schuljahr.naechsterSchultag(nach: f.bis)
@@ -65,9 +67,11 @@ struct HeuteView: View {
                     .foregroundStyle(.secondary)
             } else if let f = Schuljahr.naechsteFerien(ab: heute) {
                 let n = Schuljahr.schultage(bis: f.von, ab: heute)
-                Label("Noch \(n) Schultag\(n == 1 ? "" : "e") bis \(f.name == "Buß- und Bettag" ? "zum Buß- und Bettag" : "zu den \(f.name)")",
-                      systemImage: "hourglass")
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    Sticker("Noch \(n) Schultag\(n == 1 ? "" : "e")", groesse: 13)
+                    Text("bis \(f.name == "Buß- und Bettag" ? "zum Buß- und Bettag" : "zu den \(f.name)")")
+                        .foregroundStyle(.secondary)
+                }
                 Label(f.von == f.bis ? Tag.lang(f.von) : "\(Tag.kurz(f.von)) bis \(Tag.kurz(f.bis))", systemImage: "sun.max")
                     .font(.callout).foregroundStyle(.secondary)
                 if let danach = Schuljahr.naechsteFerien(ab: Tag.plus(f.bis, 1)) {

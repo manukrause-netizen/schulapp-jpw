@@ -107,7 +107,7 @@ extension SyncStore {
             faecher: faecher,
             engagement: e.engagement, bemerkungen: bem,
             gefaehrdung: (e.art == .zwischen || e.art == .leg) ? e.gefaehrdung?.satz(jahrgang: jg) : nil,
-            ortDatum: "\(v.ort), \(zeugnisDatum(e.art).formatted(df))",
+            ortDatum: (v.ort.isEmpty ? "" : v.ort + ", ") + zeugnisDatum(e.art).formatted(df),
             schulleitung: v.schulleitung, klassenleitung: v.klassenleitung, strich: v.strichStrich,
             stufen: e.stufen, ziele: e.ziele ?? [])
     }
@@ -296,13 +296,12 @@ final class PDFSatz {
         ctx.strokePath()
     }
 
-    func logo(_ name: String, hoehe h: CGFloat) {
+    func logo(hoehe h: CGFloat) {
+        guard let img = Schulprofil.bild else { return }
         #if os(iOS)
-        guard let img = UIImage(named: name) else { return }
         let w = img.size.width / img.size.height * h
         img.draw(in: CGRect(x: links + innen - w, y: y, width: w, height: h))
         #else
-        guard let img = NSImage(named: name) else { return }
         let w = img.size.width / img.size.height * h
         img.draw(in: CGRect(x: links + innen - w, y: y, width: w, height: h), from: .zero, operation: .sourceOver,
                  fraction: 1, respectFlipped: true, hints: nil)
@@ -403,7 +402,7 @@ enum ZeugnisPDF {
     /// Kopf des Lernentwicklungsprotokolls.
     private static func kopf(_ z: ZeugnisInhalt, _ s: PDFSatz) {
         s.neuesDokument()
-        s.logo("SchulLogo", hoehe: 44)
+        s.logo(hoehe: 44)
         s.block(PDFSatz.text(z.schule, groesse: 12, fett: true, ausrichtung: .links))
         s.block(PDFSatz.text("Mittelschule · Schuljahr \(z.schuljahr)", groesse: 10, ausrichtung: .links, grau: true))
         s.abstand(26)

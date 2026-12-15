@@ -6,14 +6,19 @@ struct MehrView: View {
     @Environment(\.abrufen) private var abrufen
     @State private var abmeldenFragen = false
 
+    /// Name der Schule, wie ihn die Lehrkräfte in Teach4All eingetragen haben (aus den Klassen-Dateien).
+    private var schule: String? {
+        heft.daten.feeds.sorted { $0.key < $1.key }.lazy.compactMap { $0.value.schule }.first { !$0.isEmpty }
+    }
+
     var body: some View {
         Form {
             Section {
                 HStack(spacing: 14) {
                     Image("SchulAppLogo").resizable().scaledToFit().frame(width: 56, height: 56)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Mein Hausaufgabenheft").font(.headline)
-                        Text("JPW-Mittelschule Theres").font(.subheadline).foregroundStyle(.secondary)
+                        Text("Learn4All").font(.headline)
+                        Text(schule ?? "Mein Hausaufgabenheft").font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
                 .padding(.vertical, 4)
@@ -60,7 +65,7 @@ struct MehrView: View {
                 }
             }
         }
-        .navigationTitle("Mehr")
+        .navigationTitle("Einstellungen")
         .confirmationDialog("Vom ByCS-Konto abmelden?", isPresented: $abmeldenFragen, titleVisibility: .visible) {
             Button("Abmelden", role: .destructive) { Task { await drive.abmelden() } }
         } message: {
