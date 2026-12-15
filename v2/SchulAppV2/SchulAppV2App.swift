@@ -268,8 +268,9 @@ struct ModulDock: View {
     /// Knopfhöhe so groß wie möglich, aber so, dass alle Module ohne Scrollen hineinpassen.
     private var hoehe: CGFloat {
         let anzahl = CGFloat(module.count + 1)
-        let frei = verfuegbar - 20 - 9 - 62
-        return min(116, max(40, (frei / anzahl).rounded(.down) - 2))
+        // abziehen: Rand oben/unten 20, Trennlinie 9, Sync-Anzeige 32, Abstände zwischen den Knöpfen
+        let frei = verfuegbar - 20 - 9 - 32 - 2 * (anzahl - 1)
+        return min(116, max(36, (frei / anzahl).rounded(.down)))
     }
     private var breite: CGFloat { max(84, DockKnopf.groesseFuer(hoehe) + 36) }
 
@@ -330,8 +331,11 @@ struct DockKnopf: View {
     let aktion: () -> Void
 
     /// Symbolgröße zur Knopfhöhe: Höhe minus Beschriftung und Abstände, höchstens 80 pt.
-    static func groesseFuer(_ hoehe: CGFloat) -> CGFloat { min(80, max(22, hoehe - schrift(hoehe) - 16)) }
-    static func schrift(_ hoehe: CGFloat) -> CGFloat { hoehe < 48 ? 9 : hoehe < 72 ? 10 : hoehe < 96 ? 11 : 12 }
+    /// Höhe minus Beschriftung (Zeilenhöhe ≈ 1,25 × Schrift) und 6 pt Abstände, höchstens 80 pt.
+    static func groesseFuer(_ hoehe: CGFloat) -> CGFloat {
+        min(80, max(18, hoehe - (schrift(hoehe) * 1.25).rounded(.up) - 6))
+    }
+    static func schrift(_ hoehe: CGFloat) -> CGFloat { hoehe < 60 ? 9 : hoehe < 85 ? 10 : hoehe < 105 ? 11 : 12 }
     private var symbolGroesse: CGFloat { Self.groesseFuer(hoehe) }
 
     @ViewBuilder private var symbolBild: some View {
@@ -353,7 +357,7 @@ struct DockKnopf: View {
 
     var body: some View {
         Button(action: aktion) {
-            VStack(spacing: hoehe < 48 ? 2 : 3) {
+            VStack(spacing: 2) {
                 symbolBild
                     .overlay(alignment: .topTrailing) {
                         if badge > 0 {
@@ -374,7 +378,7 @@ struct DockKnopf: View {
                     .foregroundStyle(aktiv ? Color.primary : Color.secondary)
             }
             .frame(width: max(78, symbolGroesse + 30))
-            .padding(.top, hoehe < 48 ? 2 : 4).padding(.bottom, hoehe < 48 ? 2 : 3)
+            .frame(height: hoehe)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(aktiv ? Color.primary.opacity(0.08) : Color.clear))
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
