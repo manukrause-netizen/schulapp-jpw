@@ -65,7 +65,7 @@ struct MehrView: View {
                 }
             }
         }
-        .navigationTitle("Mehr")
+        .navigationTitle("Einstellungen")
         .confirmationDialog("Vom ByCS-Konto abmelden?", isPresented: $abmeldenFragen, titleVisibility: .visible) {
             Button("Abmelden", role: .destructive) { Task { await drive.abmelden() } }
         } message: {

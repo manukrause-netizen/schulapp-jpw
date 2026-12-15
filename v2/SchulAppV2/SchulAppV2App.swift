@@ -6,6 +6,8 @@ struct SchulAppV2App: App {
     @StateObject private var abo = KalenderAbo()
     @Environment(\.scenePhase) private var phase
 
+    init() { Stil.schriftenLaden() }
+
     var body: some Scene {
         WindowGroup {
             Group {
@@ -185,6 +187,17 @@ struct RootView: View {
                 }
                 }
                 .environment(\.modulOeffnen) { selection = $0 }
+                #if os(macOS)
+                // Am Mac lässt sich der Fenstertitel nicht gestalten: Überschrift im Stil der App über dem Modul.
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if let m = selection, m != .heute, m != .tafel {
+                        SeitenKopf(titel: m.rawValue, groesse: 30)
+                            .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 8)
+                            .background(.bar)
+                    }
+                }
+                .ohneSeitentitel()
+                #endif
             }
         }
     }
