@@ -11,7 +11,7 @@ struct SchulAppV2App: App {
             Group {
                 switch store.zustand {
                 case .startet: ProgressView()
-                case .einrichten: EinrichtungView().mitAppMarke()
+                case .einrichten: EinrichtungView()
                 case .bereit: RootView()
                 }
             }
@@ -163,7 +163,6 @@ struct RootView: View {
             dockLayout
             #endif
         }
-        .mitAppMarke()
         // Dienstmail im Hintergrund laden, damit der Zähler ungelesener Mails stimmt.
         .task { if module.contains(.mail) { mail.ladeStart() } }
         .sheet(isPresented: $anpassen) {
@@ -266,9 +265,14 @@ struct ModulDock: View {
         GeometryReader { geo in
             // Knopfhöhe so wählen, dass alle Module ohne Scrollen hineinpassen (zwischen 40 und 56 pt).
             let anzahl = CGFloat(module.count + 1)
-            let frei = geo.size.height - 20 - 9 - 62
+            let frei = geo.size.height - 20 - 9 - 62 - 50
             let hoehe = min(56, max(40, (frei / anzahl).rounded(.down) - 2))
             VStack(spacing: 0) {
+                // App-Symbol ganz oben im Dock.
+                AppSymbol(groesse: 40)
+                    .padding(.top, 10)
+                    .help("Lehrerpult")
+                Rectangle().fill(.quaternary).frame(width: 40, height: 1).padding(.top, 8)
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 2) {
                         ForEach(module) { knopf($0, hoehe: hoehe) }

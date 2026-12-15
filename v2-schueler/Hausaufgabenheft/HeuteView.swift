@@ -59,7 +59,8 @@ struct HeuteView: View {
 
     /// Große Begrüßung statt Leiste oben.
     private var kopf: some View {
-        HStack(alignment: .top) {
+        HStack(alignment: .center, spacing: 14) {
+            AppSymbol(groesse: 56)
             kopfText
             Spacer(minLength: 8)
             // Einstellungen nur als kleiner Knopf, keine eigene Kachel.
@@ -70,7 +71,6 @@ struct HeuteView: View {
                     .background(Circle().fill(Color(.secondarySystemGroupedBackground)))
             }
             .accessibilityLabel("Einstellungen")
-            .padding(.top, 8)
         }
     }
 

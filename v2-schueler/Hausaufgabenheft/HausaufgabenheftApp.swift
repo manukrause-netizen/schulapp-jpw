@@ -48,7 +48,6 @@ struct HauptView: View {
                 }
         }
         .environment(\.oeffnen) { r in if pfad.last != r { pfad = r == .heute ? [] : [r] } }
-        .mitAppMarke()
         .overlay(alignment: .top) {
             if let meldung {
                 Text(meldung)
