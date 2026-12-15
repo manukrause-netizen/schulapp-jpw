@@ -1,0 +1,526 @@
+import SwiftUI
+
+/// Startseite aus Kacheln (Höhe nach Inhalt, Sortieren durch Ziehen im Bearbeitungsmodus): Tag mit Countdown und nächster Stunde, Stunden und Aufsichten,
+/// Hausaufgaben heute, schnelle Schülerbeobachtung, offene Listen, Belehrungen, Proben, Termine und To-dos.
+struct HeuteView: View {
+    @EnvironmentObject private var store: SyncStore
+    @EnvironmentObject private var abo: KalenderAbo
+    @Environment(\.modulOeffnen) private var modulOeffnen
+    @State private var neuesTodo = ""
+    /// Gerade abgehakte To-dos bleiben kurz sichtbar und verschwinden dann.
+    @State private var geradeErledigt: Set<UUID> = []
+    @State private var jetzt = Date()
+    /// Bearbeitungsmodus: Kacheln ziehen zum Sortieren, ⊖ zum Ausblenden, unten wieder einblenden.
+    @State private var bearbeiten = false
+    /// Jahrgangsstufe aus dem Modul Probentermine (0 = alle abonnierten).
+    @AppStorage("v2.probenJahrgang") private var probenJahrgang = 0
+
+    /// Kacheln der Startseite. Nur Module mit Inhalt oder Handlungsmöglichkeit (keine reinen Links).
+    /// Bekommt ein Modul eine Kachel, hier einen Fall mit `modul` ergänzen: Er erscheint dann
+    /// automatisch auf „Heute“ (neue Kacheln werden hinten angehängt).
+    enum KarteTyp: String, CaseIterable {
+        case tag, stunden, hausaufgaben, beobachtung, listen, belehrungen, proben, termine, todo, mail, links
+        var name: String {
+            switch self {
+            case .tag: return "Datum und Countdown"
+            case .stunden: return "Stunden heute"
+            case .hausaufgaben: return "Hausaufgaben heute"
+            case .beobachtung: return "Schnelle Schülerbeobachtung"
+            case .listen: return "Offene Listen"
+            case .belehrungen: return "Belehrungen"
+            case .proben: return "Proben"
+            case .termine: return "Termine heute"
+            case .todo: return "To-dos"
+            case .mail: return "Neue Mails"
+            case .links: return "Direktlinks"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .tag: return "hourglass"
+            case .stunden: return "clock"
+            case .hausaufgaben: return "pencil.and.list.clipboard"
+            case .beobachtung: return "eye"
+            case .listen: return "checklist.checked"
+            case .belehrungen: return "exclamationmark.shield"
+            case .proben: return "doc.text.magnifyingglass"
+            case .termine: return "calendar"
+            case .todo: return "checklist"
+            case .mail: return "envelope.badge"
+            case .links: return "link"
+            }
+        }
+        /// Modul, das sich über den Kacheltitel öffnet.
+        var modul: RootView.Item? {
+            switch self {
+            case .stunden: return .unterricht
+            case .hausaufgaben: return .hausaufgaben
+            case .beobachtung: return .schueler
+            case .listen: return .listen
+            case .belehrungen: return .belehrungen
+            case .proben: return .proben
+            case .termine: return .kalender
+            case .mail: return .mail
+            case .tag, .todo, .links: return nil
+            }
+        }
+    }
+
+    private var ausgeblendet: Set<String> { Set(store.doc.einstellungen.heuteAus ?? []) }
+
+    private var karten: [KarteTyp] {
+        let aus = ausgeblendet
+        return ReihenfolgeAnpassen.ordnen(KarteTyp.allCases.map(\.rawValue), gespeichert: store.doc.einstellungen.heuteReihenfolge)
+            .filter { !aus.contains($0) }.compactMap(KarteTyp.init(rawValue:))
+    }
+
+    /// Kacheln richten ihre Höhe nach dem Inhalt (Wunsch Manu 14.12.); alle in derselben Darstellung.
+    private func groesse(_ k: KarteTyp) -> KachelGroesse { .hoch }
+
+    private func ausblenden(_ k: KarteTyp) {
+        withAnimation {
+            store.aendern { d in
+                d.einstellungen.heuteAus = Array(Set(d.einstellungen.heuteAus ?? []).union([k.rawValue]))
+                d.einstellungen.geaendert = Date()
+            }
+        }
+    }
+
+    private func einblenden(_ k: KarteTyp) {
+        withAnimation {
+            store.aendern { d in
+                d.einstellungen.heuteAus = (d.einstellungen.heuteAus ?? []).filter { $0 != k.rawValue }
+                d.einstellungen.geaendert = Date()
+            }
+        }
+    }
+
+    /// Gezogene Kachel vor die Zielkachel setzen.
+    private func verschiebe(_ id: String, vor ziel: KarteTyp) {
+        guard id != ziel.rawValue else { return }
+        var r = ReihenfolgeAnpassen.ordnen(KarteTyp.allCases.map(\.rawValue), gespeichert: store.doc.einstellungen.heuteReihenfolge)
+        guard let von = r.firstIndex(of: id) else { return }
+        r.remove(at: von)
+        let nach = r.firstIndex(of: ziel.rawValue) ?? r.count
+        // Nach hinten gezogen: hinter das Ziel, sonst davor.
+        r.insert(id, at: von <= nach ? min(nach + 1, r.count) : nach)
+        withAnimation {
+            store.aendern { d in
+                d.einstellungen.heuteReihenfolge = r
+                d.einstellungen.geaendert = Date()
+            }
+        }
+    }
+
+    @ViewBuilder private func karte(_ typ: KarteTyp) -> some View {
+        switch typ {
+        case .tag: kopf(groesse(typ))
+        case .stunden: stundenKarte(groesse(typ))
+        case .hausaufgaben:
+            Karte(titel: typ.name, symbol: typ.symbol, oeffnen: oeffner(typ)) { HausaufgabenHeuteKachel(heute: heute) }
+        case .beobachtung:
+            Karte(titel: typ.name, symbol: typ.symbol, oeffnen: oeffner(typ)) { SchnelleBeobachtungKachel(jetzt: jetzt) }
+        case .listen:
+            Karte(titel: typ.name, symbol: typ.symbol, oeffnen: oeffner(typ)) { OffeneListenKachel() }
+        case .belehrungen:
+            Karte(titel: "Belehrungen jetzt", symbol: typ.symbol, oeffnen: oeffner(typ)) { BelehrungenKachel() }
+        case .proben: probenKarte(groesse(typ))
+        case .termine: termineKarte(groesse(typ))
+        case .todo: todoKarte(groesse(typ))
+        case .mail:
+            Karte(titel: typ.name, symbol: typ.symbol, oeffnen: oeffner(typ)) { NeueMailsKachel { modulOeffnen(.mail) } }
+        case .links:
+            Karte(titel: typ.name, symbol: typ.symbol) { DirektlinksKachel() }
+        }
+    }
+
+    private func oeffner(_ typ: KarteTyp) -> (() -> Void)? {
+        guard let m = typ.modul else { return nil }
+        return { modulOeffnen(m) }
+    }
+
+    private var heute: Date { Tag.start(jetzt) }
+
+    var body: some View {
+        ScrollView {
+            SeitenKopf(titel: "Heute",
+                       zeile: jetzt.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "de_DE"))),
+                       sticker: jetztOderNaechste.map { store.klassenNamen($0.stunde.alleKlassen) })
+                .padding([.horizontal, .top])
+            KachelRaster {
+                ForEach(karten, id: \.self) { k in
+                    karte(k)
+                        .environment(\.kachelGroesse, groesse(k))
+                        .modifier(KachelBearbeiten(aktiv: bearbeiten, id: k.rawValue,
+                                                   ausblenden: { ausblenden(k) },
+                                                   ablegen: { verschiebe($0, vor: k) }))
+                        .contextMenu {
+                            if !bearbeiten {
+                                Button("Bearbeiten", systemImage: "square.grid.2x2") { withAnimation { bearbeiten = true } }
+                                Button("Ausblenden", systemImage: "eye.slash") { ausblenden(k) }
+                            }
+                        }
+                }
+            }
+            .padding()
+            .animation(.default, value: karten)
+
+            if bearbeiten { ausgeblendeteKacheln.padding([.horizontal, .bottom]) }
+        }
+        .navigationTitle("Heute")
+        .ohneSeitentitel()
+        .toolbar {
+            Button { withAnimation { bearbeiten.toggle() } } label: {
+                if bearbeiten { Text("Fertig").bold() } else { Label("Bearbeiten", systemImage: "square.grid.2x2") }
+            }
+            .help(bearbeiten ? "Bearbeiten beenden" : "Kacheln verschieben, aus- und einblenden")
+        }
+        .task(id: store.doc.einstellungen.aktiveAbos) { await abo.laden(store.doc.einstellungen.aktiveAbos) }
+        .task {
+            while !Task.isCancelled {
+                // Zur vollen Minute aktualisieren, damit „noch … Min“ stimmt.
+                let sek = 60 - Calendar.current.component(.second, from: Date())
+                try? await Task.sleep(nanoseconds: UInt64(sek) * 1_000_000_000)
+                jetzt = Date()
+            }
+        }
+    }
+
+    /// Im Bearbeitungsmodus: ausgeblendete Kacheln zum Wiedereinblenden.
+    private var ausgeblendeteKacheln: some View {
+        let aus = KarteTyp.allCases.filter { ausgeblendet.contains($0.rawValue) }
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Ziehe eine Kachel an eine andere Stelle, um sie zu verschieben. Mit ⊖ blendest du sie aus.")
+                .font(.callout).foregroundStyle(.secondary)
+            if !aus.isEmpty {
+                Text("Ausgeblendet").font(.headline).padding(.top, 6)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 10)], alignment: .leading, spacing: 10) {
+                    ForEach(aus, id: \.self) { k in
+                        Button { einblenden(k) } label: {
+                            HStack {
+                                Image(systemName: "plus.circle.fill").foregroundStyle(.green).font(.title3)
+                                Label(k.name, systemImage: k.symbol)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(12)
+                            .frame(minHeight: 44)
+                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.background.secondary))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: Karten
+
+    private func kopf(_ g: KachelGroesse) -> some View {
+        Karte {
+            if g.istBreit {
+                HStack(alignment: .top, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 6) { datumUndCountdown(g) }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 6) { naechsteStunden(g) }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    datumUndCountdown(g)
+                    naechsteStunden(g)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func datumUndCountdown(_ g: KachelGroesse) -> some View {
+        if let f = Schuljahr.ferien(am: heute) {
+            Label("\(f.name) bis \(Tag.relativ(f.bis))", systemImage: "sun.max.fill").foregroundStyle(.green)
+        } else if let f = Schuljahr.naechsteFerien(ab: heute) {
+            let n = Schuljahr.schultage(bis: f.von, ab: heute)
+            HStack(spacing: 10) {
+                Sticker("Noch \(n) Schultag\(n == 1 ? "" : "e")", groesse: 13)
+                Text("bis \(f.name == "Buß- und Bettag" ? "zum Buß- und Bettag" : "zu den \(f.name)")")
+                    .foregroundStyle(.secondary)
+            }
+            if g.istHoch, let danach = Schuljahr.naechsteFerien(ab: Tag.plus(f.bis, 1)) {
+                Label("Danach: \(danach.name) ab \(danach.von.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "de_DE"))))",
+                      systemImage: "calendar").font(.callout).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// Laufende bzw. nächste Stunde; in größeren Kacheln auch die folgenden Stunden.
+    @ViewBuilder private func naechsteStunden(_ g: KachelGroesse) -> some View {
+        if let n = jetztOderNaechste {
+            let s = n.stunde
+            if !g.istBreit { Divider().padding(.vertical, 4) }
+            Sticker(n.titel, groesse: 12)
+            HStack(spacing: 10) {
+                RoundedRectangle(cornerRadius: 2).fill(FachFarbe.farbe(s.fach)).frame(width: 4, height: 36)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("\(s.stunde + 1). Stunde · \(store.klassenNamen(s.alleKlassen)) · \(s.fachText)").font(.headline)
+                    let z = Schuljahr.stunden[s.stunde]
+                    Text("\(Schuljahr.zeit(z.beginn))–\(Schuljahr.zeit(z.ende))\(s.raum.isEmpty ? "" : " · " + s.raum)\(s.thema.isEmpty ? "" : " · " + s.thema)")
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+            }
+            let danach = store.unterricht(am: heute).filter { !$0.ausgefallen && $0.stunde > s.stunde }.sorted { $0.stunde < $1.stunde }
+            if g != .klein && !danach.isEmpty {
+                Text("DANACH").font(.mono(12, fett: true, relativeTo: .caption)).tracking(1.2).foregroundStyle(.secondary).padding(.top, 4)
+                ForEach(danach.prefix(g.istHoch ? 8 : 2)) { d in
+                    HStack(spacing: 8) {
+                        Text("\(d.stunde + 1).").font(.callout.monospacedDigit()).foregroundStyle(.secondary).frame(width: 22, alignment: .leading)
+                        RoundedRectangle(cornerRadius: 2).fill(FachFarbe.farbe(d.fach)).frame(width: 3, height: 18)
+                        Text("\(store.klassenNamen(d.alleKlassen)) · \(d.fachText)").font(.callout).lineLimit(1)
+                    }
+                }
+            }
+        } else if Schuljahr.istSchultag(heute) {
+            if !g.istBreit { Divider().padding(.vertical, 4) }
+            Label("Für heute ist der Unterricht vorbei.", systemImage: "checkmark.circle").foregroundStyle(.secondary)
+        }
+    }
+
+    /// Laufende oder nächste Stunde heute (ohne ausgefallene).
+    private var jetztOderNaechste: (titel: String, stunde: Unterricht)? {
+        let min = Tag.minutenSeitMitternacht(jetzt)
+        let stunden = store.unterricht(am: heute).filter { !$0.ausgefallen }
+        if let s = stunden.first(where: { let z = Schuljahr.stunden[$0.stunde]; return z.beginn <= min && min < z.ende }) {
+            return ("JETZT · " + Self.rest(bis: Schuljahr.stunden[s.stunde].ende, min: min).uppercased(), s)
+        }
+        if let s = stunden.filter({ Schuljahr.stunden[$0.stunde].beginn > min }).min(by: { $0.stunde < $1.stunde }) {
+            return ("ALS NÄCHSTES", s)
+        }
+        return nil
+    }
+
+    /// Zeile der Karte „Stunden heute“: Unterrichtsstunde oder Pausenaufsicht, nach Uhrzeit sortiert.
+    private enum HeuteZeile: Identifiable {
+        case stunde(Unterricht)
+        case aufsicht(Aufsicht)
+        var id: String {
+            switch self {
+            case .stunde(let u): return "s" + u.id
+            case .aufsicht(let a): return "a" + a.id.uuidString
+            }
+        }
+        var beginn: Int {
+            switch self {
+            case .stunde(let u): return Schuljahr.stunden[u.stunde].beginn
+            case .aufsicht(let a): return a.pause
+            }
+        }
+        var ende: Int {
+            switch self {
+            case .stunde(let u): return Schuljahr.stunden[u.stunde].ende
+            case .aufsicht(let a): return Schuljahr.pausen.first { $0.beginn == a.pause }?.ende ?? a.pause + 15
+            }
+        }
+    }
+
+    private func stundenKarte(_ g: KachelGroesse) -> some View {
+        let alle = (store.unterricht(am: heute).map(HeuteZeile.stunde) + store.aufsichten(am: heute).map(HeuteZeile.aufsicht))
+            .sorted { $0.beginn < $1.beginn }
+        let min = Tag.minutenSeitMitternacht(jetzt)
+        // In jeder Größe der ganze Tag; Vorbeies ist blass.
+        let zeilen = alle
+        let spalten = g.istBreit ? [GridItem(.flexible(), spacing: 16, alignment: .top), GridItem(.flexible(), spacing: 16, alignment: .top)]
+                                 : [GridItem(.flexible(), alignment: .top)]
+        return Karte(titel: "Stunden heute", symbol: "clock", oeffnen: oeffner(.stunden)) {
+            if alle.isEmpty {
+                Text(Schuljahr.istSchultag(heute) ? "Im Stundenplan steht heute nichts." : "Heute ist kein Unterricht.")
+                    .foregroundStyle(.secondary)
+            }
+            LazyVGrid(columns: spalten, alignment: .leading, spacing: 8) {
+                ForEach(zeilen) { zeile in
+                    switch zeile {
+                    case .stunde(let s): stundenZeile(s, min: min, ausfuehrlich: g.istHoch)
+                    case .aufsicht(let a): aufsichtsZeile(a, min: min)
+                    }
+                }
+            }
+        }
+    }
+
+    private func stundenZeile(_ s: Unterricht, min: Int, ausfuehrlich: Bool) -> some View {
+        let z = Schuljahr.stunden[s.stunde]
+        let laeuft = z.beginn <= min && min < z.ende
+        return HStack(spacing: 10) {
+            Text("\(s.stunde + 1).").font(.headline).frame(width: 26)
+            RoundedRectangle(cornerRadius: 2).fill(FachFarbe.farbe(s.fach)).frame(width: 4, height: 30)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(store.klassenNamen(s.alleKlassen)) · \(s.fachText)").fontWeight(laeuft ? .semibold : .regular)
+                    .strikethrough(s.ausgefallen)
+                Text("\(Schuljahr.zeit(z.beginn))–\(Schuljahr.zeit(z.ende))\(s.raum.isEmpty ? "" : " · " + s.raum)\(s.ausgefallen ? " · fällt aus" : (s.thema.isEmpty ? "" : " · " + s.thema))")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(ausfuehrlich ? 2 : 1)
+            }
+            Spacer()
+            if laeuft { Text(Self.rest(bis: z.ende, min: min)).font(.caption.bold().monospacedDigit()).padding(.horizontal, 8).padding(.vertical, 3)
+                .background(Capsule().fill(Color.accentColor.opacity(0.15))) }
+        }
+        .opacity(min >= z.ende ? 0.5 : 1)
+    }
+
+    /// „noch 23 Min“ bis zum Ende der laufenden Stunde bzw. Aufsicht.
+    static func rest(bis ende: Int, min: Int) -> String { "noch \(max(ende - min, 1)) Min" }
+
+    private func aufsichtsZeile(_ a: Aufsicht, min: Int) -> some View {
+        let pa = Schuljahr.pausen.first { $0.beginn == a.pause }
+        let ende = pa?.ende ?? a.pause + 15
+        let laeuft = a.pause <= min && min < ende
+        return HStack(spacing: 10) {
+            Image(systemName: "eye.fill").foregroundStyle(.orange).frame(width: 26)
+            RoundedRectangle(cornerRadius: 2).fill(Color.orange).frame(width: 4, height: 30)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Aufsicht · \(a.titel)").fontWeight(laeuft ? .semibold : .regular)
+                Text("\(pa?.name ?? "Pause") \(Schuljahr.zeit(a.pause))–\(Schuljahr.zeit(ende))\(a.notiz.map { " · " + $0 } ?? "")")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer()
+            if laeuft { Text(Self.rest(bis: ende, min: min)).font(.caption.bold().monospacedDigit()).padding(.horizontal, 8).padding(.vertical, 3)
+                .background(Capsule().fill(Color.orange.opacity(0.15))) }
+        }
+        .opacity(min >= ende ? 0.5 : 1)
+    }
+
+    private func probenKarte(_ g: KachelGroesse) -> some View {
+        // Zeitraum wächst mit der Kachel: 1, 2 oder 4 Wochen.
+        let wochen = g == .gross ? 4 : (g == .klein ? 1 : 2)
+        let bis = Tag.plus(heute, wochen * 7 + 1)
+        let p = store.probenZeilen(abo: abo, jahrgang: probenJahrgang == 0 ? nil : probenJahrgang).filter { $0.datum >= heute && $0.datum < bis }
+        let titel = (wochen == 1 ? "Proben diese Woche" : "Proben in den nächsten \(wochen) Wochen") + (probenJahrgang == 0 ? "" : " · Jgst. \(probenJahrgang)")
+        return Karte(titel: titel, symbol: "doc.text.magnifyingglass", oeffnen: oeffner(.proben)) {
+            if p.isEmpty { Text("Keine Proben geplant.").foregroundStyle(.secondary) }
+            ForEach(p.prefix(g.listenZeilen + (g.istBreit ? g.listenZeilen : 0))) { x in
+                HStack {
+                    Text(x.titel).fontWeight(.medium).lineLimit(1)
+                    Text(x.klasse).foregroundStyle(.secondary)
+                    Spacer()
+                    Text(Tag.relativ(x.datum)).font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            WeitereHinweis(anzahl: p.count - g.listenZeilen - (g.istBreit ? g.listenZeilen : 0)) { modulOeffnen(.proben) }
+        }
+    }
+
+    private func termineKarte(_ g: KachelGroesse) -> some View {
+        let morgen = Schuljahr.naechsterSchultag(nach: heute)
+        return Karte(titel: g.istHoch ? "Termine" : "Termine heute", symbol: "calendar", oeffnen: oeffner(.termine)) {
+            if g.istHoch {
+                Text("Heute").font(.subheadline.bold())
+                termine(am: heute)
+                Text(Tag.relativ(morgen).prefix(1).uppercased() + Tag.relativ(morgen).dropFirst()).font(.subheadline.bold()).padding(.top, 6)
+                termine(am: morgen)
+            } else {
+                termine(am: heute)
+            }
+        }
+    }
+
+    @ViewBuilder private func termine(am tag: Date) -> some View {
+        let eigene = store.doc.termine.aktiv.filter { $0.findetStatt(am: tag) }
+        // Nur Kategorien, die im Kalender unter „Einstellungen“ eingeschaltet sind.
+        let aktiv = Set(store.doc.einstellungen.aktiveAbos.filter { !$0.istProbe }.map(\.name))
+        let sm = abo.ereignisse(am: tag).filter { !$0.istProbe && aktiv.contains($0.kategorie) }
+        Group {
+            if eigene.isEmpty && sm.isEmpty { Text("Keine Termine.").foregroundStyle(.secondary) }
+            ForEach(eigene) { t in
+                HStack {
+                    Text(t.uhrzeit.map { $0.formatted(date: .omitted, time: .shortened) } ?? "ganztags")
+                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 60, alignment: .leading)
+                    Text(t.titel)
+                }
+            }
+            ForEach(sm) { e in
+                HStack {
+                    Text(e.ganztags ? "ganztags" : e.beginn.formatted(date: .omitted, time: .shortened))
+                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 60, alignment: .leading)
+                    Text(e.titel)
+                    Spacer()
+                    Image(systemName: "building.columns").font(.caption).foregroundStyle(.orange).help("Schulmanager")
+                }
+            }
+        }
+    }
+
+    private func todoKarte(_ g: KachelGroesse) -> some View {
+        let offen = store.doc.aufgaben.aktiv.filter { !$0.erledigt || geradeErledigt.contains($0.id) }
+        // Klein: Eingabefeld oben, damit es ohne Scrollen erreichbar ist; weitere To-dos scrollen.
+        return Karte(titel: offen.isEmpty ? "To-dos" : "To-dos (\(offen.count))", symbol: "checklist") {
+            if g == .klein { neuesTodoFeld }
+            ForEach(offen) { a in
+                HStack {
+                    Button {
+                        var n = a; n.erledigt.toggle(); store.speichere(n, in: \.aufgaben)
+                        if n.erledigt {
+                            geradeErledigt.insert(a.id)
+                            Task {
+                                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                                _ = withAnimation { geradeErledigt.remove(a.id) }
+                            }
+                        } else { geradeErledigt.remove(a.id) }
+                    } label: {
+                        Image(systemName: a.erledigt ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(a.erledigt ? Color.accentColor : .secondary)
+                            .font(.title3)
+                    }
+                    .buttonStyle(.plain)
+                    Text(a.text).strikethrough(a.erledigt).foregroundStyle(a.erledigt ? .secondary : .primary)
+                    Spacer()
+                }
+                .contextMenu {
+                    Button("Löschen", systemImage: "trash", role: .destructive) { store.loesche(a, in: \.aufgaben) }
+                }
+            }
+            if g != .klein { neuesTodoFeld }
+        }
+    }
+
+    private var neuesTodoFeld: some View {
+        TextField("Neues To-do", text: $neuesTodo)
+            .onSubmit {
+                let t = neuesTodo.trimmingCharacters(in: .whitespaces)
+                guard !t.isEmpty else { return }
+                store.speichere(Aufgabe(text: t), in: \.aufgaben)
+                neuesTodo = ""
+            }
+    }
+}
+
+/// Karte im Stil der Apple-Widgets. Die Höhe richtet sich nach dem Inhalt.
+struct Karte<Inhalt: View>: View {
+    var titel: String?
+    var symbol: String?
+    /// Antippen des Titels öffnet das zugehörige Modul.
+    var oeffnen: (() -> Void)?
+    @ViewBuilder var inhalt: Inhalt
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let titel {
+                if let oeffnen {
+                    Button(action: oeffnen) {
+                        HStack {
+                            KartenTitel(titel: titel, symbol: symbol)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption.bold())
+                        }
+                        .foregroundStyle(.secondary)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("\(titel) öffnen")
+                } else {
+                    KartenTitel(titel: titel, symbol: symbol)
+                }
+            }
+            inhalt
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.background.secondary))
+    }
+}
