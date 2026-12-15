@@ -315,6 +315,10 @@ struct AusteilBereich: View {
     @State private var fragen = false
     @State private var ziehen = false
     @State private var dateiFehler: String?
+    @State private var ordnerLaedt = false
+    /// Zähler zum Neuladen von Ordnern und „Schon in …“ (Knopf, Rückkehr in die App).
+    @State private var stand = 0
+    @Environment(\.scenePhase) private var phase
 
     /// Wird die Datei beim Austeilen in ein PDF umgewandelt?
     private func wirdPDF(_ d: AusteilDatei) -> Bool {
@@ -350,13 +354,29 @@ struct AusteilBereich: View {
                     ForEach(zielOrdner, id: \.self) { p in Text(p.replacingOccurrences(of: "/", with: " › ")).tag(p) }
                 }
                 .pickerStyle(.menu)
+                .disabled(ordnerLaedt)
                 Toggle("Fortlaufend nummerieren", isOn: $nummerieren)
             } header: {
-                Text("In Ordner")
+                HStack {
+                    Text("In Ordner")
+                    Spacer()
+                    if ordnerLaedt || vorhandenLaedt {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Button { stand += 1 } label: { Image(systemName: "arrow.clockwise") }
+                            .buttonStyle(.borderless)
+                            .help("Ordner und Dateien neu aus dem ByCS-Drive laden")
+                    }
+                }
             } footer: {
+                VStack(alignment: .leading, spacing: 4) {
+                if !ordnerLaedt && zielOrdner.isEmpty && anzahl > 0 {
+                    Text("In den Schüler-Spaces gibt es noch keine Ordner. Unter „Ordner“ kannst du sie anlegen.")
+                }
                 Text(nummerieren
                      ? "Die Dateien bekommen die nächste freie Nummer im Ordner, z. B. „03 \(dateien.first.map { zielName($0) } ?? "Arbeitsblatt.pdf")“. Schon ausgeteilte Dateien werden übersprungen."
                      : "Dateien behalten ihren Namen. Schon vorhandene Dateien werden übersprungen.")
+                }
             }
             Section {
                 if vorhandenLaedt {
@@ -384,8 +404,9 @@ struct AusteilBereich: View {
                          aktiv: anzahl > 0 && !dateien.isEmpty && !m.laeuft) { fragen = true }
             ErgebnisAbschnitt(m: m)
         }
-        .task(id: m.klasse) { await zielOrdnerLaden() }
-        .task(id: "\(m.klasse)|\(ziel)") { await vorhandenLaden() }
+        .task(id: "\(m.klasse)|\(stand)") { await zielOrdnerLaden() }
+        .task(id: "\(m.klasse)|\(ziel)|\(stand)") { await vorhandenLaden() }
+        .onChange(of: phase) { _, neu in if neu == .active { stand += 1 } }
         .fileImporter(isPresented: $waehlen, allowedContentTypes: [.item], allowsMultipleSelection: true) { r in
             if case let .success(urls) = r { hinzufuegen(urls) }
         }
@@ -471,29 +492,30 @@ struct AusteilBereich: View {
                             ext: ext.isEmpty ? "" : "." + ext)
     }
 
-    /// Fächer aus der Ordnerstruktur plus vorhandene Ordner beim ersten Schüler (bis 4 Ebenen).
+    /// Nur Ordner, die es im ByCS-Drive gerade wirklich gibt (beim ersten Schüler der Klasse, bis 4 Ebenen).
+    /// Gelöschte Ordner verschwinden so sofort aus der Auswahl.
     private func zielOrdnerLaden() async {
+        ordnerLaedt = true
+        defer { ordnerLaedt = false }
         var gefunden: [String] = []
         if let erster = m.schueler().first {
-            func rein(_ pfad: String, _ tiefe: Int) async {
-                for e in ((try? await DriveAPI.liste(erster, pfad)) ?? []) where e.ordner {
+            // Oberste Ebene nicht lesbar (z. B. abgemeldet) → alte Auswahl behalten statt still nach oben auszuteilen.
+            guard let oben = try? await DriveAPI.liste(erster, "") else { return }
+            func rein(_ pfad: String, _ tiefe: Int, _ liste: [DriveEintrag]? = nil) async {
+                let inhalt: [DriveEintrag]
+                if let liste { inhalt = liste } else { inhalt = (try? await DriveAPI.liste(erster, pfad)) ?? [] }
+                for e in inhalt
+                    .sorted(by: { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) where e.ordner {
                     let p = pfad.isEmpty ? e.name : pfad + "/" + e.name
                     gefunden.append(p)
                     if tiefe < 4 { await rein(p, tiefe + 1) }
                 }
             }
-            await rein("", 1)
+            await rein("", 1, oben)
         }
-        var alle: [String] = []
-        func dazu(_ p: String) {
-            guard !alle.contains(p) else { return }
-            let eltern = (p as NSString).deletingLastPathComponent
-            if !eltern.isEmpty { dazu(eltern) }
-            alle.append(p)
-        }
-        (m.baum.pfade() + gefunden).forEach(dazu)
-        zielOrdner = alle
-        if !ziel.isEmpty && !alle.contains(ziel) { ziel = "" }
+        guard !Task.isCancelled else { return }
+        zielOrdner = gefunden
+        if !ziel.isEmpty && !gefunden.contains(ziel) { ziel = "" }
     }
 
     private func vorhandenLaden() async {
@@ -572,7 +594,7 @@ struct AusteilBereich: View {
         m.schreibe(fehler > 0 ? "Fertig mit \(fehler) Fehler(n)"
                    : teile.isEmpty ? "Alles war schon ausgeteilt"
                    : "Fertig · " + teile.map(\.name).joined(separator: ", "), fehler > 0 ? .fehler : .ok)
-        await vorhandenLaden()
+        stand += 1
     }
 }
 
