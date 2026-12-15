@@ -286,7 +286,7 @@ struct LehrnachweisSeite: View {
             Spacer(minLength: 4)
             HStack(alignment: .bottom) {
                 Spacer()
-                Text("Woche \(seite) von \(von) · erstellt mit Teach4All am \(Date().formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()))")
+                Text("Woche \(seite) von \(von) · erstellt mit Lehrerpult am \(Date().formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()))")
                     .font(.system(size: 6.5)).foregroundStyle(.gray)
                 Spacer()
             }

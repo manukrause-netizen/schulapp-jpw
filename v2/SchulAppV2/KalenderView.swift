@@ -124,7 +124,7 @@ struct KalenderView: View {
             }
             .buttonStyle(.borderless)
             if let f = abo.fehler {
-                Label(f, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).font(.caption)
+                Label(f, systemImage: "exclamationmark.triangle").foregroundStyle(Palette.kupfer).font(.caption)
             } else if store.doc.einstellungen.aktiveAbos.isEmpty {
                 Button { aboZeigen = true } label: { Label("Schulmanager-Kalender einbinden …", systemImage: "link") }
                     .buttonStyle(.borderless).font(.callout)
@@ -147,9 +147,9 @@ struct KalenderQuelle {
     func eintraege(am tag: Date, ferienNurBeginn: Bool = false) -> [Eintrag] {
         var z: [Eintrag] = []
         if let f = Schuljahr.ferien(am: tag), !ferienNurBeginn || Tag.gleich(f.von, tag) || Tag.gleich(tag, fokus) {
-            z.append(KalenderView.Eintrag(id: "f" + f.id + Tag.iso(tag), titel: f.name, detail: "bis \(Tag.relativ(f.bis))", farbe: .green))
+            z.append(KalenderView.Eintrag(id: "f" + f.id + Tag.iso(tag), titel: f.name, detail: "bis \(Tag.relativ(f.bis))", farbe: Palette.salbei))
         }
-        let terminFarbe = KalenderFarbe.farbe(store.doc.einstellungen.eigeneTerminFarbe, standard: .blue)
+        let terminFarbe = KalenderFarbe.farbe(store.doc.einstellungen.eigeneTerminFarbe, standard: Palette.graublau)
         for t in store.doc.termine.aktiv where t.findetStatt(am: tag) {
             var b: Date?
             if let u = t.uhrzeit {
@@ -165,7 +165,7 @@ struct KalenderQuelle {
             if !e.ort.isEmpty { teile.append(e.ort) }
             z.append(KalenderView.Eintrag(id: "sm" + e.id, titel: e.istProbe ? "Klassenarbeit: \(e.titel)" : e.titel,
                              detail: teile.joined(separator: " · "),
-                             farbe: KalenderFarbe.farbe(e.farbe, standard: e.istProbe ? .red : .orange),
+                             farbe: KalenderFarbe.farbe(e.farbe, standard: e.istProbe ? Palette.terrakotta : Palette.kupfer),
                              beginn: e.ganztags ? nil : e.beginn, ende: e.ganztags ? nil : e.ende))
         }
         return z.sorted { a, b in
@@ -186,14 +186,18 @@ struct KalenderQuelle {
 struct EintragChip: View {
     let e: KalenderView.Eintrag
     var kompakt = false
+    /// Feste Höhe (Tagesansicht): Inhalt wird darin abgeschnitten statt überzulaufen.
+    var hoehe: CGFloat? = nil
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(alignment: .top, spacing: 4) {
             if !e.ganztags && !kompakt { Text(e.zeit).font(.caption2.monospacedDigit()).foregroundStyle(.secondary) }
-            Text(e.titel).font(kompakt ? .caption2 : .caption).lineLimit(kompakt ? 1 : 2)
+            Text(e.titel).font(kompakt ? .caption2 : .caption).lineLimit(kompakt ? 1 : (hoehe.map { $0 < 34 ? 1 : 3 } ?? 2))
         }
         .padding(.horizontal, 5).padding(.vertical, kompakt ? 1 : 3)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: hoehe, alignment: .topLeading)
+        .frame(height: hoehe, alignment: .top)
+        .clipped()
         .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(e.farbe.opacity(e.ganztags ? 0.28 : 0.16)))
         .overlay(alignment: .leading) {
             if !e.ganztags { RoundedRectangle(cornerRadius: 1).fill(e.farbe).frame(width: 3) }
@@ -245,45 +249,84 @@ struct TagAnsicht: View {
     let tag: Date
     let tippen: (KalenderView.Eintrag) -> Void
 
-    private let vonStunde = 7, bisStunde = 18
     private let proStunde: CGFloat = 56
+    private let links: CGFloat = 52
+
+    /// Lage eines Termins: gleichzeitige Termine stehen nebeneinander statt übereinander.
+    private struct Platz: Identifiable {
+        let e: KalenderView.Eintrag
+        let start: CGFloat, ende: CGFloat
+        var spalte = 0, spalten = 1
+        var id: String { e.id }
+    }
+
+    private func plaetze(_ es: [KalenderView.Eintrag]) -> [Platz] {
+        var p = es.map { e -> Platz in
+            let b = e.beginn ?? tag
+            let start = CGFloat(Tag.minutenSeitMitternacht(b)) / 60
+            let dauer = max(CGFloat((e.ende ?? b.addingTimeInterval(2700)).timeIntervalSince(b)) / 3600, 0.5)
+            return Platz(e: e, start: start, ende: min(start + dauer, 24))
+        }.sorted { ($0.start, $0.ende) < ($1.start, $1.ende) }
+        var gruppe: [Int] = [], gruppenEnde: CGFloat = -1, spaltenEnde: [CGFloat] = []
+        func abschliessen() {
+            let n = max(1, (gruppe.map { p[$0].spalte }.max() ?? 0) + 1)
+            for i in gruppe { p[i].spalten = n }
+            gruppe = []; spaltenEnde = []
+        }
+        for i in p.indices {
+            if p[i].start >= gruppenEnde { abschliessen() }
+            if let frei = spaltenEnde.firstIndex(where: { $0 <= p[i].start }) {
+                p[i].spalte = frei; spaltenEnde[frei] = p[i].ende
+            } else {
+                p[i].spalte = spaltenEnde.count; spaltenEnde.append(p[i].ende)
+            }
+            gruppe.append(i)
+            gruppenEnde = max(gruppenEnde, p[i].ende)
+        }
+        abschliessen()
+        return p
+    }
 
     var body: some View {
         let alle = kalender.eintraege(am: tag)
-        let ganz = alle.filter(\.ganztags), mitZeit = alle.filter { !$0.ganztags }
+        let ganz = alle.filter(\.ganztags), mitZeit = plaetze(alle.filter { !$0.ganztags })
+        // Zeitraum wächst mit frühen oder späten Terminen mit (Standard 7–18 Uhr).
+        let von = min(7, Int((mitZeit.map(\.start).min() ?? 7).rounded(.down)))
+        let bis = max(18, Int((mitZeit.map(\.ende).max() ?? 18).rounded(.up)))
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 if !ganz.isEmpty {
                     VStack(spacing: 4) {
                         ForEach(ganz) { e in Button { tippen(e) } label: { EintragChip(e: e) }.buttonStyle(.plain) }
                     }
-                    .padding(.leading, 52)
+                    .padding(.leading, links)
                 }
-                ZStack(alignment: .topLeading) {
-                    ForEach(vonStunde...bisStunde, id: \.self) { h in
-                        HStack(alignment: .top, spacing: 6) {
-                            Text("\(h):00").font(.caption2.monospacedDigit()).foregroundStyle(.secondary).frame(width: 44, alignment: .trailing)
-                            Rectangle().fill(.secondary.opacity(0.2)).frame(height: 1)
+                GeometryReader { geo in
+                    let breite = max(geo.size.width - links, 60)
+                    ZStack(alignment: .topLeading) {
+                        ForEach(von...bis, id: \.self) { h in
+                            HStack(alignment: .top, spacing: 6) {
+                                Text("\(h):00").font(.caption2.monospacedDigit()).foregroundStyle(.secondary).frame(width: 44, alignment: .trailing)
+                                Rectangle().fill(.secondary.opacity(0.2)).frame(height: 1)
+                            }
+                            .offset(y: CGFloat(h - von) * proStunde - 6)
                         }
-                        .offset(y: CGFloat(h - vonStunde) * proStunde - 6)
-                    }
-                    if Tag.gleich(tag, Date()) {
-                        let y = (CGFloat(Tag.minutenSeitMitternacht()) / 60 - CGFloat(vonStunde)) * proStunde
-                        if y >= 0 { Rectangle().fill(.red).frame(height: 2).padding(.leading, 50).offset(y: y) }
-                    }
-                    ForEach(mitZeit) { e in
-                        let b = e.beginn ?? tag
-                        let start = CGFloat(Tag.minutenSeitMitternacht(b)) / 60
-                        let dauer = max(CGFloat((e.ende ?? b.addingTimeInterval(2700)).timeIntervalSince(b)) / 3600, 0.5)
-                        Button { tippen(e) } label: {
-                            EintragChip(e: e).frame(height: dauer * proStunde - 2, alignment: .top)
+                        if Tag.gleich(tag, Date()) {
+                            let y = (CGFloat(Tag.minutenSeitMitternacht()) / 60 - CGFloat(von)) * proStunde
+                            if y >= 0 { Rectangle().fill(Palette.terrakotta).frame(height: 2).padding(.leading, links - 2).offset(y: y) }
                         }
-                        .buttonStyle(.plain)
-                        .padding(.leading, 52)
-                        .offset(y: max(0, start - CGFloat(vonStunde)) * proStunde)
+                        ForEach(mitZeit) { p in
+                            let w = breite / CGFloat(p.spalten)
+                            Button { tippen(p.e) } label: {
+                                EintragChip(e: p.e, hoehe: max((p.ende - p.start) * proStunde - 2, 20))
+                            }
+                            .buttonStyle(.plain)
+                            .frame(width: max(w - 2, 20))
+                            .offset(x: links + CGFloat(p.spalte) * w, y: (p.start - CGFloat(von)) * proStunde)
+                        }
                     }
                 }
-                .frame(height: CGFloat(bisStunde - vonStunde + 1) * proStunde, alignment: .top)
+                .frame(height: CGFloat(bis - von) * proStunde + 12)
             }
             .padding()
         }
@@ -311,7 +354,7 @@ struct WochenAnsicht: View {
                                     .fontWeight(.semibold)
                                     .foregroundStyle(heute ? .white : .primary)
                                     .padding(.horizontal, 6).padding(.vertical, 2)
-                                    .background(Capsule().fill(heute ? Color.red : .clear))
+                                    .background(Capsule().fill(heute ? Palette.terrakotta : .clear))
                             }
                             .font(.subheadline)
                         }
@@ -374,7 +417,7 @@ struct MonatsAnsicht: View {
                 .font(.caption.weight(heute ? .bold : .regular))
                 .foregroundStyle(heute ? .white : (imMonat ? .primary : .secondary))
                 .padding(.horizontal, 5).padding(.vertical, 1)
-                .background(Capsule().fill(heute ? Color.red : .clear))
+                .background(Capsule().fill(heute ? Palette.terrakotta : .clear))
             ForEach(z.prefix(3)) { e in EintragChip(e: e, kompakt: true) }
             if z.count > 3 { Text("+\(z.count - 3) weitere").font(.caption2).foregroundStyle(.secondary) }
             Spacer(minLength: 0)
@@ -437,7 +480,7 @@ struct TerminBearbeiten: View {
                     }
                 }
                 Section {
-                    Label("Dieser Termin ist nur für dich sichtbar, in Teach4All auf deinen Geräten. Termine für alle trägst du im Schulmanager-Kalender ein.",
+                    Label("Dieser Termin ist nur für dich sichtbar, in Lehrerpult auf deinen Geräten. Termine für alle trägst du im Schulmanager-Kalender ein.",
                           systemImage: "lock")
                         .font(.callout).foregroundStyle(.secondary)
                 }
@@ -534,7 +577,7 @@ struct KalenderAboView: View {
                     Section {
                         ForEach($kategorien) { $k in
                             HStack(spacing: 12) {
-                                FarbMenu(schluessel: $k.farbe, standard: k.istProbe ? .red : .orange)
+                                FarbMenu(schluessel: $k.farbe, standard: k.istProbe ? Palette.terrakotta : Palette.kupfer)
                                 Toggle(isOn: $k.aktiv) {
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(k.name)
@@ -551,7 +594,7 @@ struct KalenderAboView: View {
                     }
                     Section {
                         HStack(spacing: 12) {
-                            FarbMenu(schluessel: $eigeneFarbe, standard: .blue)
+                            FarbMenu(schluessel: $eigeneFarbe, standard: Palette.graublau)
                             Text("Eigene Termine")
                         }
                     }

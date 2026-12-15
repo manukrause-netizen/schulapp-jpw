@@ -34,7 +34,7 @@ struct EinrichtungView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
                         Image("SchulAppLogo").resizable().scaledToFit().frame(height: 56)
-                        Text("Willkommen bei Teach4All").font(.title2.bold())
+                        Text("Willkommen bei Lehrerpult").font(.title2.bold())
                         Text("Deine Daten liegen verschlüsselt in deinem persönlichen ByCS-Drive. So hast du auf iPad und Mac denselben Stand, und niemand außer dir kann sie lesen.")
                             .foregroundStyle(.secondary)
                     }
@@ -104,7 +104,7 @@ struct EinrichtungView: View {
                     }
                     .disabled(ordner == nil || (ordner.map(SyncStore.istDatei) == true && !vorhanden) || !passwortOK || laeuft || pruefe)
                     if let fehler {
-                        Label(fehler, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                        Label(fehler, systemImage: "exclamationmark.triangle").foregroundStyle(Palette.terrakotta)
                     }
                 }
             }

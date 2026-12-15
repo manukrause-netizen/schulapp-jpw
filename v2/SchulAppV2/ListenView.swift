@@ -83,7 +83,7 @@ struct ListenZeile: View {
                 Text("\(fertig)/\(schueler.count)").font(.caption2.monospacedDigit())
             }
             .gaugeStyle(.accessoryCircularCapacity)
-            .tint(fertig == schueler.count && !schueler.isEmpty ? .green : .accentColor)
+            .tint(fertig == schueler.count && !schueler.isEmpty ? Palette.salbei : .accentColor)
             .scaleEffect(0.8)
         }
     }
@@ -102,7 +102,7 @@ struct NeueListe: View {
                 TextField("Titel, z. B. Elternbrief Wandertag", text: $liste.titel)
                 if let k = klasse, (store.klasse(k)?.schueler ?? []).isEmpty {
                     Label("Für diese Klasse sind noch keine Schüler eingetragen (Einstellungen → Klassen).", systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange).font(.callout)
+                        .foregroundStyle(Palette.kupfer).font(.callout)
                 }
             }
             .formStyle(.grouped)
@@ -151,7 +151,7 @@ struct ListeDetail: View {
                         Button { umschalten(l, s) } label: {
                             HStack {
                                 Image(systemName: an ? "checkmark.circle.fill" : "circle")
-                                    .font(.title3).foregroundStyle(an ? Color.green : .secondary)
+                                    .font(.title3).foregroundStyle(an ? Palette.salbei : .secondary)
                                 Text(s.name)
                                 Spacer()
                                 if let n = l.notizen?[s.id.uuidString], !n.isEmpty {

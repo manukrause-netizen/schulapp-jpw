@@ -101,7 +101,9 @@ enum KorrekturDatei {
 
     /// Korrigierte Fassung im Format des Originals (PDF bleibt PDF, Foto bleibt Foto).
     @MainActor
-    static func ergebnis(original: Data, name: String, seiten: [KorrekturSeite], marken: [SeitenMarken]) -> (Data, String)? {
+    /// `stiftBilder`: Apple-Pencil-Zeichnung je Seite (iPad), wird über die Seite gelegt.
+    static func ergebnis(original: Data, name: String, seiten: [KorrekturSeite], marken: [SeitenMarken],
+                         stiftBilder: [CGImage?] = []) -> (Data, String)? {
         if istPDF(name) {
             guard let doc = PDFDocument(data: original) else { return nil }
             let daten = NSMutableData()
@@ -120,6 +122,9 @@ enum KorrekturDatei {
                     let r = ImageRenderer(content: MarkenEbene(marken: marken[i]).frame(width: g.width, height: g.height))
                     r.render { _, zeichne in zeichne(ctx) }
                 }
+                if i < stiftBilder.count, let sb = stiftBilder[i] {
+                    ctx.draw(sb, in: CGRect(origin: .zero, size: g))
+                }
                 ctx.endPDFPage()
             }
             ctx.closePDF()
@@ -130,6 +135,9 @@ enum KorrekturDatei {
         let ansicht = ZStack {
             Image(decorative: s.bild, scale: 1).resizable().frame(width: w, height: h)
             MarkenEbene(marken: marken.first ?? SeitenMarken()).frame(width: w, height: h)
+            if let sb = stiftBilder.first ?? nil {
+                Image(decorative: sb, scale: 1).resizable().frame(width: w, height: h)
+            }
         }
         .frame(width: w, height: h)
         let r = ImageRenderer(content: ansicht)
@@ -174,36 +182,53 @@ struct KorrekturFlaeche: View {
     @State private var textOrt: (seite: Int, ort: CGPoint)?
     @State private var textEingabe = ""
     @State private var zoom: CGFloat = 1
+    /// Aktuell sichtbare Seite (Blättern durch seitliches Wischen).
+    @State private var seite: Int? = 0
 
     private func merken() { verlauf.append(marken); if verlauf.count > 50 { verlauf.removeFirst() } }
 
+    private var aktuelleSeite: Int { min(max(seite ?? 0, 0), max(seiten.count - 1, 0)) }
+
+    private func blaettern(_ schritt: Int) {
+        let ziel = min(max(aktuelleSeite + schritt, 0), max(seiten.count - 1, 0))
+        withAnimation(.easeInOut(duration: 0.25)) { seite = ziel }
+    }
+
     var body: some View {
         GeometryReader { geo in
-            ScrollView([.vertical, .horizontal]) {
-                VStack(spacing: 16) {
-                    ForEach(Array(seiten.enumerated()), id: \.element.id) { i, s in
-                        let breite = max(200, (geo.size.width - 32) * zoom)
-                        let hoehe = breite * s.groesse.height / max(s.groesse.width, 1)
-                        ZStack {
-                            Image(decorative: s.bild, scale: 1).resizable().interpolation(.high)
-                            MarkenEbene(marken: i < marken.count ? marken[i] : SeitenMarken(),
-                                        aktuell: aktuell?.seite == i ? aktuell?.strich : nil)
-                            if werkzeug != .hand {
-                                Color.clear.contentShape(Rectangle())
-                                    .gesture(geste(seite: i, groesse: CGSize(width: breite, height: hoehe)))
-                            }
-                        }
-                        .frame(width: breite, height: hoehe)
-                        .background(Color.white)
-                        .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
+            // Seiten liegen nebeneinander und werden seitlich gewischt (wie in Bücher/Dateien).
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 0) {
+                    ForEach(seiten.indices, id: \.self) { i in
+                        seitenAnsicht(i, platz: geo.size)
+                            .frame(width: geo.size.width, height: geo.size.height)
                     }
                 }
-                .padding(16)
-                .frame(minWidth: geo.size.width)
+                .scrollTargetLayout()
             }
-            .scrollDisabled(werkzeug != .hand)
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $seite)
+            // Beim Zeichnen nicht blättern; bei Zoom > 100 % schiebt man die Seite, geblättert wird über die Pfeile.
+            .scrollDisabled(werkzeug != .hand || zoom > 1)
         }
         .background(Color.secondary.opacity(0.12))
+        .onChange(of: seiten.first?.id) { seite = 0 }
+        .overlay(alignment: .bottom) {
+            if seiten.count > 1 {
+                HStack(spacing: 4) {
+                    Button { blaettern(-1) } label: { Image(systemName: "chevron.left") }
+                        .disabled(aktuelleSeite == 0)
+                    Text("Seite \(aktuelleSeite + 1) / \(seiten.count)")
+                        .font(.caption.monospacedDigit()).frame(minWidth: 78)
+                    Button { blaettern(1) } label: { Image(systemName: "chevron.right") }
+                        .disabled(aktuelleSeite >= seiten.count - 1)
+                }
+                .buttonStyle(.borderless)
+                .padding(8)
+                .background(.regularMaterial, in: Capsule())
+                .padding(12)
+            }
+        }
         .overlay(alignment: .bottomTrailing) {
             HStack(spacing: 4) {
                 Button { zoom = max(0.5, zoom - 0.25) } label: { Image(systemName: "minus.magnifyingglass") }
@@ -226,6 +251,31 @@ struct KorrekturFlaeche: View {
             }
             Button("Abbrechen", role: .cancel) { textEingabe = ""; textOrt = nil }
         }
+    }
+
+    /// Eine Seite: 100 % = Seitenbreite; nach unten scrollen, bei Zoom > 100 % auch seitlich schieben.
+    @ViewBuilder private func seitenAnsicht(_ i: Int, platz: CGSize) -> some View {
+        let s = seiten[i]
+        let breite = max(200, (platz.width - 32) * zoom)
+        let hoehe = breite * s.groesse.height / max(s.groesse.width, 1)
+        let achsen: Axis.Set = zoom > 1 ? [.vertical, .horizontal] : [.vertical]
+        ScrollView(achsen) {
+            ZStack {
+                Image(decorative: s.bild, scale: 1).resizable().interpolation(.high)
+                MarkenEbene(marken: i < marken.count ? marken[i] : SeitenMarken(),
+                            aktuell: aktuell?.seite == i ? aktuell?.strich : nil)
+                if werkzeug != .hand {
+                    Color.clear.contentShape(Rectangle())
+                        .gesture(geste(seite: i, groesse: CGSize(width: breite, height: hoehe)))
+                }
+            }
+            .frame(width: breite, height: hoehe)
+            .background(Color.white)
+            .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
+            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 64)
+            .frame(minWidth: platz.width)
+        }
+        .scrollDisabled(werkzeug != .hand)
     }
 
     private func normiert(_ p: CGPoint, _ g: CGSize) -> CGPoint {

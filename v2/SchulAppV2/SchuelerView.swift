@@ -67,7 +67,7 @@ struct SchuelerBearbeiten: View {
                         Toggle("Notenaussetzung", isOn: an(\.notenaussetzung))
                         if s.notenaussetzung == true {
                             Label("Förderplan bzw. Zeugniskommentar nicht vergessen!", systemImage: "exclamationmark.triangle.fill")
-                                .foregroundStyle(.orange).fontWeight(.semibold)
+                                .foregroundStyle(Palette.kupfer).fontWeight(.semibold)
                         }
                     }
                     Toggle("Dyskalkulie", isOn: an(\.dyskalkulie))
@@ -197,14 +197,14 @@ struct SchuelerModulView: View {
         }
         .navigationTitle(klasse.map { "Schüler \($0.name)" } ?? "Schüler")
         .onAppear { store.vergesseneNachtragen() }
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Picker("Bereich", selection: $teil) {
-                    ForEach(Teil.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .fixedSize()
+        .bereichsWahl {
+            Picker("Bereich", selection: $teil) {
+                ForEach(Teil.allCases) { Text($0.rawValue).tag($0) }
             }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+        }
+        .toolbar {
             if let k = klasse, teil == .liste {
                 ToolbarItem {
                     Menu {
@@ -401,7 +401,7 @@ struct SchuelerKachel: View {
                     Button { store.alleUmschalten(kontrollen.map(\.id), s.id) } label: {
                         Image(systemName: alleAn ? "checkmark.circle.fill" : teil ? "circle.lefthalf.filled" : "circle")
                             .font(.system(size: 30))
-                            .foregroundStyle(alleAn || teil ? Color.green : Color.secondary.opacity(0.5))
+                            .foregroundStyle(alleAn || teil ? Palette.salbei : Color.secondary.opacity(0.5))
                     }
                     .buttonStyle(.borderless)
                     .help(kontrollen.count > 1 ? "Alle Hausaufgaben vorgezeigt" : "Vorgezeigt")
@@ -413,7 +413,7 @@ struct SchuelerKachel: View {
                         Button { store.vorgezeigtUmschalten(h.id, s.id) } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: an(h) ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(an(h) ? Color.green : Color.secondary.opacity(0.6))
+                                    .foregroundStyle(an(h) ? Palette.salbei : Color.secondary.opacity(0.6))
                                 Text((mitDatum ? h.faellig.formatted(.dateTime.day(.twoDigits).month(.twoDigits)) + " " : "") + "\(h.fach): \(h.text)")
                                     .font(.caption).lineLimit(1)
                                 Spacer(minLength: 0)
@@ -427,7 +427,7 @@ struct SchuelerKachel: View {
             }
             if !s.kuerzel.isEmpty {
                 Text(s.kuerzel.joined(separator: " · "))
-                    .font(.caption.weight(.semibold)).foregroundStyle(.orange).lineLimit(1)
+                    .font(.caption.weight(.semibold)).foregroundStyle(Palette.kupfer).lineLimit(1)
                     .help(s.kurzinfo.joined(separator: " · "))
             }
             if !offen.isEmpty {
@@ -437,12 +437,12 @@ struct SchuelerKachel: View {
                             Label("HA nachreichen: " + (e.fach.isEmpty ? "" : e.fach + " ")
                                   + "(" + e.datum.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "de_DE"))) + ")",
                                   systemImage: "book.closed")
-                                .font(.caption.weight(.semibold)).foregroundStyle(.red).lineLimit(1)
+                                .font(.caption.weight(.semibold)).foregroundStyle(Palette.terrakotta).lineLimit(1)
                             Spacer(minLength: 0)
                             Button {
                                 var n = e; n.nachgereicht = Date(); store.speichere(n, in: \.schuelerEintraege)
                             } label: {
-                                Image(systemName: "checkmark.circle").font(.title3).foregroundStyle(.green)
+                                Image(systemName: "checkmark.circle").font(.title3).foregroundStyle(Palette.salbei)
                             }
                             .buttonStyle(.borderless)
                             .help("Nachgereicht")
@@ -452,7 +452,7 @@ struct SchuelerKachel: View {
                 }
                 .padding(6)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Color.red.opacity(0.08)))
+                .background(RoundedRectangle(cornerRadius: 8).fill(Palette.terrakotta.opacity(0.08)))
             }
             Spacer(minLength: 0)
             if gesamt > 0 {
@@ -463,7 +463,7 @@ struct SchuelerKachel: View {
         .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.background.secondary))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .stroke(alleAn ? Color.green : (offen.isEmpty ? Color.clear : Color.red.opacity(0.5)),
+            .stroke(alleAn ? Palette.salbei : (offen.isEmpty ? Color.clear : Palette.terrakotta.opacity(0.5)),
                     lineWidth: kontrollen.isEmpty ? 1.5 : 2.5))
         .contentShape(Rectangle())
     }
@@ -515,7 +515,7 @@ struct SchuelerUebersicht: View {
                         Section("Adresse") { Text(adresse.joined(separator: "\n")) }
                     }
                     if let m = s.medikamente {
-                        Section("Medikamente") { Label(m, systemImage: "cross.case").foregroundStyle(.red) }
+                        Section("Medikamente") { Label(m, systemImage: "cross.case").foregroundStyle(Palette.terrakotta) }
                     }
                     let besonders = besonderheiten(s)
                     if !besonders.isEmpty {
@@ -523,7 +523,7 @@ struct SchuelerUebersicht: View {
                             ForEach(besonders, id: \.self) { Text($0) }
                             if s.notenaussetzung == true {
                                 Label("Förderplan bzw. Zeugniskommentar nicht vergessen!", systemImage: "exclamationmark.triangle.fill")
-                                    .foregroundStyle(.orange).fontWeight(.semibold)
+                                    .foregroundStyle(Palette.kupfer).fontWeight(.semibold)
                             }
                         }
                     }

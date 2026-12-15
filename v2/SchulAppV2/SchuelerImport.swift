@@ -288,7 +288,7 @@ struct SchuelerImportVorschau: View {
                                 Text(s.name).fontWeight(.semibold)
                                 let d = details(s)
                                 if !d.isEmpty { Text(d).font(.caption).foregroundStyle(.secondary) }
-                                if schon { Text("Schon in der Klasse: fehlende Angaben (z. B. Geburtsdatum) werden ergänzt").font(.caption).foregroundStyle(.orange) }
+                                if schon { Text("Schon in der Klasse: fehlende Angaben (z. B. Geburtsdatum) werden ergänzt").font(.caption).foregroundStyle(Palette.kupfer) }
                             }
                         }
                     }

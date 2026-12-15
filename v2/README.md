@@ -1,6 +1,6 @@
-# Teach4All – SchulApp Version 2 (native App für iPad und Mac)
+# Lehrerpult – SchulApp Version 2 (native App für iPad und Mac)
 
-Angezeigter Name: **Teach4All** (Schüler-App: **Learn4All**, `v2-schueler/`). Ordner, Target und Bundle-ID heißen weiter `SchulAppV2` bzw. `de.jpwtheres.schulapp.v2`, damit bestehende Installationen erhalten bleiben.
+Angezeigter Name: **Lehrerpult** (Schüler-App: **Schülerheft**, `v2-schueler/`). Ordner, Target und Bundle-ID heißen weiter `SchulAppV2` bzw. `de.jpwtheres.schulapp.v2`, damit bestehende Installationen erhalten bleiben.
 
 **Schulneutral:** Schulname, Ort und Logo für alle Exporte (Zeugnis, Lehrnachweis, Belehrungsnachweis, Notenlisten, Tafelbild) trägt jede Lehrkraft unter Einstellungen → **Schule** ein (`Schulprofil.swift`, gespeichert in der Sync-Datei). In der App ist kein Schullogo eingebaut.
 

@@ -308,6 +308,28 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
         }
     }
 
+    /// Mail aus der Heute-Kachel öffnen: sofort als gelesen markieren (Zähler sinkt gleich)
+    /// und die Mail selbst in der Dienstmail anzeigen statt nur den Posteingang.
+    func oeffne(_ m: Mail) {
+        neue.removeAll { $0.id == m.id }
+        if let n = ungelesen, n > 0 { ungelesen = n - 1 }
+        dockZahl()
+        guard !m.id.isEmpty else { return }
+        var c = URLComponents(url: Self.start, resolvingAgainstBaseURL: false)
+        c?.path = "/owa/"
+        c?.fragment = nil
+        c?.queryItems = [URLQueryItem(name: "ItemID", value: m.id),
+                         URLQueryItem(name: "exvsurl", value: "1"),
+                         URLQueryItem(name: "viewmodel", value: "ReadMessageItem")]
+        Task { [weak self] in
+            guard let self else { return }
+            _ = try? await webView.callAsyncJavaScript(Self.gelesenSkript, arguments: ["id": m.id], in: nil,
+                                                        contentWorld: .defaultClient)
+            if let url = c?.url { webView.load(URLRequest(url: url)) }
+            nachKlick()
+        }
+    }
+
     /// Nach einem Klick in der Dienstmail (z. B. Mail geöffnet) den Zähler gleich neu holen.
     /// Outlook markiert die Mail erst kurz danach als gelesen, daher mehrmals kurz hintereinander.
     private func nachKlick() {
@@ -423,6 +445,36 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
       var n = ausSeite();
       return n === null ? {status: 'unbekannt'} : {status: 'seite', ungelesen: n};
     }
+    """#
+
+    /// Markiert eine Mail über Outlook (Exchange) als gelesen. `id` kommt als Argument.
+    static let gelesenSkript = #"""
+    if (location.hostname.toLowerCase() !== 'mail.schule.bayern.de') return false;
+    var canary = (document.cookie.match(/(?:^|;\s*)X-OWA-CANARY=([^;]+)/i) || [])[1] || '';
+    var kopf = {__type: 'JsonRequestHeaders:#Exchange', RequestServerVersion: 'Exchange2013'};
+    var felder = ['IsRead', 'message:IsRead'];
+    for (var i = 0; i < felder.length; i++) {
+      try {
+        var r = await fetch('/owa/service.svc?action=UpdateItem&app=Mail', {
+          method: 'POST', credentials: 'same-origin',
+          headers: {'Action': 'UpdateItem', 'Content-Type': 'application/json; charset=utf-8',
+                    'X-OWA-CANARY': canary, 'X-Requested-With': 'XMLHttpRequest'},
+          body: JSON.stringify({__type: 'UpdateItemJsonRequest:#Exchange', Header: kopf,
+            Body: {__type: 'UpdateItemRequest:#Exchange', ConflictResolution: 'AlwaysOverwrite',
+                   MessageDisposition: 'SaveOnly', SuppressReadReceipts: true,
+                   ItemChanges: [{__type: 'ItemChange:#Exchange',
+                     ItemId: {__type: 'ItemId:#Exchange', Id: id},
+                     Updates: [{__type: 'SetItemField:#Exchange',
+                       Path: {__type: 'PropertyUri:#Exchange', FieldURI: felder[i]},
+                       Item: {__type: 'Message:#Exchange', IsRead: true}}]}]}})
+        });
+        if (!r.ok) continue;
+        var j = await r.json();
+        var rm = j.Body.ResponseMessages.Items[0];
+        if (!rm.ResponseClass || rm.ResponseClass === 'Success') return true;
+      } catch (e) {}
+    }
+    return false;
     """#
 
     /// Meldet Klicks und Tasten in Outlook, damit der Zähler sofort nachzieht.
@@ -545,6 +597,9 @@ struct MailView: View {
 struct NeueMailsKachel: View {
     @ObservedObject private var mail = MailBrowser.shared
     @Environment(\.kachelGroesse) private var groesse
+    @Environment(\.kachelFarbe) private var farbe
+    /// Wie im Widget nur die neuesten Mails zeigen.
+    private var zeilen: Int { min(groesse.listenZeilen, 3) }
     var oeffnen: () -> Void
 
     var body: some View {
@@ -558,14 +613,17 @@ struct NeueMailsKachel: View {
                     .foregroundStyle(.secondary)
             case .angemeldet:
                 let n = mail.ungelesen ?? 0
-                if n == 0 {
-                    Text("Keine ungelesenen Mails.").foregroundStyle(.secondary)
-                } else {
-                    Text(n == 1 ? "1 ungelesene Mail" : "\(n) ungelesene Mails").font(.title3.bold())
-                    ForEach(Array(mail.neue.prefix(groesse.listenZeilen))) { m in
-                        Button(action: oeffnen) {
+                // Große Zahl wie im Apple-Widget.
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("\(n)").font(.system(size: 44, weight: .semibold)).monospacedDigit()
+                    Text(n == 1 ? "neue Mail" : "neue Mails")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                if n > 0 {
+                    ForEach(Array(mail.neue.prefix(zeilen))) { m in
+                        Button { mail.oeffne(m); oeffnen() } label: {
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Circle().fill(Color.accentColor).frame(width: 7, height: 7)
+                                Circle().fill(farbe).frame(width: 7, height: 7)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(m.von).font(.subheadline.bold()).lineLimit(1)
                                     Text(m.betreff).font(.subheadline).foregroundStyle(.secondary).lineLimit(groesse.istHoch ? 2 : 1)
@@ -582,7 +640,7 @@ struct NeueMailsKachel: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    WeitereHinweis(anzahl: mail.neue.count - groesse.listenZeilen, aktion: oeffnen)
+                    WeitereHinweis(anzahl: mail.neue.count - zeilen, aktion: oeffnen)
                 }
             }
         }

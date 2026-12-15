@@ -46,6 +46,10 @@ struct KorrekturView: View {
             }
         }
         .task { await spacesLaden() }
+        #if os(iOS)
+        .statusBarHidden(gestartet)
+        .persistentSystemOverlays(gestartet ? .hidden : .automatic)
+        #endif
         #if os(macOS)
         .frame(minWidth: 1000, idealWidth: 1280, minHeight: 700, idealHeight: 860)
         #endif
@@ -191,6 +195,15 @@ struct KorrekturSitzung: View {
     @State private var note = 0
     @State private var noteGeaendert = false
     @State private var nachweis: Leistungsnachweis?
+    #if os(iOS)
+    /// Apple-Pencil-Zeichnungen je Seite.
+    @State private var stift: [StiftSeite] = []
+    @State private var stiftGeaendert = false
+    /// Schülerliste am iPad ein-/ausblenden (Vollbild für die Arbeit).
+    @State private var listeZeigen = false
+    #else
+    private let stiftGeaendert = false
+    #endif
 
     private static let sticker = ["✓", "✗", "★", "👍", "😊", "?", "Super!", "Sehr gut!", "Gut gemacht!", "Sauber gearbeitet!",
                                   "Bitte verbessern!", "Unvollständig", "Rechtschreibung!", "Genauer lesen!"]
@@ -230,12 +243,19 @@ struct KorrekturSitzung: View {
 
     private var ordner: String { (datei as NSString).deletingLastPathComponent }
     private var name: String { (datei as NSString).lastPathComponent }
-    private var geaendert: Bool { !verlauf.isEmpty || noteGeaendert }
+    private var geaendert: Bool { !verlauf.isEmpty || stiftGeaendert || noteGeaendert }
 
     var body: some View {
         HStack(spacing: 0) {
+            #if os(iOS)
+            if listeZeigen {
+                liste.frame(width: 250).transition(.move(edge: .leading))
+                Divider()
+            }
+            #else
             liste.frame(width: 250)
             Divider()
+            #endif
             VStack(spacing: 0) {
                 werkzeugleiste
                 Divider()
@@ -297,6 +317,17 @@ struct KorrekturSitzung: View {
     private var werkzeugleiste: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
+                #if os(iOS)
+                Button { withAnimation { listeZeigen.toggle() } } label: {
+                    Label("Schülerliste", systemImage: "sidebar.left")
+                }
+                .help("Schülerliste ein- oder ausblenden")
+                if let s = schueler[safe: index] {
+                    Text(s.schueler).font(.headline).lineLimit(1)
+                    Text("\(index + 1)/\(schueler.count)").font(.caption).foregroundStyle(.secondary)
+                }
+                Divider().frame(height: 22)
+                #else
                 Picker("Werkzeug", selection: $werkzeug) {
                     ForEach(KorrekturWerkzeug.allCases) { w in
                         Label(w.rawValue, systemImage: w.symbol).labelStyle(.iconOnly).tag(w)
@@ -323,6 +354,7 @@ struct KorrekturSitzung: View {
                 Button { if let v = verlauf.popLast() { marken = v } } label: { Label("Rückgängig", systemImage: "arrow.uturn.backward") }
                     .disabled(verlauf.isEmpty)
                 Divider().frame(height: 22)
+                #endif
                 if !notenFach.isEmpty {
                     Picker("Note", selection: Binding(get: { note }, set: { note = $0; noteGeaendert = true })) {
                         Text("Note –").tag(0)
@@ -362,6 +394,19 @@ struct KorrekturSitzung: View {
         } else if let meldung, seiten.isEmpty {
             ContentUnavailableView(schueler[index].schueler, systemImage: "doc.questionmark", description: Text(meldung))
         } else {
+            #if os(iOS)
+            if let original {
+                StiftKorrektur(original: original, name: name, seiten: seiten, zeichnungen: $stift) { stiftGeaendert = true }
+                    .id(schueler[index].id)
+                    .overlay(alignment: .top) {
+                        if let meldung {
+                            Text(meldung).font(.caption).padding(.horizontal, 10).padding(.vertical, 4)
+                                .background(.regularMaterial, in: Capsule()).padding(8)
+                        }
+                    }
+                    .ignoresSafeArea(edges: .bottom)
+            }
+            #else
             VStack(spacing: 0) {
                 HStack {
                     Text(schueler[index].schueler).font(.headline)
@@ -373,6 +418,7 @@ struct KorrekturSitzung: View {
                 KorrekturFlaeche(seiten: seiten, marken: $marken, verlauf: $verlauf,
                                  werkzeug: werkzeug, farbe: farbe, sticker: sticker)
             }
+            #endif
         }
     }
 
@@ -402,6 +448,9 @@ struct KorrekturSitzung: View {
         laedt = true
         meldung = nil
         seiten = []; marken = []; verlauf = []; original = nil
+        #if os(iOS)
+        stift = []; stiftGeaendert = false
+        #endif
         defer { laedt = false }
         noteLaden(s)
         do {
@@ -411,6 +460,9 @@ struct KorrekturSitzung: View {
             original = d
             seiten = sz
             marken = Array(repeating: SeitenMarken(), count: sz.count)
+            #if os(iOS)
+            stift = Array(repeating: StiftSeite(), count: sz.count)
+            #endif
             if istMarkiert(s) { meldung = "Als fehlt markiert" }
             else if status[s.id] == .korrigiert { meldung = "Schon korrigiert" }
         } catch DriveFehler.http(404, _) {
@@ -443,8 +495,18 @@ struct KorrekturSitzung: View {
         let s = schueler[index]
         speichert = true
         defer { speichert = false }
-        if !verlauf.isEmpty, let original {
-            guard let erg = KorrekturDatei.ergebnis(original: original, name: name, seiten: seiten, marken: marken) else {
+        if !verlauf.isEmpty || stiftGeaendert, let original {
+            var stiftBilder: [CGImage?] = []
+            #if os(iOS)
+            // PDF: doppelte Auflösung der Seite; Foto: Pixelbreite des Fotos
+            let pdf = KorrekturDatei.istPDF(name)
+            stiftBilder = stift.enumerated().map { i, st in
+                let b = i < seiten.count ? seiten[i].groesse.width : st.flaeche.width
+                return st.bild(breite: pdf ? b * 2 : CGFloat(seiten.first?.bild.width ?? Int(b)))
+            }
+            #endif
+            guard let erg = KorrekturDatei.ergebnis(original: original, name: name, seiten: seiten, marken: marken,
+                                                    stiftBilder: stiftBilder) else {
                 meldung = "Die korrigierte Fassung konnte nicht erstellt werden."
                 return
             }
@@ -454,6 +516,9 @@ struct KorrekturSitzung: View {
                 merkeEtag(s, etag)
                 status[s.id] = .korrigiert
                 verlauf = []
+                #if os(iOS)
+                stiftGeaendert = false
+                #endif
             } catch {
                 meldung = "Speichern fehlgeschlagen: " + error.localizedDescription
                 return

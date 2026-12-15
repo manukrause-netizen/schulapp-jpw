@@ -317,7 +317,7 @@ struct TafelView: View {
         let zugriff = url.startAccessingSecurityScopedResource()
         defer { if zugriff { url.stopAccessingSecurityScopedResource() } }
         guard let d = try? Data(contentsOf: url), var t = TafelDatei.lesen(d) else {
-            meldung = "Die Datei ist kein Tafelbild aus Teach4All."
+            meldung = "Die Datei ist kein Tafelbild aus Lehrerpult."
             return
         }
         if let k = t.klasse, store.klasse(k) == nil { t.klasse = nil }
@@ -479,7 +479,7 @@ struct FlussLayout: Layout {
     var abstand: CGFloat = 6
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let breite = proposal.width ?? .infinity
+        let breite = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, zeile: CGFloat = 0, maxX: CGFloat = 0
         for v in subviews {
             let g = v.sizeThatFits(.unspecified)
@@ -488,7 +488,7 @@ struct FlussLayout: Layout {
             maxX = max(maxX, x - abstand)
             zeile = max(zeile, g.height)
         }
-        return CGSize(width: proposal.width ?? maxX, height: y + zeile)
+        return CGSize(width: breite.isFinite ? breite : maxX, height: y + zeile)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

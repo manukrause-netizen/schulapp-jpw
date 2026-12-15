@@ -36,6 +36,7 @@ struct StundenplanVorlageView: View {
                     }
                     .buttonStyle(.bordered)
                     .padding([.horizontal, .top])
+                    SeitlichVerschiebbar {
                     Grid(horizontalSpacing: 6, verticalSpacing: 6) {
                         GridRow {
                             Text("").frame(width: 64)
@@ -73,6 +74,7 @@ struct StundenplanVorlageView: View {
                         }
                     }
                     .padding()
+                    }
                   }
                 }
             }

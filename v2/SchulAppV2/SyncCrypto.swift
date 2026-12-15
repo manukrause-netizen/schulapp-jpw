@@ -13,7 +13,7 @@ enum SyncCrypto {
         case notASyncFile, unsupportedVersion, wrongPassword, keyDerivation
         var errorDescription: String? {
             switch self {
-            case .notASyncFile: return "Das ist keine Sync-Datei von Teach4All."
+            case .notASyncFile: return "Das ist keine Sync-Datei von Lehrerpult."
             case .unsupportedVersion: return "Die Sync-Datei stammt aus einer neueren App-Version. Bitte die App aktualisieren."
             case .wrongPassword: return "Sync-Passwort falsch oder Datei beschädigt."
             case .keyDerivation: return "Schlüssel konnte nicht erzeugt werden."
