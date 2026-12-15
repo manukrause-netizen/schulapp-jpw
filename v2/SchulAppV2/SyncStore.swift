@@ -20,6 +20,10 @@ final class SyncStore: ObservableObject {
             Schuljahr.stunden = (z?.isEmpty == false ? z : nil) ?? Schuljahr.standardStunden
             Schuljahr.pausen = doc.einstellungen.pausen ?? Schuljahr.standardPausen
             FachFarbe.eigene = doc.einstellungen.fachFarben ?? [:]
+            // Schule und Logo für die Exporte.
+            Schulprofil.name = doc.einstellungen.zeugnis?.schule ?? ""
+            Schulprofil.ort = doc.einstellungen.zeugnis?.ort ?? ""
+            Schulprofil.logoDaten = doc.einstellungen.schulLogo
         }
     }
     @Published private(set) var zustand: Zustand = .startet

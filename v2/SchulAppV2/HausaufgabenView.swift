@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HausaufgabenView: View {
     @EnvironmentObject private var store: SyncStore
+    @ObservedObject private var byCS = KlassenByCS.shared
     @State private var filter: UUID?
     @State private var bearbeiten: Hausaufgabe?
     @State private var alteZeigen = false
@@ -58,6 +59,23 @@ struct HausaufgabenView: View {
                     ForEach(gruppen, id: \.tag) { g in
                         Section("fällig \(Tag.relativ(g.tag))") {
                             ForEach(g.eintraege) { h in zeile(h) }
+                        }
+                    }
+                    if let k = klasseFuerKacheln, !byCS.fremdeHausaufgaben(k).isEmpty {
+                        Section("Andere Lehrkräfte der Klasse \(k.name)") {
+                            ForEach(byCS.fremdeHausaufgaben(k), id: \.ha.id) { e in
+                                HStack(alignment: .top, spacing: 10) {
+                                    RoundedRectangle(cornerRadius: 2).fill(FachFarbe.farbe(e.ha.fach)).frame(width: 4)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text([e.ha.fach, "fällig " + (Tag.lesen(e.ha.faellig).map(Tag.relativ) ?? e.ha.faellig), e.feed.lehrkraft ?? ""]
+                                            .filter { !$0.isEmpty }.joined(separator: " · "))
+                                            .font(.caption).foregroundStyle(.secondary)
+                                        Text(e.ha.aufgabe)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "lock").foregroundStyle(.tertiary).help("Von einer anderen Lehrkraft, nur lesen")
+                                }
+                            }
                         }
                     }
                 }

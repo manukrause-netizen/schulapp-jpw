@@ -48,6 +48,7 @@ struct AusteilDatei: Identifiable {
     var name: String
     var ext: String
     var istBild: Bool { Austeilen.bildEndungen.contains(ext.lowercased()) }
+    var istPDF: Bool { ext.lowercased() == ".pdf" }
 }
 
 struct LogZeile: Identifiable {
@@ -305,6 +306,7 @@ struct AusteilBereich: View {
     @AppStorage("v2.austeilZiel") private var ziel = ""
     @AppStorage("v2.austeilNummer") private var nummerieren = true
     @AppStorage("v2.austeilPDF") private var alsPDF = true
+    @AppStorage("v2.austeilAllesPDF") private var allesPDF = false
     @State private var zielOrdner: [String] = []
     @State private var vorhanden: [String: Int] = [:]
     @State private var vorhandenLaedt = false
@@ -313,10 +315,26 @@ struct AusteilBereich: View {
     @State private var fragen = false
     @State private var ziehen = false
     @State private var dateiFehler: String?
+    @State private var ordnerLaedt = false
+    /// Zähler zum Neuladen von Ordnern und „Schon in …“ (Knopf, Rückkehr in die App).
+    @State private var stand = 0
+    @Environment(\.scenePhase) private var phase
 
-    private func zielName(_ d: AusteilDatei) -> String {
+    /// Wird die Datei beim Austeilen in ein PDF umgewandelt?
+    private func wirdPDF(_ d: AusteilDatei) -> Bool {
+        if d.istPDF { return false }
+        if d.istBild { return alsPDF || allesPDF }
+        return allesPDF && PDFWandler.kann(d.ext)
+    }
+
+    private func zielName(_ d: AusteilDatei, pdf: Bool? = nil) -> String {
         let n = Austeilen.sauber(d.name)
-        return (n.isEmpty ? (d.original as NSString).deletingPathExtension : n) + (d.istBild && alsPDF ? ".pdf" : d.ext)
+        return (n.isEmpty ? (d.original as NSString).deletingPathExtension : n) + ((pdf ?? wirdPDF(d)) ? ".pdf" : d.ext)
+    }
+
+    /// Dateien, die trotz „Alle Formate in PDF“ unverändert bleiben.
+    private var nichtUmwandelbar: [AusteilDatei] {
+        allesPDF ? dateien.filter { !$0.istPDF && !wirdPDF($0) } : []
     }
 
     private func schonDa(_ name: String) -> Int {
@@ -336,13 +354,29 @@ struct AusteilBereich: View {
                     ForEach(zielOrdner, id: \.self) { p in Text(p.replacingOccurrences(of: "/", with: " › ")).tag(p) }
                 }
                 .pickerStyle(.menu)
+                .disabled(ordnerLaedt)
                 Toggle("Fortlaufend nummerieren", isOn: $nummerieren)
             } header: {
-                Text("In Ordner")
+                HStack {
+                    Text("In Ordner")
+                    Spacer()
+                    if ordnerLaedt || vorhandenLaedt {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Button { stand += 1 } label: { Image(systemName: "arrow.clockwise") }
+                            .buttonStyle(.borderless)
+                            .help("Ordner und Dateien neu aus dem ByCS-Drive laden")
+                    }
+                }
             } footer: {
+                VStack(alignment: .leading, spacing: 4) {
+                if !ordnerLaedt && zielOrdner.isEmpty && anzahl > 0 {
+                    Text("In den Schüler-Spaces gibt es noch keine Ordner. Unter „Ordner“ kannst du sie anlegen.")
+                }
                 Text(nummerieren
                      ? "Die Dateien bekommen die nächste freie Nummer im Ordner, z. B. „03 \(dateien.first.map { zielName($0) } ?? "Arbeitsblatt.pdf")“. Schon ausgeteilte Dateien werden übersprungen."
                      : "Dateien behalten ihren Namen. Schon vorhandene Dateien werden übersprungen.")
+                }
             }
             Section {
                 if vorhandenLaedt {
@@ -370,8 +404,9 @@ struct AusteilBereich: View {
                          aktiv: anzahl > 0 && !dateien.isEmpty && !m.laeuft) { fragen = true }
             ErgebnisAbschnitt(m: m)
         }
-        .task(id: m.klasse) { await zielOrdnerLaden() }
-        .task(id: "\(m.klasse)|\(ziel)") { await vorhandenLaden() }
+        .task(id: "\(m.klasse)|\(stand)") { await zielOrdnerLaden() }
+        .task(id: "\(m.klasse)|\(ziel)|\(stand)") { await vorhandenLaden() }
+        .onChange(of: phase) { _, neu in if neu == .active { stand += 1 } }
         .fileImporter(isPresented: $waehlen, allowedContentTypes: [.item], allowsMultipleSelection: true) { r in
             if case let .success(urls) = r { hinzufuegen(urls) }
         }
@@ -411,7 +446,7 @@ struct AusteilBereich: View {
                         }
                         .buttonStyle(.borderless)
                         TextField((d.original as NSString).deletingPathExtension, text: $d.name)
-                        Text(d.istBild && alsPDF ? ".pdf" : d.ext).foregroundStyle(.secondary)
+                        Text(wirdPDF(d) ? ".pdf" : d.ext).foregroundStyle(wirdPDF(d) && !d.istPDF ? Color.accentColor : .secondary)
                         if schonDa(zielName(d)) > 0 {
                             Text("schon da")
                                 .font(.caption.weight(.semibold))
@@ -422,11 +457,21 @@ struct AusteilBereich: View {
                         }
                     }
                 }
-                if dateien.contains(where: \.istBild) { Toggle("Bilder als PDF austeilen", isOn: $alsPDF) }
+                if dateien.contains(where: { !$0.istPDF }) { Toggle("Alle Formate in PDF umwandeln", isOn: $allesPDF) }
+                if !allesPDF && dateien.contains(where: \.istBild) { Toggle("Bilder als PDF austeilen", isOn: $alsPDF) }
             } header: {
                 Text("Ausgewählt (\(dateien.count))")
             } footer: {
-                Text("Namen antippen zum Ändern – so heißt die Datei dann bei den Schülern.")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Namen antippen zum Ändern – so heißt die Datei dann bei den Schülern.")
+                    if !nichtUmwandelbar.isEmpty {
+                        Text(nichtUmwandelbar.map(\.original).joined(separator: ", ")
+                             + (nichtUmwandelbar.count == 1 ? " lässt" : " lassen")
+                             + " sich auf diesem Gerät nicht in PDF umwandeln und " + (nichtUmwandelbar.count == 1 ? "wird" : "werden")
+                             + " unverändert ausgeteilt.")
+                            .foregroundStyle(.orange)
+                    }
+                }
             }
         }
     }
@@ -447,29 +492,30 @@ struct AusteilBereich: View {
                             ext: ext.isEmpty ? "" : "." + ext)
     }
 
-    /// Fächer aus der Ordnerstruktur plus vorhandene Ordner beim ersten Schüler (bis 4 Ebenen).
+    /// Nur Ordner, die es im ByCS-Drive gerade wirklich gibt (beim ersten Schüler der Klasse, bis 4 Ebenen).
+    /// Gelöschte Ordner verschwinden so sofort aus der Auswahl.
     private func zielOrdnerLaden() async {
+        ordnerLaedt = true
+        defer { ordnerLaedt = false }
         var gefunden: [String] = []
         if let erster = m.schueler().first {
-            func rein(_ pfad: String, _ tiefe: Int) async {
-                for e in ((try? await DriveAPI.liste(erster, pfad)) ?? []) where e.ordner {
+            // Oberste Ebene nicht lesbar (z. B. abgemeldet) → alte Auswahl behalten statt still nach oben auszuteilen.
+            guard let oben = try? await DriveAPI.liste(erster, "") else { return }
+            func rein(_ pfad: String, _ tiefe: Int, _ liste: [DriveEintrag]? = nil) async {
+                let inhalt: [DriveEintrag]
+                if let liste { inhalt = liste } else { inhalt = (try? await DriveAPI.liste(erster, pfad)) ?? [] }
+                for e in inhalt
+                    .sorted(by: { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) where e.ordner {
                     let p = pfad.isEmpty ? e.name : pfad + "/" + e.name
                     gefunden.append(p)
                     if tiefe < 4 { await rein(p, tiefe + 1) }
                 }
             }
-            await rein("", 1)
+            await rein("", 1, oben)
         }
-        var alle: [String] = []
-        func dazu(_ p: String) {
-            guard !alle.contains(p) else { return }
-            let eltern = (p as NSString).deletingLastPathComponent
-            if !eltern.isEmpty { dazu(eltern) }
-            alle.append(p)
-        }
-        (m.baum.pfade() + gefunden).forEach(dazu)
-        zielOrdner = alle
-        if !ziel.isEmpty && !alle.contains(ziel) { ziel = "" }
+        guard !Task.isCancelled else { return }
+        zielOrdner = gefunden
+        if !ziel.isEmpty && !gefunden.contains(ziel) { ziel = "" }
     }
 
     private func vorhandenLaden() async {
@@ -497,18 +543,35 @@ struct AusteilBereich: View {
         }
         let offen = dateien.filter { d in sch.contains { !(bestand[$0.id] ?? []).contains(zielName(d)) } }
         let breite = max(2, String(hoechste + offen.count).count)
-        struct Teil { var daten: Data; let basis: String; let name: String; var weg = false }
-        var teile: [Teil] = offen.enumerated().map { i, d in
-            let basis = zielName(d)
-            let name = nummerieren ? String(repeating: "0", count: max(0, breite - String(hoechste + 1 + i).count))
+        struct Teil { var daten: Data; var basis: String; var name: String; var weg = false }
+        func vollName(_ i: Int, _ basis: String) -> String {
+            nummerieren ? String(repeating: "0", count: max(0, breite - String(hoechste + 1 + i).count))
                 + "\(hoechste + 1 + i) " + basis : basis
-            return Teil(daten: d.daten, basis: basis, name: name)
         }
-        for i in teile.indices where offen[i].istBild && alsPDF {
-            do { teile[i].daten = try Austeilen.bildAlsPDF(teile[i].daten) } catch {
-                m.schreibe("\(teile[i].basis): \(error.localizedDescription)", .fehler)
-                teile[i].weg = true
+        var teile: [Teil] = offen.enumerated().map { i, d in
+            Teil(daten: d.daten, basis: zielName(d), name: vollName(i, zielName(d)))
+        }
+        for i in teile.indices where wirdPDF(offen[i]) {
+            if offen[i].istBild {
+                do { teile[i].daten = try Austeilen.bildAlsPDF(teile[i].daten) } catch {
+                    m.schreibe("\(teile[i].basis): \(error.localizedDescription)", .fehler)
+                    teile[i].weg = true
+                }
+                continue
             }
+            m.schreibe("Wandle „\(offen[i].original)“ in PDF um …", .leise)
+            do {
+                teile[i].daten = try await PDFWandler.pdf(teile[i].daten, endung: offen[i].ext)
+            } catch {
+                // Nicht umwandelbar: Original austeilen und kurz melden.
+                let basis = zielName(offen[i], pdf: false)
+                teile[i].basis = basis
+                teile[i].name = vollName(i, basis)
+                m.schreibe("Hinweis: „\(offen[i].original)“ – \(error.localizedDescription), wird unverändert ausgeteilt")
+            }
+        }
+        for d in offen where allesPDF && !d.istPDF && !wirdPDF(d) {
+            m.schreibe("Hinweis: „\(d.original)“ – Format lässt sich hier nicht umwandeln, wird unverändert ausgeteilt")
         }
         var fehler = 0
         for (i, s) in sch.enumerated() {
@@ -531,7 +594,7 @@ struct AusteilBereich: View {
         m.schreibe(fehler > 0 ? "Fertig mit \(fehler) Fehler(n)"
                    : teile.isEmpty ? "Alles war schon ausgeteilt"
                    : "Fertig · " + teile.map(\.name).joined(separator: ", "), fehler > 0 ? .fehler : .ok)
-        await vorhandenLaden()
+        stand += 1
     }
 }
 

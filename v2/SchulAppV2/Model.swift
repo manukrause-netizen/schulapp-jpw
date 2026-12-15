@@ -16,8 +16,18 @@ struct Klasse: SyncRecord {
     var schueler: [Schueler]? = nil
     /// Ich bin Klassenleitung dieser Klasse (dann gibt es für sie das Modul Belehrungen).
     var klassenleitung: Bool? = nil
+    /// Aus ByCS übernommene Klasse (Space „Klasse …“): ID der Klasse bei der Klassenleitung.
+    var quelle: UUID? = nil
+    /// Klassenleitung einer übernommenen Klasse (Empfänger der Notenlisten).
+    var klassenleitungName: String? = nil
+    var klassenleitungKonto: String? = nil
+    /// Bei eigener Klassenleitung: eingeladene Lehrkräfte mit ihren Fächern.
+    var lehrkraefte: [KlassenLehrkraft]? = nil
     var geaendert = Date()
     var geloescht = false
+
+    /// ID, unter der die Klasse im ByCS-Drive geführt wird (bei übernommenen Klassen die der Klassenleitung).
+    var byCSID: UUID { quelle ?? id }
 
     var schuelerSortiert: [Schueler] {
         (schueler ?? []).sorted {
@@ -25,6 +35,13 @@ struct Klasse: SyncRecord {
             return n == .orderedSame ? $0.vorname.localizedStandardCompare($1.vorname) == .orderedAscending : n == .orderedAscending
         }
     }
+}
+
+/// Lehrkraft einer Klasse im ByCS-Verzeichnis (Konto-ID von ByCS-Drive).
+struct KlassenLehrkraft: Codable, Equatable, Hashable, Identifiable {
+    var id: String
+    var name: String
+    var faecher: [String] = []
 }
 
 struct Schueler: Codable, Equatable, Hashable, Identifiable {
@@ -293,6 +310,8 @@ struct Note: SyncRecord {
     var nachweis: UUID? = nil
     /// Beim Eintragen gewählte Gewichtung; nil = Standard der Art.
     var gewicht: Double? = nil
+    /// Von einer Fachlehrkraft per Notenliste geschickt (Name); nil = selbst eingetragen.
+    var von: String? = nil
     var geaendert = Date()
     var geloescht = false
 
@@ -315,6 +334,8 @@ struct Leistungsnachweis: SyncRecord {
     var thema: String = ""
     /// Beim Eintragen gewählte Gewichtung; nil = Standard der Art.
     var gewicht: Double? = nil
+    /// Von einer Fachlehrkraft per Notenliste geschickt (Name); nil = selbst eingetragen.
+    var von: String? = nil
     var geaendert = Date()
     var geloescht = false
 }
@@ -467,6 +488,10 @@ struct Einstellungen: Codable, Equatable {
     var moduleAus: [String]?
     /// Schule, Schulleitung, Zeugnisdaten und „-/-“ für die Zeugniserstellung.
     var zeugnis: ZeugnisVorgaben?
+    /// Schüler-App: eigene Kennung der Lehrkraft (Dateiname im Klassen-Space) und angezeigter Name.
+    var schuelerApp: SchuelerAppEinstellungen?
+    /// Logo der Schule für Exporte (PNG, verkleinert), siehe Schulprofil.swift.
+    var schulLogo: Data?
     var geaendert = Date(timeIntervalSince1970: 0)
 
     /// Die Abos, die tatsächlich geladen werden.
@@ -474,6 +499,21 @@ struct Einstellungen: Codable, Equatable {
         if let k = kalenderKategorien, !k.isEmpty { return k.filter(\.aktiv) }
         if let a = kalenderAbo, !a.isEmpty { return [KalenderKategorie(name: "Schulmanager", url: a, aktiv: true)] }
         return []
+    }
+}
+
+/// Einstellungen für die Schüler-App „Mein Hausaufgabenheft“ (Klassen-Spaces „Hausaufgaben <Klasse>“ im ByCS-Drive).
+struct SchuelerAppEinstellungen: Codable, Equatable {
+    /// Zufällige Kennung, gleich auf allen Geräten der Lehrkraft; Dateiname „<kennung>.json“ im Klassen-Space.
+    var kennung: String
+    /// Name, den die Schüler bei den Hausaufgaben sehen (z. B. „Hr. Krause“); leer = keiner.
+    var name: String = ""
+    /// Hausaufgaben automatisch in die Klassen-Spaces schreiben.
+    var aktiv: Bool = true
+
+    static func neu() -> SchuelerAppEinstellungen {
+        let z = Array("abcdefghijkmnpqrstuvwxyz23456789")
+        return SchuelerAppEinstellungen(kennung: "lk-" + String((0..<10).map { _ in z.randomElement()! }))
     }
 }
 

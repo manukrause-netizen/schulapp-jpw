@@ -97,8 +97,9 @@ struct ZeugnisBaustein: SyncRecord {
 
 /// Angaben für die Zeugnisse, die nicht je Schüler sind.
 struct ZeugnisVorgaben: Codable, Equatable {
-    var schule = "Johann-Peter-Wagner-Mittelschule Theres"
-    var ort = "Theres"
+    /// Name und Ort der Schule, auch für alle anderen Exporte (Einstellungen → Schule).
+    var schule = ""
+    var ort = ""
     var schulleitung = ""
     var klassenleitung = ""
     /// Nach jedem Absatz „-/-“ (JPW-Vorgabe; laut Zeugnismuster Nr. 1.2 nicht mehr erforderlich).

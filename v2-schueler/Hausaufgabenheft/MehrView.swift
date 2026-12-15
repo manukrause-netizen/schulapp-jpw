@@ -1,0 +1,75 @@
+import SwiftUI
+
+struct MehrView: View {
+    @EnvironmentObject private var heft: Heft
+    @EnvironmentObject private var drive: DriveZugang
+    @Environment(\.abrufen) private var abrufen
+    @State private var abmeldenFragen = false
+
+    /// Name der Schule, wie ihn die Lehrkräfte in Teach4All eingetragen haben (aus den Klassen-Dateien).
+    private var schule: String? {
+        heft.daten.feeds.sorted { $0.key < $1.key }.lazy.compactMap { $0.value.schule }.first { !$0.isEmpty }
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                HStack(spacing: 14) {
+                    Image("SchulAppLogo").resizable().scaledToFit().frame(width: 56, height: 56)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Learn4All").font(.headline)
+                        Text(schule ?? "Mein Hausaufgabenheft").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+
+            Section {
+                LabeledContent("Klasse", value: heft.daten.klasse ?? "noch unbekannt")
+                LabeledContent("ByCS-Konto") {
+                    switch drive.zustand {
+                    case .angemeldet: Text("angemeldet").foregroundStyle(.green)
+                    case .abgemeldet: Text("nicht angemeldet").foregroundStyle(.red)
+                    default: Text("wird geprüft …").foregroundStyle(.secondary)
+                    }
+                }
+                if let d = heft.daten.letzterAbruf {
+                    LabeledContent("Zuletzt geladen", value: d.formatted(.dateTime.weekday(.abbreviated).day().month().hour().minute()
+                        .locale(Locale(identifier: "de_DE"))))
+                }
+                Button {
+                    Task { await abrufen() }
+                } label: {
+                    HStack {
+                        Label("Jetzt laden", systemImage: "arrow.clockwise")
+                        if drive.laedt { Spacer(); ProgressView() }
+                    }
+                }
+                .disabled(drive.laedt)
+                if drive.zustand == .abgemeldet {
+                    Button { drive.anmeldungZeigen = true } label: { Label("Mit ByCS anmelden", systemImage: "person.crop.circle") }
+                } else if drive.zustand == .angemeldet {
+                    Button(role: .destructive) { abmeldenFragen = true } label: {
+                        Label("Abmelden", systemImage: "rectangle.portrait.and.arrow.right")
+                    }
+                }
+            } header: {
+                Text("Hausaufgaben der Lehrkräfte")
+            } footer: {
+                Text("Deine Lehrkräfte legen Hausaufgaben und Probentermine im ByCS-Drive in den Ordner „Hausaufgaben \(heft.daten.klasse ?? "…")“. Die App liest sie mit deinem ByCS-Konto. Deine Häkchen, eigenen Einträge und To-dos bleiben nur auf diesem iPad.")
+            }
+
+            Section("Ferien") {
+                ForEach(Schuljahr.ferien.filter { $0.bis >= Tag.start(Date()) }) { f in
+                    LabeledContent(f.name, value: f.von == f.bis ? Tag.kurz(f.von) : "\(Tag.kurz(f.von)) – \(Tag.kurz(f.bis))")
+                }
+            }
+        }
+        .navigationTitle("Einstellungen")
+        .confirmationDialog("Vom ByCS-Konto abmelden?", isPresented: $abmeldenFragen, titleVisibility: .visible) {
+            Button("Abmelden", role: .destructive) { Task { await drive.abmelden() } }
+        } message: {
+            Text("Deine Einträge bleiben erhalten. Neue Hausaufgaben kommen erst wieder, wenn du dich anmeldest.")
+        }
+    }
+}

@@ -5,7 +5,9 @@ import UniformTypeIdentifiers
 
 struct KlassenView: View {
     @EnvironmentObject private var store: SyncStore
+    @ObservedObject private var byCS = KlassenByCS.shared
     @State private var bearbeiten: Klasse?
+    @State private var byCSKlasse: Klasse?
 
     private var klassen: [Klasse] {
         store.doc.klassen.aktiv.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -27,12 +29,22 @@ struct KlassenView: View {
                                     .background(Capsule().fill(Color.accentColor.opacity(0.15)))
                             }
                         }
-                        Text("\(k.schueler?.count ?? 0) Schülerinnen und Schüler")
+                        Text("\(k.schueler?.count ?? 0) Schülerinnen und Schüler"
+                             + (k.quelle != nil ? " · aus ByCS (Klassenleitung \(k.klassenleitungName ?? "–"))" : ""))
                             .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .overlay(alignment: .trailing) {
+                    Button { byCSKlasse = k } label: {
+                        Label("ByCS", systemImage: k.quelle != nil || byCS.lehrerSpaces[k.name.trimmingCharacters(in: .whitespaces)] != nil
+                              ? "person.3.sequence.fill" : "person.3.sequence")
+                    }
+                    .buttonStyle(.bordered)
+                    .help("Klasse im ByCS-Drive: anlegen, Lehrkräfte einladen")
+                }
                 .contextMenu {
                     Button("Löschen", systemImage: "trash", role: .destructive) { store.loesche(k, in: \.klassen) }
                 }
@@ -43,11 +55,22 @@ struct KlassenView: View {
         }
         .navigationTitle("Klassen")
         .toolbar {
+            Button {
+                Task { await byCS.abgleichen(store) }
+            } label: { Label("Klassen aus ByCS holen", systemImage: "arrow.down.circle") }
+                .disabled(byCS.laeuft)
+                .help("Klassen übernehmen, in die dich eine Klassenleitung eingeladen hat")
             Button { bearbeiten = Klasse(name: "") } label: { Label("Klasse hinzufügen", systemImage: "plus") }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if let m = byCS.meldung {
+                Text(m).font(.callout).padding(10).frame(maxWidth: .infinity).background(.bar)
+            }
         }
         .sheet(item: $bearbeiten) { k in
             KlasseBearbeitenView(klasse: k) { store.speichere($0, in: \.klassen) }
         }
+        .sheet(item: $byCSKlasse) { k in KlasseByCSView(klasseID: k.id) }
     }
 }
 
@@ -268,6 +291,7 @@ struct SyncEinstellungenView: View {
                 }
                 .disabled(store.syncLaeuft)
             }
+            SchuelerAppEinstellungenView()
             Section {
                 Button("Anderen Ordner oder anderes Sync-Passwort …") { neuFragen = true }
             } footer: {
