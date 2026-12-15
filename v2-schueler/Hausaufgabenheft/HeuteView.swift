@@ -2,8 +2,8 @@ import SwiftUI
 
 struct HeuteView: View {
     @EnvironmentObject private var heft: Heft
-    @EnvironmentObject private var drive: DriveZugang
     @Environment(\.abrufen) private var abrufen
+    @Environment(\.oeffnen) private var oeffnen
     @Environment(\.horizontalSizeClass) private var breite
     @State private var neueHA: EigeneHausaufgabe?
 
@@ -32,14 +32,14 @@ struct HeuteView: View {
                         hausaufgabenKarte.frame(maxWidth: .infinity)
                         Grid(horizontalSpacing: 18, verticalSpacing: 18) {
                             GridRow { probeKarte; todoKarte }
-                            GridRow { ferienKarte; einstellungenKarte }
+                            GridRow { ferienKarte; ZitatKachel() }
                         }
                         .frame(maxWidth: .infinity)
                     }
                 } else {
                     hausaufgabenKarte
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
-                        probeKarte; todoKarte; ferienKarte; einstellungenKarte
+                        probeKarte; todoKarte; ferienKarte; ZitatKachel()
                     }
                 }
             }
@@ -57,6 +57,22 @@ struct HeuteView: View {
 
     /// Große Begrüßung statt Leiste oben.
     private var kopf: some View {
+        HStack(alignment: .top) {
+            kopfText
+            Spacer(minLength: 8)
+            // Einstellungen nur als kleiner Knopf, keine eigene Kachel.
+            Button { oeffnen(.mehr) } label: {
+                Image(systemName: "ellipsis")
+                    .font(.title3.weight(.bold))
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(Color(.secondarySystemGroupedBackground)))
+            }
+            .accessibilityLabel("Einstellungen")
+            .padding(.top, 8)
+        }
+    }
+
+    private var kopfText: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(begruessung).font(.system(size: 38, weight: .heavy))
             Text([Date().formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "de_DE"))),
@@ -175,20 +191,6 @@ struct HeuteView: View {
             }
         } else {
             Color.clear.frame(height: 0)
-        }
-    }
-
-    private var einstellungenKarte: some View {
-        Kachel(titel: "Einstellungen", symbol: "gearshape.fill", farbe: .gray, ziel: .mehr) {
-            switch drive.zustand {
-            case .angemeldet: Label("ByCS angemeldet", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-            case .abgemeldet: Label("Nicht angemeldet", systemImage: "exclamationmark.circle.fill").foregroundStyle(.red)
-            default: Text("Anmeldung wird geprüft …").foregroundStyle(.secondary)
-            }
-            if let d = heft.daten.letzterAbruf {
-                Text("Zuletzt geladen \(d.formatted(.dateTime.weekday(.abbreviated).hour().minute().locale(Locale(identifier: "de_DE"))))")
-                    .font(.callout).foregroundStyle(.secondary)
-            }
         }
     }
 
