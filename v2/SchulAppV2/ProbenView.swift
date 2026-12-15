@@ -6,6 +6,7 @@ struct ProbenView: View {
 
     @EnvironmentObject private var store: SyncStore
     @EnvironmentObject private var abo: KalenderAbo
+    @ObservedObject private var byCS = KlassenByCS.shared
     /// Gewählte Jahrgangsstufe (0 = alle abonnierten); gilt auch für die Karte auf „Heute“.
     @AppStorage("v2.probenJahrgang") private var filterWert = 0
     private var filter: Int? { filterWert == 0 ? nil : filterWert }
@@ -21,7 +22,16 @@ struct ProbenView: View {
     private var liste: [ProbenZeile] {
         let heute = Tag.start(Date())
         // Standard: die letzten 14 Tage (abgeblendet) und alles Kommende.
-        return store.probenZeilen(abo: abo, jahrgang: filter).filter { vergangeneZeigen || $0.datum >= Tag.plus(heute, -14) }
+        // Dazu Probentermine, die andere Lehrkräfte der eigenen Klassen selbst eingetragen haben (Klassen über ByCS).
+        let fremde = store.klassen.flatMap { k in
+            byCS.fremdeProben(k).compactMap { e -> ProbenZeile? in
+                guard let d = Tag.lesen(e.probe.datum) else { return nil }
+                return ProbenZeile(id: "f" + e.probe.id, datum: d, titel: [e.probe.fach, e.probe.thema].filter { !$0.isEmpty }.joined(separator: ": "),
+                                   klasse: k.name, detail: e.feed.lehrkraft ?? "", farbe: .purple)
+            }
+        }
+        return (store.probenZeilen(abo: abo, jahrgang: filter) + fremde).sorted { $0.datum < $1.datum }
+            .filter { vergangeneZeigen || $0.datum >= Tag.plus(heute, -14) }
     }
 
     var body: some View {

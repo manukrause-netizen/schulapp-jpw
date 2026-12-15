@@ -70,7 +70,7 @@ struct KalenderView: View {
                 Button { bearbeiten = TerminAuswahl(termin: Termin(titel: "", datum: datum)) } label: {
                     Label("Mein Termin", systemImage: "plus")
                 }
-                .help("Eigener Termin, nur in deiner SchulApp sichtbar")
+                .help("Eigener Termin, nur in deiner App sichtbar")
             }
         }
         .sheet(item: $bearbeiten) { a in
@@ -437,7 +437,7 @@ struct TerminBearbeiten: View {
                     }
                 }
                 Section {
-                    Label("Dieser Termin ist nur für dich sichtbar, in deiner SchulApp auf deinen Geräten. Termine für alle trägst du im Schulmanager-Kalender ein.",
+                    Label("Dieser Termin ist nur für dich sichtbar, in Teach4All auf deinen Geräten. Termine für alle trägst du im Schulmanager-Kalender ein.",
                           systemImage: "lock")
                         .font(.callout).foregroundStyle(.secondary)
                 }

@@ -6,6 +6,8 @@ struct SchulAppV2App: App {
     @StateObject private var abo = KalenderAbo()
     @Environment(\.scenePhase) private var phase
 
+    init() { Stil.schriftenLaden() }
+
     var body: some Scene {
         WindowGroup {
             Group {
@@ -19,6 +21,23 @@ struct SchulAppV2App: App {
             .environmentObject(store)
             .environmentObject(abo)
             .task { await store.start() }
+            // Schüler-App: Hausaufgaben nach Änderungen in die Klassenordner im ByCS-Drive schreiben.
+            .onChange(of: store.doc.hausaufgaben) { KlassenOrdner.shared.planen(store, abo) }
+            .onChange(of: store.doc.proben) { KlassenOrdner.shared.planen(store, abo) }
+            .onChange(of: abo.ereignisse) { KlassenOrdner.shared.planen(store, abo) }
+            .onChange(of: store.zustand) { _, z in if z == .bereit { KlassenOrdner.shared.planen(store, abo) } }
+            .onChange(of: store.doc.klassen) { KlassenByCS.shared.planen(store) }
+            .task {
+                // Klassen über ByCS: übernehmen, Hausaufgaben der anderen Lehrkräfte und Notenlisten holen (alle 10 Minuten).
+                try? await Task.sleep(nanoseconds: 8_000_000_000)
+                while !Task.isCancelled {
+                    if store.zustand == .bereit, store.doc.einstellungen.schuelerApp != nil
+                        || store.doc.klassen.contains(where: { $0.quelle != nil || $0.klassenleitung == true }) {
+                        await KlassenByCS.shared.abgleichen(store)
+                    }
+                    try? await Task.sleep(nanoseconds: 600_000_000_000)
+                }
+            }
             .task {
                 // Alle 5 Minuten abgleichen, solange die App offen ist.
                 while !Task.isCancelled {
@@ -71,7 +90,7 @@ struct RootView: View {
     enum Item: String, CaseIterable, Identifiable {
         case heute = "Heute", unterricht = "Unterricht", schueler = "Schüler", noten = "Noten", hausaufgaben = "Hausaufgaben",
              proben = "Probentermine", listen = "Listen", tafel = "Tafel", kalender = "Kalender",
-             belehrungen = "Belehrungen", drive = "ByCS-Drive", mail = "Dienstmail", klassen = "Klassen", sync = "Sync"
+             belehrungen = "Belehrungen", drive = "ByCS-Drive", mail = "Dienstmail", klassen = "Klassen", schule = "Schule", sync = "Sync"
         var id: String { rawValue }
         var symbol: String {
             switch self {
@@ -88,11 +107,12 @@ struct RootView: View {
             case .drive: return "folder"
             case .mail: return "envelope"
             case .klassen: return "person.3"
+            case .schule: return "building.columns"
             case .sync: return "arrow.triangle.2.circlepath.icloud"
             }
         }
         static let module: [Item] = [.heute, .unterricht, .tafel, .schueler, .noten, .hausaufgaben, .proben, .listen, .kalender, .belehrungen, .drive, .mail]
-        static let einstellungen: [Item] = [.klassen, .sync]
+        static let einstellungen: [Item] = [.klassen, .schule, .sync]
     }
 
     @EnvironmentObject private var store: SyncStore
@@ -124,7 +144,7 @@ struct RootView: View {
                         .buttonStyle(.plain)
                 }
             }
-            .navigationTitle("SchulApp")
+            .navigationTitle("Teach4All")
             // Dienstmail im Hintergrund laden, damit der Zähler ungelesener Mails stimmt.
             .task { if module.contains(.mail) { mail.ladeStart() } }
             .safeAreaInset(edge: .bottom) { SyncStatusLeiste().padding(10) }
@@ -159,6 +179,7 @@ struct RootView: View {
                 case .drive: DriveView()
                 case .mail: MailView()
                 case .klassen: KlassenView()
+                case .schule: SchulEinstellungenView()
                 case .sync: SyncEinstellungenView()
                 case let item:
                     ContentUnavailableView(item.rawValue, systemImage: item.symbol,
@@ -166,6 +187,17 @@ struct RootView: View {
                 }
                 }
                 .environment(\.modulOeffnen) { selection = $0 }
+                #if os(macOS)
+                // Am Mac lässt sich der Fenstertitel nicht gestalten: Überschrift im Stil der App über dem Modul.
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if let m = selection, m != .heute, m != .tafel {
+                        SeitenKopf(titel: m.rawValue, groesse: 30)
+                            .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 8)
+                            .background(.bar)
+                    }
+                }
+                .ohneSeitentitel()
+                #endif
             }
         }
     }

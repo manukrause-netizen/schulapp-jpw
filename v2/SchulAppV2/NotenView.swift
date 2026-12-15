@@ -335,6 +335,7 @@ struct NotenVerwaltungView: View {
     @State private var vorschau: URL?
     @State private var csv: CSVDatei?
     @State private var csvExport = false
+    @State private var byCSMeldung: String?
 
     static let uebersicht = "Übersicht aller Fächer"
     private let nameBreite: CGFloat = 190
@@ -376,6 +377,9 @@ struct NotenVerwaltungView: View {
             .quickLookPreview($vorschau)
             .fileExporter(isPresented: $csvExport, document: csv, contentType: .commaSeparatedText,
                           defaultFilename: "Notenliste \(k.name) \(f)") { _ in }
+            .alert("ByCS-Drive", isPresented: Binding(get: { byCSMeldung != nil }, set: { if !$0 { byCSMeldung = nil } })) {
+                Button("OK") { byCSMeldung = nil }
+            } message: { Text(byCSMeldung ?? "") }
         } else {
             ContentUnavailableView("Keine Klassen", systemImage: "person.3",
                                    description: Text("Lege zuerst unter Einstellungen → Klassen eine Klasse an."))
@@ -434,6 +438,28 @@ struct NotenVerwaltungView: View {
             }
             Button("Notenberichte der ganzen Klasse (PDF)", systemImage: "doc.on.doc") {
                 vorschau = NotenBericht.pdf(store: store, klasse: t.klasse, schueler: t.schueler)
+            }
+            Divider()
+            if t.klasse.quelle != nil, !uebersicht {
+                Button("Notenliste \(t.fach) an Klassenleitung senden", systemImage: "paperplane") {
+                    Task {
+                        do {
+                            try await KlassenByCS.shared.notenlisteSenden(t.klasse, fach: t.fach, store: store)
+                            byCSMeldung = "Die Notenliste \(t.fach) liegt in deinem ByCS-Drive (Ordner „\(Notenliste.ordner)“) und ist nur für \(t.klasse.klassenleitungName ?? "die Klassenleitung") freigegeben."
+                        } catch { byCSMeldung = error.localizedDescription }
+                    }
+                }
+            }
+            if t.klasse.klassenleitung == true, t.klasse.quelle == nil {
+                Button("Notenlisten der Fachlehrkräfte abrufen", systemImage: "tray.and.arrow.down") {
+                    Task {
+                        do {
+                            DriveBrowser.shared.ladeStart()
+                            let n = try await KlassenByCS.shared.notenlistenEmpfangen(store)
+                            byCSMeldung = n == 0 ? "Keine neuen oder geänderten Notenlisten." : "\(n) Notenliste(n) übernommen."
+                        } catch { byCSMeldung = error.localizedDescription }
+                    }
+                }
             }
             Divider()
             Button(uebersicht ? "Übersicht als CSV (Excel)" : "Notenliste als CSV (Excel)", systemImage: "tablecells") {
@@ -549,10 +575,13 @@ struct NotenVerwaltungView: View {
                         .padding(.horizontal, 3)
                         .frame(width: zelle - 4, height: 58)
                         .background(RoundedRectangle(cornerRadius: 6).fill(nw.art == .probe ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.12)))
+                        .overlay(alignment: .topTrailing) {
+                            if nw.von != nil { Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 8)).padding(3).foregroundStyle(.secondary) }
+                        }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help(nw.art.rawValue + (nw.thema.isEmpty ? "" : ": " + nw.thema))
+                    .help(nw.art.rawValue + (nw.thema.isEmpty ? "" : ": " + nw.thema) + (nw.von.map { " · geschickt von " + $0 } ?? ""))
                     .frame(width: zelle)
                 }
                 Text("Ø").font(.caption.weight(.semibold)).frame(width: 60)
@@ -837,10 +866,10 @@ struct NotenlisteSeite: View {
                 Spacer()
                 HStack(alignment: .bottom, spacing: 10) {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("Johann-Peter-Wagner-Mittelschule Theres").font(.system(size: 9, weight: .semibold))
-                        Text("Schuljahr 2026/27").font(.system(size: 9))
+                        Text(Schulprofil.name).font(.system(size: 9, weight: .semibold))
+                        Text("Schuljahr \(ZeugnisTermine.schuljahr)").font(.system(size: 9))
                     }
-                    Image("SchulLogo").resizable().interpolation(.high).scaledToFit().frame(height: 38)
+                    SchulLogoBild(hoehe: 38)
                 }
             }
             .frame(height: 44)
@@ -940,10 +969,10 @@ struct NotenUebersichtSeite: View {
                 Spacer()
                 HStack(alignment: .bottom, spacing: 10) {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("Johann-Peter-Wagner-Mittelschule Theres").font(.system(size: 9, weight: .semibold))
-                        Text("Schuljahr 2026/27").font(.system(size: 9))
+                        Text(Schulprofil.name).font(.system(size: 9, weight: .semibold))
+                        Text("Schuljahr \(ZeugnisTermine.schuljahr)").font(.system(size: 9))
                     }
-                    Image("SchulLogo").resizable().interpolation(.high).scaledToFit().frame(height: 38)
+                    SchulLogoBild(hoehe: 38)
                 }
             }
             .frame(height: 44)
@@ -1025,8 +1054,8 @@ struct NachweisSeite: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
-                    Image("SchulLogo").resizable().interpolation(.high).scaledToFit().frame(height: 36)
-                    Text("Johann-Peter-Wagner-Mittelschule Theres").font(.system(size: 7, weight: .semibold))
+                    SchulLogoBild(hoehe: 36)
+                    Text(Schulprofil.name).font(.system(size: 7, weight: .semibold))
                 }
             }
             Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
