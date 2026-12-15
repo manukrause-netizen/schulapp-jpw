@@ -262,28 +262,39 @@ struct ModulDock: View {
     @Binding var selection: RootView.Item?
     let ungelesen: Int
 
+    /// Verfügbare Höhe des Docks (gemessen), daraus ergibt sich die Größe der Symbole.
+    @State private var verfuegbar: CGFloat = 700
+
+    /// Knopfhöhe so groß wie möglich, aber so, dass alle Module ohne Scrollen hineinpassen.
+    private var hoehe: CGFloat {
+        let anzahl = CGFloat(module.count + 1)
+        let frei = verfuegbar - 20 - 9 - 62
+        return min(116, max(40, (frei / anzahl).rounded(.down) - 2))
+    }
+    private var breite: CGFloat { max(84, DockKnopf.groesseFuer(hoehe) + 36) }
+
     var body: some View {
-        GeometryReader { geo in
-            // Knopfhöhe so wählen, dass alle Module ohne Scrollen hineinpassen (zwischen 40 und 56 pt).
-            let anzahl = CGFloat(module.count + 1)
-            let frei = geo.size.height - 20 - 9 - 62
-            let hoehe = min(56, max(40, (frei / anzahl).rounded(.down) - 2))
-            VStack(spacing: 0) {
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 2) {
-                        ForEach(module) { knopf($0, hoehe: hoehe) }
-                        Rectangle().fill(.quaternary).frame(width: 40, height: 1).padding(.vertical, 4)
-                        knopf(.einstellungen, hoehe: hoehe)
-                    }
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity)
+        VStack(spacing: 0) {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 2) {
+                    ForEach(module) { knopf($0, hoehe: hoehe) }
+                    Rectangle().fill(.quaternary).frame(width: 40, height: 1).padding(.vertical, 4)
+                    knopf(.einstellungen, hoehe: hoehe)
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                SyncStatusLeiste(kompakt: true)
-                    .padding(.top, 4).padding(.bottom, 8)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity)
             }
+            .scrollBounceBehavior(.basedOnSize)
+            SyncStatusLeiste(kompakt: true)
+                .padding(.top, 4).padding(.bottom, 8)
         }
-        .frame(width: 84)
+        .frame(maxHeight: .infinity)
+        .background(GeometryReader { g in
+            Color.clear
+                .onAppear { verfuegbar = g.size.height }
+                .onChange(of: g.size.height) { _, h in verfuegbar = h }
+        })
+        .frame(width: breite)
         .background(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(.regularMaterial)
@@ -318,7 +329,10 @@ struct DockKnopf: View {
     var appIcon = false
     let aktion: () -> Void
 
-    private var symbolGroesse: CGFloat { min(32, max(22, hoehe - 24)) }
+    /// Symbolgröße zur Knopfhöhe: Höhe minus Beschriftung und Abstände, höchstens 80 pt.
+    static func groesseFuer(_ hoehe: CGFloat) -> CGFloat { min(80, max(22, hoehe - schrift(hoehe) - 16)) }
+    static func schrift(_ hoehe: CGFloat) -> CGFloat { hoehe < 48 ? 9 : hoehe < 72 ? 10 : hoehe < 96 ? 11 : 12 }
+    private var symbolGroesse: CGFloat { Self.groesseFuer(hoehe) }
 
     @ViewBuilder private var symbolBild: some View {
         if appIcon {
@@ -353,13 +367,13 @@ struct DockKnopf: View {
                         }
                     }
                 Text(titel)
-                    .font(.system(size: hoehe < 48 ? 9 : 10, weight: aktiv ? .semibold : .medium))
+                    .font(.system(size: Self.schrift(hoehe), weight: aktiv ? .semibold : .medium))
                     .tracking(-0.2)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                     .foregroundStyle(aktiv ? Color.primary : Color.secondary)
             }
-            .frame(width: 78)
+            .frame(width: max(78, symbolGroesse + 30))
             .padding(.top, hoehe < 48 ? 2 : 4).padding(.bottom, hoehe < 48 ? 2 : 3)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(aktiv ? Color.primary.opacity(0.08) : Color.clear))
