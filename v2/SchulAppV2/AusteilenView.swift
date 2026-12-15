@@ -48,6 +48,7 @@ struct AusteilDatei: Identifiable {
     var name: String
     var ext: String
     var istBild: Bool { Austeilen.bildEndungen.contains(ext.lowercased()) }
+    var istPDF: Bool { ext.lowercased() == ".pdf" }
 }
 
 struct LogZeile: Identifiable {
@@ -305,6 +306,7 @@ struct AusteilBereich: View {
     @AppStorage("v2.austeilZiel") private var ziel = ""
     @AppStorage("v2.austeilNummer") private var nummerieren = true
     @AppStorage("v2.austeilPDF") private var alsPDF = true
+    @AppStorage("v2.austeilAllesPDF") private var allesPDF = false
     @State private var zielOrdner: [String] = []
     @State private var vorhanden: [String: Int] = [:]
     @State private var vorhandenLaedt = false
@@ -314,9 +316,21 @@ struct AusteilBereich: View {
     @State private var ziehen = false
     @State private var dateiFehler: String?
 
-    private func zielName(_ d: AusteilDatei) -> String {
+    /// Wird die Datei beim Austeilen in ein PDF umgewandelt?
+    private func wirdPDF(_ d: AusteilDatei) -> Bool {
+        if d.istPDF { return false }
+        if d.istBild { return alsPDF || allesPDF }
+        return allesPDF && PDFWandler.kann(d.ext)
+    }
+
+    private func zielName(_ d: AusteilDatei, pdf: Bool? = nil) -> String {
         let n = Austeilen.sauber(d.name)
-        return (n.isEmpty ? (d.original as NSString).deletingPathExtension : n) + (d.istBild && alsPDF ? ".pdf" : d.ext)
+        return (n.isEmpty ? (d.original as NSString).deletingPathExtension : n) + ((pdf ?? wirdPDF(d)) ? ".pdf" : d.ext)
+    }
+
+    /// Dateien, die trotz „Alle Formate in PDF“ unverändert bleiben.
+    private var nichtUmwandelbar: [AusteilDatei] {
+        allesPDF ? dateien.filter { !$0.istPDF && !wirdPDF($0) } : []
     }
 
     private func schonDa(_ name: String) -> Int {
@@ -411,7 +425,7 @@ struct AusteilBereich: View {
                         }
                         .buttonStyle(.borderless)
                         TextField((d.original as NSString).deletingPathExtension, text: $d.name)
-                        Text(d.istBild && alsPDF ? ".pdf" : d.ext).foregroundStyle(.secondary)
+                        Text(wirdPDF(d) ? ".pdf" : d.ext).foregroundStyle(wirdPDF(d) && !d.istPDF ? Color.accentColor : .secondary)
                         if schonDa(zielName(d)) > 0 {
                             Text("schon da")
                                 .font(.caption.weight(.semibold))
@@ -422,11 +436,21 @@ struct AusteilBereich: View {
                         }
                     }
                 }
-                if dateien.contains(where: \.istBild) { Toggle("Bilder als PDF austeilen", isOn: $alsPDF) }
+                if dateien.contains(where: { !$0.istPDF }) { Toggle("Alle Formate in PDF umwandeln", isOn: $allesPDF) }
+                if !allesPDF && dateien.contains(where: \.istBild) { Toggle("Bilder als PDF austeilen", isOn: $alsPDF) }
             } header: {
                 Text("Ausgewählt (\(dateien.count))")
             } footer: {
-                Text("Namen antippen zum Ändern – so heißt die Datei dann bei den Schülern.")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Namen antippen zum Ändern – so heißt die Datei dann bei den Schülern.")
+                    if !nichtUmwandelbar.isEmpty {
+                        Text(nichtUmwandelbar.map(\.original).joined(separator: ", ")
+                             + (nichtUmwandelbar.count == 1 ? " lässt" : " lassen")
+                             + " sich auf diesem Gerät nicht in PDF umwandeln und " + (nichtUmwandelbar.count == 1 ? "wird" : "werden")
+                             + " unverändert ausgeteilt.")
+                            .foregroundStyle(.orange)
+                    }
+                }
             }
         }
     }
@@ -497,18 +521,35 @@ struct AusteilBereich: View {
         }
         let offen = dateien.filter { d in sch.contains { !(bestand[$0.id] ?? []).contains(zielName(d)) } }
         let breite = max(2, String(hoechste + offen.count).count)
-        struct Teil { var daten: Data; let basis: String; let name: String; var weg = false }
-        var teile: [Teil] = offen.enumerated().map { i, d in
-            let basis = zielName(d)
-            let name = nummerieren ? String(repeating: "0", count: max(0, breite - String(hoechste + 1 + i).count))
+        struct Teil { var daten: Data; var basis: String; var name: String; var weg = false }
+        func vollName(_ i: Int, _ basis: String) -> String {
+            nummerieren ? String(repeating: "0", count: max(0, breite - String(hoechste + 1 + i).count))
                 + "\(hoechste + 1 + i) " + basis : basis
-            return Teil(daten: d.daten, basis: basis, name: name)
         }
-        for i in teile.indices where offen[i].istBild && alsPDF {
-            do { teile[i].daten = try Austeilen.bildAlsPDF(teile[i].daten) } catch {
-                m.schreibe("\(teile[i].basis): \(error.localizedDescription)", .fehler)
-                teile[i].weg = true
+        var teile: [Teil] = offen.enumerated().map { i, d in
+            Teil(daten: d.daten, basis: zielName(d), name: vollName(i, zielName(d)))
+        }
+        for i in teile.indices where wirdPDF(offen[i]) {
+            if offen[i].istBild {
+                do { teile[i].daten = try Austeilen.bildAlsPDF(teile[i].daten) } catch {
+                    m.schreibe("\(teile[i].basis): \(error.localizedDescription)", .fehler)
+                    teile[i].weg = true
+                }
+                continue
             }
+            m.schreibe("Wandle „\(offen[i].original)“ in PDF um …", .leise)
+            do {
+                teile[i].daten = try await PDFWandler.pdf(teile[i].daten, endung: offen[i].ext)
+            } catch {
+                // Nicht umwandelbar: Original austeilen und kurz melden.
+                let basis = zielName(offen[i], pdf: false)
+                teile[i].basis = basis
+                teile[i].name = vollName(i, basis)
+                m.schreibe("Hinweis: „\(offen[i].original)“ – \(error.localizedDescription), wird unverändert ausgeteilt")
+            }
+        }
+        for d in offen where allesPDF && !d.istPDF && !wirdPDF(d) {
+            m.schreibe("Hinweis: „\(d.original)“ – Format lässt sich hier nicht umwandeln, wird unverändert ausgeteilt")
         }
         var fehler = 0
         for (i, s) in sch.enumerated() {
