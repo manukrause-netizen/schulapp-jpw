@@ -30,6 +30,8 @@ struct HauptView: View {
     @State private var pfad: [Reiter] = []
     @State private var meldung: String?
     @State private var letzterVersuch = Date.distantPast
+    /// Anmeldung abgebrochen: das Fenster nicht von selbst wieder öffnen (erst über Einstellungen).
+    @State private var anmeldungAbgebrochen = false
 
     var body: some View {
         // Keine Reiterleiste: Die Übersicht besteht aus großen Kacheln, jede öffnet ihren Bereich.
@@ -57,7 +59,9 @@ struct HauptView: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
-        .sheet(isPresented: $drive.anmeldungZeigen, onDismiss: { Task { await abrufen(still: true) } }) {
+        .sheet(isPresented: $drive.anmeldungZeigen, onDismiss: {
+            if drive.zustand == .angemeldet { Task { await abrufen(still: true) } } else { anmeldungAbgebrochen = true }
+        }) {
             AnmeldungView()
         }
         .task {
@@ -87,7 +91,7 @@ struct HauptView: View {
             else if !still { zeige("Alles aktuell") }
         } catch DriveZugang.AbrufFehler.nichtAngemeldet {
             // Beim ersten Start oder wenn die Anmeldung abgelaufen ist: Anmeldefenster öffnen.
-            if !still || heft.daten.letzterAbruf == nil { drive.anmeldungZeigen = true }
+            if !still || (heft.daten.letzterAbruf == nil && !anmeldungAbgebrochen) { drive.anmeldungZeigen = true }
         } catch {
             if !still { zeige(error.localizedDescription) }
         }

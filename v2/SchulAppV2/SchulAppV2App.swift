@@ -11,7 +11,7 @@ struct SchulAppV2App: App {
             Group {
                 switch store.zustand {
                 case .startet: ProgressView()
-                case .einrichten: EinrichtungView()
+                case .einrichten: EinrichtungView().mitAppMarke()
                 case .bereit: RootView()
                 }
             }
