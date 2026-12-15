@@ -152,9 +152,10 @@ struct ZitatKachel: View {
                 HStack(spacing: 10) {
                     Image(systemName: "quote.opening")
                         .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Palette.symbolWeiss)
                         .frame(width: 34, height: 34)
-                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.pink))
+                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Palette.altrosa)
+                            .environment(\.colorScheme, .light))
                     Text("Spruch des Moments").font(.title3.weight(.bold))
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)

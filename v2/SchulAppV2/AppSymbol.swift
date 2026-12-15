@@ -5,7 +5,8 @@ struct AppSymbol: View {
     var groesse: CGFloat = 40
 
     var body: some View {
-        Image("AppLogo")
+        // Ab etwa 80 pt das 1024er-Bild nehmen, sonst wird das Icon unscharf.
+        Image(groesse > 80 ? "AppLogoGross" : "AppLogo")
             .resizable()
             .interpolation(.high)
             .frame(width: groesse, height: groesse)
@@ -20,13 +21,19 @@ struct StartBild: ViewModifier {
     @State private var sichtbar = true
 
     func body(content: Content) -> some View {
-        content.overlay {
+        ZStack {
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             if sichtbar {
-                ZStack {
-                    Color(white: 0.97).ignoresSafeArea()
-                    AppSymbol(groesse: 140)
-                        .shadow(color: .black.opacity(0.18), radius: 16, y: 8)
+                GeometryReader { geo in
+                    ZStack {
+                        Color(white: 0.97)
+                        AppSymbol(groesse: min(300, max(180, min(geo.size.width, geo.size.height) * 0.38)))
+                            .shadow(color: .black.opacity(0.18), radius: 20, y: 10)
+                    }
+                    .frame(width: geo.size.width, height: geo.size.height)
                 }
+                .ignoresSafeArea()
                 .transition(.opacity)
                 .task {
                     try? await Task.sleep(nanoseconds: 1_200_000_000)

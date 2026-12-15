@@ -51,7 +51,7 @@ struct ProbenView: View {
                 if !p.hinweis.isEmpty { Text(p.hinweis).font(.callout).foregroundStyle(.secondary) }
                 Text(n == 0 ? "heute" : n == 1 ? "morgen" : "in \(n) Tagen · \(Tag.kurz(p.datum))")
                     .font(.caption.weight(n <= 3 ? .semibold : .regular))
-                    .foregroundStyle(n <= 3 ? Color.orange : Color.secondary)
+                    .foregroundStyle(n <= 3 ? Palette.ocker : Color.secondary)
                 if p.eigen { Text("eigener Eintrag").font(.caption).foregroundStyle(.secondary) }
             }
             Spacer(minLength: 0)

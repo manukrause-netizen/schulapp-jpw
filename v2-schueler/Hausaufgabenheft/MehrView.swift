@@ -29,8 +29,8 @@ struct MehrView: View {
                 LabeledContent("Klasse", value: heft.daten.klasse ?? "noch unbekannt")
                 LabeledContent("ByCS-Konto") {
                     switch drive.zustand {
-                    case .angemeldet: Text("angemeldet").foregroundStyle(.green)
-                    case .abgemeldet: Text("nicht angemeldet").foregroundStyle(.red)
+                    case .angemeldet: Text("angemeldet").foregroundStyle(Palette.salbei)
+                    case .abgemeldet: Text("nicht angemeldet").foregroundStyle(Palette.terrakotta)
                     default: Text("wird geprüft …").foregroundStyle(.secondary)
                     }
                 }

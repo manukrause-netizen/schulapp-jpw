@@ -50,7 +50,7 @@ struct ToDoView: View {
                         Text(t.text).strikethrough(t.erledigt).foregroundStyle(t.erledigt ? .secondary : .primary)
                         if let d = t.datum {
                             Text(Tag.relativ(d)).font(.caption)
-                                .foregroundStyle(!t.erledigt && d < Tag.start(Date()) ? Color.red : Color.secondary)
+                                .foregroundStyle(!t.erledigt && d < Tag.start(Date()) ? Palette.terrakotta : Color.secondary)
                         }
                     }
                     Spacer(minLength: 0)

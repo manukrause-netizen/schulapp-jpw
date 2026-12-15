@@ -329,9 +329,11 @@ struct DockKnopf: View {
                 .frame(width: symbolGroesse, height: symbolGroesse)
                 .overlay {
                     Image(systemName: symbol)
-                        .font(.system(size: symbolGroesse * 0.47, weight: .medium))
-                        .foregroundStyle(.white)
+                        .font(.system(size: symbolGroesse * 0.47, weight: .semibold))
+                        .foregroundStyle(Palette.symbolWeiss)
                 }
+                // Fläche immer im dunklen Ton wie das App-Icon, auch im Dunkelmodus.
+                .environment(\.colorScheme, .light)
         }
     }
 

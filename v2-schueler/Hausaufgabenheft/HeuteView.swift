@@ -97,7 +97,7 @@ struct HeuteView: View {
         let alle = bisNaechstenSchultag
         let fertig = alle.filter(\.erledigt).count
         let offen = alle.count - fertig
-        return Kachel(titel: "Hausaufgaben", symbol: "book.fill", farbe: .accentColor, ziel: .hausaufgaben) {
+        return Kachel(titel: "Hausaufgaben", symbol: "book.fill", farbe: Palette.blau, ziel: .hausaufgaben) {
             HStack(alignment: .center) {
                 GrosseZahl(wert: "\(offen)", einheit: "offen bis \(Tag.relativ(naechsterSchultag))")
                 Spacer(minLength: 8)
@@ -138,7 +138,7 @@ struct HeuteView: View {
 
     private var probeKarte: some View {
         let p = heft.kommendeProben.first
-        return Kachel(titel: "Nächste Probe", symbol: "doc.text.fill", farbe: .orange, ziel: .proben) {
+        return Kachel(titel: "Nächste Probe", symbol: "doc.text.fill", farbe: Palette.ocker, ziel: .proben) {
             if let p {
                 let n = Tag.tage(bis: p.datum)
                 GrosseZahl(wert: n == 0 ? "Heute" : "\(n)", einheit: n == 0 ? "" : (n == 1 ? "Tag" : "Tage"))
@@ -157,7 +157,7 @@ struct HeuteView: View {
 
     private var todoKarte: some View {
         let offen = heft.offeneToDos
-        return Kachel(titel: "To-do", symbol: "checklist", farbe: .green, ziel: .todo) {
+        return Kachel(titel: "To-do", symbol: "checklist", farbe: Palette.salbei, ziel: .todo) {
             GrosseZahl(wert: "\(offen.count)", einheit: "offen")
             if offen.isEmpty {
                 Text("Alles erledigt 🎉").foregroundStyle(.secondary)
@@ -168,7 +168,7 @@ struct HeuteView: View {
                     Text(t.text).lineLimit(1)
                     Spacer(minLength: 0)
                     if let d = t.datum {
-                        Text(Tag.relativ(d)).font(.caption).foregroundStyle(d < heute ? Color.red : Color.secondary)
+                        Text(Tag.relativ(d)).font(.caption).foregroundStyle(d < heute ? Palette.terrakotta : Color.secondary)
                     }
                 }
             }
@@ -180,7 +180,7 @@ struct HeuteView: View {
 
     @ViewBuilder private var ferienKarte: some View {
         if let f = Schuljahr.naechsteFerien(ab: heute) {
-            Kachel(titel: f.name, symbol: "sun.max.fill", farbe: .yellow, ziel: nil) {
+            Kachel(titel: f.name, symbol: "sun.max.fill", farbe: Palette.senf, ziel: nil) {
                 if f.von <= heute {
                     GrosseZahl(wert: "Jetzt!", einheit: "")
                     Text("bis \(Tag.kurz(f.bis))").foregroundStyle(.secondary)
@@ -227,9 +227,10 @@ struct Kachel<Inhalt: View>: View {
             HStack(spacing: 10) {
                 Image(systemName: symbol)
                     .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Palette.symbolWeiss)
                     .frame(width: 34, height: 34)
-                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(farbe))
+                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(farbe)
+                        .environment(\.colorScheme, .light))
                 Text(titel).font(.title3.weight(.bold))
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
