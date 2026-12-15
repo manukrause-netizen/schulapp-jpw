@@ -1,6 +1,6 @@
-# Mein Hausaufgabenheft (Schüler-App zu Version 2)
+# Learn4All – Mein Hausaufgabenheft (Schüler-App zu Version 2)
 
-Native SwiftUI-App für iPad und iPhone der Schülerinnen und Schüler der JPW-Mittelschule Theres. Gegenstück zur Lehrer-App `v2/` (SchulApp 2).
+Native SwiftUI-App für iPad und iPhone der Schülerinnen und Schüler. Gegenstück zur Lehrer-App `v2/` (Teach4All). Den Schulnamen bekommt die App aus den Klassen-Dateien der Lehrkräfte (Feld `schule`). Ordner, Target und Bundle-ID heißen weiter `Hausaufgabenheft` bzw. `de.jpwtheres.hausaufgabenheft.v2`.
 
 ## Funktionen
 

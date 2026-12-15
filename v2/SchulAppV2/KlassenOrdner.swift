@@ -98,7 +98,8 @@ final class KlassenOrdner: ObservableObject {
                                         datum: Tag.iso(e.beginn)))
         }
         pr.sort { $0.datum < $1.datum }
-        return Klassenfeed(klasse: k.name, lehrkraft: name.isEmpty ? nil : name, stand: Date(),
+        return Klassenfeed(klasse: k.name, lehrkraft: name.isEmpty ? nil : name,
+                           schule: Schulprofil.name.isEmpty ? nil : Schulprofil.name, stand: Date(),
                            hausaufgaben: ha, proben: pr)
     }
 
@@ -241,7 +242,7 @@ struct SchuelerAppEinstellungenView: View {
                 }
             }
         } header: {
-            Text("Schüler-App „Mein Hausaufgabenheft“")
+            Text("Schüler-App „Learn4All“")
         } footer: {
             Text("Für jede Klasse gibt es im ByCS-Drive einen Klassenordner (Space „Hausaufgaben 7a“). Die Schüler sind dort nur mit Leserechten eingeladen und melden sich in der Schüler-App einmal mit ByCS an. Die App schreibt deine Hausaufgaben und die Klassenarbeiten aus dem Schulmanager nach jeder Änderung als eigene Datei hinein, ohne Schülernamen. Dafür musst du im Modul ByCS-Drive angemeldet sein. Kolleginnen und Kollegen fügst du unter „Mitglieder …“ hinzu, dann schreiben sie ihre Datei in denselben Ordner.")
         }

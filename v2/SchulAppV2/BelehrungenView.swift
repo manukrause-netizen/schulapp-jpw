@@ -588,8 +588,8 @@ struct BelehrungsSeite: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
-                    Image("SchulLogo").resizable().interpolation(.high).scaledToFit().frame(height: 34)
-                    Text("Johann-Peter-Wagner-Mittelschule Theres").font(.system(size: 7, weight: .semibold))
+                    SchulLogoBild(hoehe: 34)
+                    Text(Schulprofil.name).font(.system(size: 7, weight: .semibold))
                 }
             }
             Grid(alignment: .topLeading, horizontalSpacing: 6, verticalSpacing: 0) {

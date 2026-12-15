@@ -866,10 +866,10 @@ struct NotenlisteSeite: View {
                 Spacer()
                 HStack(alignment: .bottom, spacing: 10) {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("Johann-Peter-Wagner-Mittelschule Theres").font(.system(size: 9, weight: .semibold))
-                        Text("Schuljahr 2026/27").font(.system(size: 9))
+                        Text(Schulprofil.name).font(.system(size: 9, weight: .semibold))
+                        Text("Schuljahr \(ZeugnisTermine.schuljahr)").font(.system(size: 9))
                     }
-                    Image("SchulLogo").resizable().interpolation(.high).scaledToFit().frame(height: 38)
+                    SchulLogoBild(hoehe: 38)
                 }
             }
             .frame(height: 44)
@@ -969,10 +969,10 @@ struct NotenUebersichtSeite: View {
                 Spacer()
                 HStack(alignment: .bottom, spacing: 10) {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("Johann-Peter-Wagner-Mittelschule Theres").font(.system(size: 9, weight: .semibold))
-                        Text("Schuljahr 2026/27").font(.system(size: 9))
+                        Text(Schulprofil.name).font(.system(size: 9, weight: .semibold))
+                        Text("Schuljahr \(ZeugnisTermine.schuljahr)").font(.system(size: 9))
                     }
-                    Image("SchulLogo").resizable().interpolation(.high).scaledToFit().frame(height: 38)
+                    SchulLogoBild(hoehe: 38)
                 }
             }
             .frame(height: 44)
@@ -1054,8 +1054,8 @@ struct NachweisSeite: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
-                    Image("SchulLogo").resizable().interpolation(.high).scaledToFit().frame(height: 36)
-                    Text("Johann-Peter-Wagner-Mittelschule Theres").font(.system(size: 7, weight: .semibold))
+                    SchulLogoBild(hoehe: 36)
+                    Text(Schulprofil.name).font(.system(size: 7, weight: .semibold))
                 }
             }
             Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {

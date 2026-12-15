@@ -317,7 +317,7 @@ struct TafelView: View {
         let zugriff = url.startAccessingSecurityScopedResource()
         defer { if zugriff { url.stopAccessingSecurityScopedResource() } }
         guard let d = try? Data(contentsOf: url), var t = TafelDatei.lesen(d) else {
-            meldung = "Die Datei ist kein Tafelbild der SchulApp."
+            meldung = "Die Datei ist kein Tafelbild aus Teach4All."
             return
         }
         if let k = t.klasse, store.klasse(k) == nil { t.klasse = nil }
@@ -867,7 +867,7 @@ enum TafelExport {
     static func pdf(_ cg: CGImage, name: String) -> URL? {
         let seite = VStack(alignment: .leading, spacing: 6) {
             Text("Tafelbild: \(name)").font(.system(size: 18, weight: .bold))
-            Text("Johann-Peter-Wagner-Mittelschule Theres · \(Date().formatted(date: .numeric, time: .omitted))")
+            Text((Schulprofil.name.isEmpty ? "" : Schulprofil.name + " · ") + Date().formatted(date: .numeric, time: .omitted))
                 .font(.system(size: 10)).foregroundStyle(.secondary)
             Image(decorative: cg, scale: 2).resizable().scaledToFit()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

@@ -225,10 +225,10 @@ struct LehrnachweisSeite: View {
                 Spacer()
                 HStack(alignment: .bottom, spacing: 10) {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("Johann-Peter-Wagner-Mittelschule Theres").font(.system(size: 9, weight: .semibold))
-                        Text("Schuljahr 2026/27").font(.system(size: 9))
+                        Text(Schulprofil.name).font(.system(size: 9, weight: .semibold))
+                        Text("Schuljahr \(ZeugnisTermine.schuljahr)").font(.system(size: 9))
                     }
-                    Image("SchulLogo").resizable().interpolation(.high).scaledToFit().frame(height: 38)
+                    SchulLogoBild(hoehe: 38)
                 }
             }
             .frame(height: 44)
@@ -286,7 +286,7 @@ struct LehrnachweisSeite: View {
             Spacer(minLength: 4)
             HStack(alignment: .bottom) {
                 Spacer()
-                Text("Woche \(seite) von \(von) · erstellt mit SchulApp am \(Date().formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()))")
+                Text("Woche \(seite) von \(von) · erstellt mit Teach4All am \(Date().formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()))")
                     .font(.system(size: 6.5)).foregroundStyle(.gray)
                 Spacer()
             }
@@ -332,11 +332,11 @@ struct LehrnachweisDeckblatt: View {
         VStack(spacing: 0) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Johann-Peter-Wagner-Mittelschule Theres").font(.system(size: 12, weight: .semibold))
-                    Text("Schuljahr 2026/27").font(.system(size: 11))
+                    Text(Schulprofil.name).font(.system(size: 12, weight: .semibold))
+                    Text("Schuljahr \(ZeugnisTermine.schuljahr)").font(.system(size: 11))
                 }
                 Spacer()
-                Image("SchulLogo").resizable().interpolation(.high).scaledToFit().frame(height: 70)
+                SchulLogoBild(hoehe: 70)
             }
             Spacer()
             VStack(spacing: 10) {
