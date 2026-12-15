@@ -7,7 +7,7 @@ enum SchuelerImport {
         case nachname = "Nachname", vorname = "Vorname", name = "Name", geschlecht = "Geschlecht",
              geburtsdatum = "Geburtsdatum", strasse = "Straße", hausnummer = "Hausnummer", adresse = "Adresse",
              plz = "PLZ", ort = "Ort", plzOrt = "PLZ/Ort", telefon = "Telefon",
-             adresseFrei = "Adresse (Erziehungsberechtigte)"
+             adresseFrei = "Adresse (Erziehungsberechtigte)", religion = "Religion"
     }
 
     struct Ergebnis {
@@ -31,6 +31,7 @@ enum SchuelerImport {
         case "plz", "postleitzahl": return .plz
         case "ort", "wohnort", "stadt", "gemeinde": return .ort
         case "plzort", "wohnortplz": return .plzOrt
+        case "religion", "reli", "bekenntnis", "konfession", "religionsunterricht", "religionethik", "relethik", "rel": return .religion
         default:
             if k.hasPrefix("telefon") || k.hasPrefix("tel") || k.hasPrefix("handy") || k.hasPrefix("mobil")
                 || k.hasPrefix("notfall") { return .telefon }
@@ -93,6 +94,17 @@ enum SchuelerImport {
                 return Tag.start(d)
             }
         }
+        return nil
+    }
+
+    /// Bekenntnis bzw. Religionsunterricht aus der Schulverwaltung, z. B. „RK“, „ev“, „Ethik“, „ohne“.
+    static func religion(_ s: String) -> String? {
+        let k = s.lowercased().folding(options: .diacriticInsensitive, locale: Locale(identifier: "de_DE")).filter(\.isLetter)
+        if k.hasPrefix("rk") || k.hasPrefix("kath") || k.hasPrefix("rom") { return "Katholische Religionslehre" }
+        if k.hasPrefix("ev") || k.hasPrefix("prot") || k.hasPrefix("luth") { return "Evangelische Religionslehre" }
+        if k.hasPrefix("orth") { return "Orthodoxe Religionslehre" }
+        if k.hasPrefix("isl") || k == "iu" { return "Islamischer Unterricht" }
+        if k.hasPrefix("eth") || k.hasPrefix("ohne") || k == "ob" || k == "konfessionslos" { return "Ethik" }
         return nil
     }
 
@@ -181,6 +193,8 @@ enum SchuelerImport {
                 case .name:
                     if let n = Schueler.ausText(w).first { s.nachname = n.nachname; s.vorname = n.vorname }
                 case .geschlecht: s.geschlecht = geschlecht(w)
+                case .religion:
+                    if let r = religion(w), let g = Faecher.gruppe(von: r) { s.setzeWahl(g, r) }
                 case .geburtsdatum: s.geburtsdatum = datum(w)
                 // Adresse: immer die erste in der Datei (weitere Spalten, z. B. 2. Erziehungsberechtigter, nicht überschreiben).
                 case .strasse:

@@ -8,10 +8,21 @@ struct EinrichtungView: View {
     @State private var vorhanden = false
     @State private var pruefe = false
     @State private var waehlen = false
+    @State private var typen: [UTType] = [.folder]
     @State private var passwort = ""
     @State private var wiederholung = ""
     @State private var laeuft = false
     @State private var fehler: String?
+
+    private var ordnerTitel: String {
+        if let ordner, !SyncStore.istDatei(ordner) { return ordner.lastPathComponent }
+        return "Ordner im ByCS-Drive wählen …"
+    }
+
+    private var dateiTitel: String {
+        if let ordner, SyncStore.istDatei(ordner) { return ordner.lastPathComponent }
+        return "Vorhandene Sync-Datei wählen …"
+    }
 
     private var passwortOK: Bool {
         vorhanden ? !passwort.isEmpty : (passwort.count >= 8 && passwort == wiederholung)
@@ -23,7 +34,7 @@ struct EinrichtungView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
                         Image("SchulAppLogo").resizable().scaledToFit().frame(height: 56)
-                        Text("Willkommen in der SchulApp").font(.title2.bold())
+                        Text("Willkommen bei Teach4All").font(.title2.bold())
                         Text("Deine Daten liegen verschlüsselt in deinem persönlichen ByCS-Drive. So hast du auf iPad und Mac denselben Stand, und niemand außer dir kann sie lesen.")
                             .foregroundStyle(.secondary)
                     }
@@ -31,10 +42,21 @@ struct EinrichtungView: View {
                 }
 
                 Section {
-                    Button { waehlen = true } label: {
-                        Label(ordner?.lastPathComponent ?? "Ordner im ByCS-Drive wählen …", systemImage: "folder")
+                    Button { typen = [.folder]; waehlen = true } label: {
+                        Label(ordnerTitel, systemImage: "folder")
                     }
-                    if pruefe { ProgressView("Ordner wird geprüft …") }
+                    #if os(iOS)
+                    Button { typen = [.data]; waehlen = true } label: {
+                        Label(dateiTitel, systemImage: "doc.badge.ellipsis")
+                    }
+                    #endif
+                    if pruefe { ProgressView("Wird geprüft …") }
+                    else if let ordner, SyncStore.istDatei(ordner) {
+                        Label(vorhanden ? "Sync-Datei gefunden. Die App übernimmt diese Daten."
+                                        : "Diese Datei lässt sich nicht lesen. Bitte die Datei „SchulApp.sync“ wählen.",
+                              systemImage: vorhanden ? "checkmark.circle" : "exclamationmark.triangle")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
                     else if ordner != nil {
                         Label(vorhanden ? "Hier liegt schon eine Sync-Datei. Die App übernimmt diese Daten."
                                         : "Hier wird eine neue Sync-Datei angelegt.",
@@ -47,7 +69,7 @@ struct EinrichtungView: View {
                     #if os(macOS)
                     Text("Wähle einen Ordner im ByCS-Drive-Ordner des ownCloud-Programms, z. B. „bycsdrive/Persönlich/SchulApp“. Auf allen Geräten denselben Ordner wählen.")
                     #else
-                    Text("Wähle in der Dateien-App unter „ByCS Drive“ einen Ordner, z. B. „Persönlich/SchulApp“. Dafür muss die App „ByCS Drive“ installiert und angemeldet sein. Auf allen Geräten denselben Ordner wählen.")
+                    Text("Dafür muss die App „ByCS Drive“ installiert und angemeldet sein. Lässt sich der Ordner unter „ByCS Drive“ nicht antippen, wähle mit „Vorhandene Sync-Datei wählen …“ direkt die Datei „SchulApp.sync“ in diesem Ordner. Sie entsteht, wenn du die App zuerst am Mac einrichtest.")
                     #endif
                 }
 
@@ -80,7 +102,7 @@ struct EinrichtungView: View {
                             if laeuft { ProgressView().controlSize(.small) }
                         }
                     }
-                    .disabled(ordner == nil || !passwortOK || laeuft || pruefe)
+                    .disabled(ordner == nil || (ordner.map(SyncStore.istDatei) == true && !vorhanden) || !passwortOK || laeuft || pruefe)
                     if let fehler {
                         Label(fehler, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
                     }
@@ -88,7 +110,7 @@ struct EinrichtungView: View {
             }
             .formStyle(.grouped)
             .navigationTitle("Einrichtung")
-            .fileImporter(isPresented: $waehlen, allowedContentTypes: [.folder]) { result in
+            .fileImporter(isPresented: $waehlen, allowedContentTypes: typen) { result in
                 guard case .success(let url) = result else { return }
                 ordner = url
                 fehler = nil

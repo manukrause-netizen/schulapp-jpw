@@ -6,6 +6,8 @@ struct SchulAppV2App: App {
     @StateObject private var abo = KalenderAbo()
     @Environment(\.scenePhase) private var phase
 
+    init() { Stil.schriftenLaden() }
+
     var body: some Scene {
         WindowGroup {
             Group {
@@ -19,6 +21,23 @@ struct SchulAppV2App: App {
             .environmentObject(store)
             .environmentObject(abo)
             .task { await store.start() }
+            // Schüler-App: Hausaufgaben nach Änderungen in die Klassenordner im ByCS-Drive schreiben.
+            .onChange(of: store.doc.hausaufgaben) { KlassenOrdner.shared.planen(store, abo) }
+            .onChange(of: store.doc.proben) { KlassenOrdner.shared.planen(store, abo) }
+            .onChange(of: abo.ereignisse) { KlassenOrdner.shared.planen(store, abo) }
+            .onChange(of: store.zustand) { _, z in if z == .bereit { KlassenOrdner.shared.planen(store, abo) } }
+            .onChange(of: store.doc.klassen) { KlassenByCS.shared.planen(store) }
+            .task {
+                // Klassen über ByCS: übernehmen, Hausaufgaben der anderen Lehrkräfte und Notenlisten holen (alle 10 Minuten).
+                try? await Task.sleep(nanoseconds: 8_000_000_000)
+                while !Task.isCancelled {
+                    if store.zustand == .bereit, store.doc.einstellungen.schuelerApp != nil
+                        || store.doc.klassen.contains(where: { $0.quelle != nil || $0.klassenleitung == true }) {
+                        await KlassenByCS.shared.abgleichen(store)
+                    }
+                    try? await Task.sleep(nanoseconds: 600_000_000_000)
+                }
+            }
             .task {
                 // Alle 5 Minuten abgleichen, solange die App offen ist.
                 while !Task.isCancelled {
@@ -51,16 +70,27 @@ struct SchulAppV2App: App {
                 .environmentObject(abo)
         }
         .defaultSize(width: 1400, height: 900)
+
+        // Tafel präsentieren: eigenes Fenster, öffnet sich im Vollbild (z. B. auf dem Beamer).
+        Window("Tafel", id: "tafel") {
+            TafelPraesentation()
+                .schriftgroesse()
+                .environmentObject(store)
+                .environmentObject(abo)
+        }
+        .defaultSize(width: 1280, height: 720)
         #endif
     }
 }
 
-/// Seitenleiste wie in Apples Apps. Belehrungen und Direktlinks folgen.
+/// Seitenleiste wie in Apples Apps. `Item` ist das zentrale Modul-Register:
+/// ein neues Modul hier eintragen, dann erscheint es in der Seitenleiste und in den Eigenschaften.
+/// Hat es Inhalt für die Startseite, zusätzlich in HeuteView.KarteTyp eine Kachel ergänzen.
 struct RootView: View {
     enum Item: String, CaseIterable, Identifiable {
         case heute = "Heute", unterricht = "Unterricht", schueler = "Schüler", noten = "Noten", hausaufgaben = "Hausaufgaben",
-             proben = "Probentermine", listen = "Listen", kalender = "Kalender",
-             belehrungen = "Belehrungen", drive = "ByCS-Drive", klassen = "Klassen", sync = "Sync"
+             proben = "Probentermine", listen = "Listen", tafel = "Tafel", kalender = "Kalender",
+             belehrungen = "Belehrungen", drive = "ByCS-Drive", mail = "Dienstmail", klassen = "Klassen", schule = "Schule", sync = "Sync"
         var id: String { rawValue }
         var symbol: String {
             switch self {
@@ -71,18 +101,22 @@ struct RootView: View {
             case .hausaufgaben: return "pencil.and.list.clipboard"
             case .proben: return "doc.text.magnifyingglass"
             case .listen: return "checklist"
+            case .tafel: return "rectangle.and.pencil.and.ellipsis"
             case .kalender: return "calendar"
             case .belehrungen: return "exclamationmark.shield"
             case .drive: return "folder"
+            case .mail: return "envelope"
             case .klassen: return "person.3"
+            case .schule: return "building.columns"
             case .sync: return "arrow.triangle.2.circlepath.icloud"
             }
         }
-        static let module: [Item] = [.heute, .unterricht, .schueler, .noten, .hausaufgaben, .proben, .listen, .kalender, .belehrungen, .drive]
-        static let einstellungen: [Item] = [.klassen, .sync]
+        static let module: [Item] = [.heute, .unterricht, .tafel, .schueler, .noten, .hausaufgaben, .proben, .listen, .kalender, .belehrungen, .drive, .mail]
+        static let einstellungen: [Item] = [.klassen, .schule, .sync]
     }
 
     @EnvironmentObject private var store: SyncStore
+    @ObservedObject private var mail = MailBrowser.shared
     @State private var selection: Item? = .heute
     @State private var anpassen = false
 
@@ -98,7 +132,11 @@ struct RootView: View {
         NavigationSplitView {
             List(selection: $selection) {
                 Section("Module") {
-                    ForEach(module) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
+                    ForEach(module) { m in
+                        Label(m.rawValue, systemImage: m.symbol)
+                            .badge(m == .mail ? (mail.ungelesen ?? 0) : 0)
+                            .tag(m)
+                    }
                 }
                 Section("Einstellungen") {
                     ForEach(Item.einstellungen) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
@@ -106,7 +144,9 @@ struct RootView: View {
                         .buttonStyle(.plain)
                 }
             }
-            .navigationTitle("SchulApp")
+            .navigationTitle("Teach4All")
+            // Dienstmail im Hintergrund laden, damit der Zähler ungelesener Mails stimmt.
+            .task { if module.contains(.mail) { mail.ladeStart() } }
             .safeAreaInset(edge: .bottom) { SyncStatusLeiste().padding(10) }
             .sheet(isPresented: $anpassen) {
                 let e = store.doc.einstellungen
@@ -131,12 +171,15 @@ struct RootView: View {
                 case .schueler: SchuelerModulView()
                 case .noten: NotenModulView()
                 case .listen: ListenView()
+                case .tafel: TafelView()
                 case .hausaufgaben: HausaufgabenView()
                 case .proben: ProbenView()
                 case .kalender: KalenderView()
                 case .belehrungen: BelehrungenView()
                 case .drive: DriveView()
+                case .mail: MailView()
                 case .klassen: KlassenView()
+                case .schule: SchulEinstellungenView()
                 case .sync: SyncEinstellungenView()
                 case let item:
                     ContentUnavailableView(item.rawValue, systemImage: item.symbol,
@@ -144,6 +187,17 @@ struct RootView: View {
                 }
                 }
                 .environment(\.modulOeffnen) { selection = $0 }
+                #if os(macOS)
+                // Am Mac lässt sich der Fenstertitel nicht gestalten: Überschrift im Stil der App über dem Modul.
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if let m = selection, m != .heute, m != .tafel {
+                        SeitenKopf(titel: m.rawValue, groesse: 30)
+                            .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 8)
+                            .background(.bar)
+                    }
+                }
+                .ohneSeitentitel()
+                #endif
             }
         }
     }

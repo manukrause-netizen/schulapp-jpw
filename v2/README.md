@@ -1,4 +1,8 @@
-# SchulApp Version 2 (native App für iPad und Mac)
+# Teach4All – SchulApp Version 2 (native App für iPad und Mac)
+
+Angezeigter Name: **Teach4All** (Schüler-App: **Learn4All**, `v2-schueler/`). Ordner, Target und Bundle-ID heißen weiter `SchulAppV2` bzw. `de.jpwtheres.schulapp.v2`, damit bestehende Installationen erhalten bleiben.
+
+**Schulneutral:** Schulname, Ort und Logo für alle Exporte (Zeugnis, Lehrnachweis, Belehrungsnachweis, Notenlisten, Tafelbild) trägt jede Lehrkraft unter Einstellungen → **Schule** ein (`Schulprofil.swift`, gespeichert in der Sync-Datei). In der App ist kein Schullogo eingebaut.
 
 Version 2 ist eine reine SwiftUI-App ohne eingebettete Web-App. Ihre Daten liegen als verschlüsselte Sync-Datei im persönlichen ByCS-Drive der Lehrkraft. Version 1 (Web-App und `ios-mac/`) bleibt unverändert und ist im Branch `version-1` gesichert.
 
@@ -22,6 +26,26 @@ Die App merkt sich den Ordner als Lesezeichen und braucht kein Passwort fürs By
 - Seitenleiste mit den geplanten Modulen (ab Phase 3)
 
 Datenmodell: `Model.swift` (`SyncDocument`, `Klasse`, `Hausaufgabe`, `Probe`). Neue Felder immer optional lesen, damit ältere App-Versionen die Datei weiter öffnen können.
+
+## Modul Dienstmail
+
+`MailView.swift`: Outlook im Web (`mail.schule.bayern.de/owa`) in der App. Die App lädt die Dienstmail beim Start im Hintergrund und fragt jede Minute über die Outlook-Schnittstelle der angemeldeten Seite (`/owa/service.svc`, GetFolder/FindItem) die ungelesenen Mails im Posteingang ab; klappt das nicht, liest sie die Zahl aus der Ordnerliste. Zähler am Modulnamen, am Mac auch am Dock-Symbol, Heute-Kachel „Neue Mails“.
+
+- Sitzungs-Cookies von `schule.bayern.de` werden 7 Tage aufgehoben, damit die Anmeldung das Beenden der App übersteht.
+- Anmeldedaten nur nach Rückfrage im Schlüsselbund dieses Geräts (`dienstmail.benutzer`/`dienstmail.passwort`), nie in der Sync-Datei oder im Repo. Löschen über das Schlüssel-Menü im Modul.
+- Absender und Betreff bleiben nur im Arbeitsspeicher.
+- Links in Mails öffnen im Browser, Anhänge werden gespeichert (Mac) bzw. geteilt (iPad).
+
+## Modul Tafel
+
+`TafelModel.swift`, `TafelView.swift`, `TafelBausteine.swift`, `TafelTon.swift`: das Whiteboard der Version 1 nativ.
+
+- Mehrere Tafelbilder (neu, Kopie, umbenennen, löschen, „nur für Klasse …“), Klassenfilter; liegen als `tafeln` in der Sync-Datei (Zeichnung als Striche, Bilder als JPEG ≤ 1200 px).
+- Fläche 1280 × 720, wird passend skaliert. Bausteine an der Kopfleiste verschieben, am Griff unten rechts vergrößern (rastet auf 10 ein).
+- Zeichnen: 5 Farben, Fein/Mittel/Dick, Radierer, Rückgängig, Alles löschen.
+- Präsentieren: iPad Vollbild, Mac eigenes Fenster im Vollbild (Esc beendet); Zeichnen auch in der Präsentation.
+- Export als PNG, PDF (A4 quer) oder Tafelbild-Datei (JSON); Import liest auch Tafelbild-Dateien der Web-App (ohne deren Zeichnung).
+- Bausteine: Uhr, Countdown, Text/Aufgabe, Bild, QR-Code (Core Image), Heute vorzulegen, Arbeitsphase, Ampel, Punktestand, Timer (Signalton), Würfel, Glücksrad, Kopfrechnen, Klangkulisse (Rauschen über AVAudioEngine), Klassenziel, Dienste, Stimmung, Geräuschbudget, Wer ist fertig?, Gruppen, Notizzettel. Der V1-Baustein „Sitzplan“ fehlt, solange V2 kein Sitzplan-Modul hat.
 
 ## Bauen
 

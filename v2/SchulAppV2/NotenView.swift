@@ -26,11 +26,10 @@ struct NotenModulView: View {
 
     var body: some View {
         Group {
-            if teil == .verwaltung {
-                NotenVerwaltungView()
-            } else {
-                ContentUnavailableView(teil.rawValue, systemImage: teil.symbol,
-                                       description: Text(teil.hinweis + "\nDieser Bereich wird als Nächstes gebaut."))
+            switch teil {
+            case .verwaltung: NotenVerwaltungView()
+            case .zeugnis: ZeugnisErstellungView()
+            case .quali: QualiView()
             }
         }
         .navigationTitle("Noten")
@@ -43,6 +42,21 @@ struct NotenModulView: View {
                 .fixedSize()
             }
         }
+    }
+}
+
+/// Erklärung am unteren Bildschirmrand (Noten, Zeugniserstellung, Qualimodus).
+struct ErklaerLeiste: View {
+    let text: String
+    var body: some View {
+        VStack(spacing: 0) {
+            Divider()
+            Label(text, systemImage: "info.circle")
+                .font(.caption).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal).padding(.vertical, 8)
+        }
+        .background(.bar)
     }
 }
 
@@ -110,10 +124,13 @@ extension SyncStore {
 
     /// Fächer, die in der Klasse unterrichtet werden oder schon Noten haben.
     func notenFaecher(klasse: UUID) -> [String] {
-        var f = Set(doc.planStunden.aktiv.filter { $0.alleKlassen.contains(klasse) }.map(\.fach))
+        var f = Set(doc.planStunden.aktiv.filter { $0.alleKlassen.contains(klasse) }.flatMap(\.alleFaecher))
         f.formUnion(doc.noten.aktiv.filter { $0.klasse == klasse }.map(\.fach))
         f.formUnion(doc.nachweise.aktiv.filter { $0.klasse == klasse }.map(\.fach))
+        // Alle Fächer, die bei der Klasse angekreuzt sind (auch nicht selbst unterrichtete).
+        f.formUnion(doc.klassen.first { $0.id == klasse }?.faecher ?? [])
         f.remove("")
+        f.remove("Klassenrat")
         f.subtract(Faecher.ohneNoten)
         return f.sorted { (Faecher.alle.firstIndex(of: $0) ?? 999, $0) < (Faecher.alle.firstIndex(of: $1) ?? 999, $1) }
     }
@@ -136,7 +153,8 @@ struct NotenTabelle {
         probe = store.probenGewicht(klasse: klasse.id, fach: fach)
         nachweise = store.doc.nachweise.aktiv.filter { $0.klasse == klasse.id && $0.fach == fach }
             .sorted { ($0.datum, $0.art.kurz) < ($1.datum, $1.art.kurz) }
-        schueler = klasse.schuelerSortiert
+        // Bei Wahlfächern (Religion/Ethik, Wahlpflicht, Kunst/Musik) nur, wer das Fach hat.
+        schueler = klasse.schuelerSortiert.filter { $0.belegt(fach) }
         let ids = Set(nachweise.map(\.id))
         let noten = store.doc.noten.aktiv.filter { $0.klasse == klasse.id && $0.fach == fach }
         var idx: [String: Note] = [:]
@@ -317,6 +335,7 @@ struct NotenVerwaltungView: View {
     @State private var vorschau: URL?
     @State private var csv: CSVDatei?
     @State private var csvExport = false
+    @State private var byCSMeldung: String?
 
     static let uebersicht = "Übersicht aller Fächer"
     private let nameBreite: CGFloat = 190
@@ -345,7 +364,9 @@ struct NotenVerwaltungView: View {
                                            description: Text("Wähle oben ein Fach. Fächer aus deinem Stundenplan stehen ganz oben."))
                 } else if t.schueler.isEmpty {
                     ContentUnavailableView("Keine Schüler", systemImage: "person.3",
-                                           description: Text("Trage die Schüler unter Einstellungen → Klassen → \(k.name) ein."))
+                                           description: Text((k.schueler ?? []).isEmpty
+                                                             ? "Trage die Schüler unter Einstellungen → Klassen → \(k.name) ein."
+                                                             : "In \(k.name) hat niemand \(f) gewählt. Die Fächerwahl steht unter Einstellungen → Klassen → \(k.name) → Fächerwahl."))
                 } else {
                     tabelle(t)
                 }
@@ -356,6 +377,9 @@ struct NotenVerwaltungView: View {
             .quickLookPreview($vorschau)
             .fileExporter(isPresented: $csvExport, document: csv, contentType: .commaSeparatedText,
                           defaultFilename: "Notenliste \(k.name) \(f)") { _ in }
+            .alert("ByCS-Drive", isPresented: Binding(get: { byCSMeldung != nil }, set: { if !$0 { byCSMeldung = nil } })) {
+                Button("OK") { byCSMeldung = nil }
+            } message: { Text(byCSMeldung ?? "") }
         } else {
             ContentUnavailableView("Keine Klassen", systemImage: "person.3",
                                    description: Text("Lege zuerst unter Einstellungen → Klassen eine Klasse an."))
@@ -375,7 +399,7 @@ struct NotenVerwaltungView: View {
                     if f.isEmpty { Text("Bitte wählen").tag("") }
                     Text(Self.uebersicht).tag(Self.uebersicht)
                     if !unterrichtet.isEmpty {
-                        Section("Unterrichtet") { ForEach(unterrichtet, id: \.self) { Text($0).tag($0) } }
+                        Section("Fächer der Klasse") { ForEach(unterrichtet, id: \.self) { Text($0).tag($0) } }
                     }
                     Section("Alle Fächer") {
                         ForEach(Faecher.mitNoten.filter { !unterrichtet.contains($0) }, id: \.self) { Text($0).tag($0) }
@@ -414,6 +438,28 @@ struct NotenVerwaltungView: View {
             }
             Button("Notenberichte der ganzen Klasse (PDF)", systemImage: "doc.on.doc") {
                 vorschau = NotenBericht.pdf(store: store, klasse: t.klasse, schueler: t.schueler)
+            }
+            Divider()
+            if t.klasse.quelle != nil, !uebersicht {
+                Button("Notenliste \(t.fach) an Klassenleitung senden", systemImage: "paperplane") {
+                    Task {
+                        do {
+                            try await KlassenByCS.shared.notenlisteSenden(t.klasse, fach: t.fach, store: store)
+                            byCSMeldung = "Die Notenliste \(t.fach) liegt in deinem ByCS-Drive (Ordner „\(Notenliste.ordner)“) und ist nur für \(t.klasse.klassenleitungName ?? "die Klassenleitung") freigegeben."
+                        } catch { byCSMeldung = error.localizedDescription }
+                    }
+                }
+            }
+            if t.klasse.klassenleitung == true, t.klasse.quelle == nil {
+                Button("Notenlisten der Fachlehrkräfte abrufen", systemImage: "tray.and.arrow.down") {
+                    Task {
+                        do {
+                            DriveBrowser.shared.ladeStart()
+                            let n = try await KlassenByCS.shared.notenlistenEmpfangen(store)
+                            byCSMeldung = n == 0 ? "Keine neuen oder geänderten Notenlisten." : "\(n) Notenliste(n) übernommen."
+                        } catch { byCSMeldung = error.localizedDescription }
+                    }
+                }
             }
             Divider()
             Button(uebersicht ? "Übersicht als CSV (Excel)" : "Notenliste als CSV (Excel)", systemImage: "tablecells") {
@@ -482,12 +528,13 @@ struct NotenVerwaltungView: View {
                         .padding(.vertical, 6)
                     }
                     .padding(.bottom)
-                    Text(u.faecher.isEmpty ? "In dieser Klasse gibt es noch keine Noten."
-                         : "Gewichtete Schnitte je Fach. „Ø alle“ ist das Mittel der Fachschnitte. Fach antippen öffnet die Notenliste.")
-                        .font(.caption).foregroundStyle(.secondary).padding(.horizontal)
                 }
                 .frame(minWidth: geo.size.width, alignment: .leading)
             }
+        }
+        .safeAreaInset(edge: .bottom) {
+            ErklaerLeiste(text: u.faecher.isEmpty ? "In dieser Klasse gibt es noch keine Noten."
+                          : "Gewichtete Schnitte je Fach. „Ø alle“ ist das Mittel der Fachschnitte. Fach antippen öffnet die Notenliste.")
         }
     }
 
@@ -500,12 +547,12 @@ struct NotenVerwaltungView: View {
                         Text("Lege mit „+ Leistungsnachweis“ die erste Probe, Kurzprobe oder mündliche Note für die ganze Klasse an. Einzelne Noten trägst du in der Spalte „Einzeln“ ein.")
                             .font(.callout).foregroundStyle(.secondary).padding()
                     }
-                    Text("Gewichtung steht im Spaltenkopf (×2 = 2-fach) und wird beim Eintragen festgelegt. Standard: Probe \(t.probe)-fach, Kurzprobe und Mündlich 1-fach, Sonstiges 0,5-fach. Spaltenkopf antippen zum Bearbeiten, Notenspiegel und Löschen.")
-                        .font(.caption).foregroundStyle(.secondary).padding(.horizontal)
-                        .frame(maxWidth: 700, alignment: .leading)
                 }
                 .frame(minWidth: geo.size.width, alignment: .leading)
             }
+        }
+        .safeAreaInset(edge: .bottom) {
+            ErklaerLeiste(text: "Gewichtung steht im Spaltenkopf (×2 = 2-fach) und wird beim Eintragen festgelegt. Standard: Probe \(t.probe)-fach, Kurzprobe und Mündlich 1-fach, Sonstiges 0,5-fach. Spaltenkopf antippen zum Bearbeiten, Notenspiegel und Löschen.")
         }
     }
 
@@ -528,10 +575,13 @@ struct NotenVerwaltungView: View {
                         .padding(.horizontal, 3)
                         .frame(width: zelle - 4, height: 58)
                         .background(RoundedRectangle(cornerRadius: 6).fill(nw.art == .probe ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.12)))
+                        .overlay(alignment: .topTrailing) {
+                            if nw.von != nil { Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 8)).padding(3).foregroundStyle(.secondary) }
+                        }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help(nw.art.rawValue + (nw.thema.isEmpty ? "" : ": " + nw.thema))
+                    .help(nw.art.rawValue + (nw.thema.isEmpty ? "" : ": " + nw.thema) + (nw.von.map { " · geschickt von " + $0 } ?? ""))
                     .frame(width: zelle)
                 }
                 Text("Ø").font(.caption.weight(.semibold)).frame(width: 60)
@@ -623,7 +673,7 @@ struct NachweisBearbeiten: View {
     @State private var vorschau: URL?
 
     private var schueler: [Schueler] {
-        store.doc.klassen.first { $0.id == nw.klasse }?.schuelerSortiert ?? []
+        (store.doc.klassen.first { $0.id == nw.klasse }?.schuelerSortiert ?? []).filter { $0.belegt(nw.fach) }
     }
 
     var body: some View {
@@ -816,10 +866,10 @@ struct NotenlisteSeite: View {
                 Spacer()
                 HStack(alignment: .bottom, spacing: 10) {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("Johann-Peter-Wagner-Mittelschule Theres").font(.system(size: 9, weight: .semibold))
-                        Text("Schuljahr 2026/27").font(.system(size: 9))
+                        Text(Schulprofil.name).font(.system(size: 9, weight: .semibold))
+                        Text("Schuljahr \(ZeugnisTermine.schuljahr)").font(.system(size: 9))
                     }
-                    Image("SchulLogo").resizable().interpolation(.high).scaledToFit().frame(height: 38)
+                    SchulLogoBild(hoehe: 38)
                 }
             }
             .frame(height: 44)
@@ -919,10 +969,10 @@ struct NotenUebersichtSeite: View {
                 Spacer()
                 HStack(alignment: .bottom, spacing: 10) {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("Johann-Peter-Wagner-Mittelschule Theres").font(.system(size: 9, weight: .semibold))
-                        Text("Schuljahr 2026/27").font(.system(size: 9))
+                        Text(Schulprofil.name).font(.system(size: 9, weight: .semibold))
+                        Text("Schuljahr \(ZeugnisTermine.schuljahr)").font(.system(size: 9))
                     }
-                    Image("SchulLogo").resizable().interpolation(.high).scaledToFit().frame(height: 38)
+                    SchulLogoBild(hoehe: 38)
                 }
             }
             .frame(height: 44)
@@ -1004,8 +1054,8 @@ struct NachweisSeite: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
-                    Image("SchulLogo").resizable().interpolation(.high).scaledToFit().frame(height: 36)
-                    Text("Johann-Peter-Wagner-Mittelschule Theres").font(.system(size: 7, weight: .semibold))
+                    SchulLogoBild(hoehe: 36)
+                    Text(Schulprofil.name).font(.system(size: 7, weight: .semibold))
                 }
             }
             Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {

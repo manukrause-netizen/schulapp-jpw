@@ -63,7 +63,8 @@ enum XLSX {
     private static func u32(_ d: [UInt8], _ o: Int) -> Int { u16(d, o) | u16(d, o + 2) << 16 }
 
     /// Nur die XML-Dateien, die gebraucht werden, entpacken.
-    static func zipEintraege(_ data: Data) throws -> [String: Data] {
+    /// Standard: nur die Teile einer Excel-Datei. `nur` wählt andere Einträge (z. B. Word).
+    static func zipEintraege(_ data: Data, nur: ((String) -> Bool)? = nil) throws -> [String: Data] {
         let d = [UInt8](data)
         guard d.count > 22 else { throw DateiLeser.Fehler.unlesbar }
         var eocd = -1
@@ -84,7 +85,7 @@ enum XLSX {
             let lokal = u32(d, p + 42)
             let name = String(decoding: d[(p + 46)..<(p + 46 + nLen)], as: UTF8.self)
             p += 46 + nLen + eLen + kLen
-            guard name == "xl/sharedStrings.xml" || (name.hasPrefix("xl/worksheets/sheet") && name.hasSuffix(".xml")) else { continue }
+            guard nur?(name) ?? (name == "xl/sharedStrings.xml" || (name.hasPrefix("xl/worksheets/sheet") && name.hasSuffix(".xml"))) else { continue }
             guard lokal + 30 <= d.count, u32(d, lokal) == 0x04034b50 else { continue }
             let start = lokal + 30 + u16(d, lokal + 26) + u16(d, lokal + 28)
             guard start + gepackt <= d.count else { continue }

@@ -5,7 +5,9 @@ import UniformTypeIdentifiers
 
 struct KlassenView: View {
     @EnvironmentObject private var store: SyncStore
+    @ObservedObject private var byCS = KlassenByCS.shared
     @State private var bearbeiten: Klasse?
+    @State private var byCSKlasse: Klasse?
 
     private var klassen: [Klasse] {
         store.doc.klassen.aktiv.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -27,12 +29,22 @@ struct KlassenView: View {
                                     .background(Capsule().fill(Color.accentColor.opacity(0.15)))
                             }
                         }
-                        Text("\(k.schueler?.count ?? 0) Schülerinnen und Schüler")
+                        Text("\(k.schueler?.count ?? 0) Schülerinnen und Schüler"
+                             + (k.quelle != nil ? " · aus ByCS (Klassenleitung \(k.klassenleitungName ?? "–"))" : ""))
                             .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .overlay(alignment: .trailing) {
+                    Button { byCSKlasse = k } label: {
+                        Label("ByCS", systemImage: k.quelle != nil || byCS.lehrerSpaces[k.name.trimmingCharacters(in: .whitespaces)] != nil
+                              ? "person.3.sequence.fill" : "person.3.sequence")
+                    }
+                    .buttonStyle(.bordered)
+                    .help("Klasse im ByCS-Drive: anlegen, Lehrkräfte einladen")
+                }
                 .contextMenu {
                     Button("Löschen", systemImage: "trash", role: .destructive) { store.loesche(k, in: \.klassen) }
                 }
@@ -43,11 +55,22 @@ struct KlassenView: View {
         }
         .navigationTitle("Klassen")
         .toolbar {
+            Button {
+                Task { await byCS.abgleichen(store) }
+            } label: { Label("Klassen aus ByCS holen", systemImage: "arrow.down.circle") }
+                .disabled(byCS.laeuft)
+                .help("Klassen übernehmen, in die dich eine Klassenleitung eingeladen hat")
             Button { bearbeiten = Klasse(name: "") } label: { Label("Klasse hinzufügen", systemImage: "plus") }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if let m = byCS.meldung {
+                Text(m).font(.callout).padding(10).frame(maxWidth: .infinity).background(.bar)
+            }
         }
         .sheet(item: $bearbeiten) { k in
             KlasseBearbeitenView(klasse: k) { store.speichere($0, in: \.klassen) }
         }
+        .sheet(item: $byCSKlasse) { k in KlasseByCSView(klasseID: k.id) }
     }
 }
 
@@ -78,6 +101,7 @@ struct KlasseBearbeitenView: View {
                 func leer(_ x: String?) -> Bool { (x ?? "").trimmingCharacters(in: .whitespaces).isEmpty }
                 if a.geburtsdatum == nil { a.geburtsdatum = s.geburtsdatum }
                 if leer(a.geschlecht) { a.geschlecht = s.geschlecht }
+                for (g, f) in s.faecherWahl ?? [:] where a.faecherWahl?[g] == nil { a.faecherWahl = (a.faecherWahl ?? [:]).merging([g: f]) { x, _ in x } }
                 if leer(a.telefon1) { a.telefon1 = s.telefon1 }
                 if leer(a.telefon2) { a.telefon2 = s.telefon2 }
                 if leer(a.strasse) && leer(a.plz) && leer(a.ort) {
@@ -115,6 +139,21 @@ struct KlasseBearbeitenView: View {
                 Toggle("Ich bin Klassenleitung", isOn: Binding(get: { klasse.klassenleitung == true },
                                                                 set: { klasse.klassenleitung = $0 ? true : nil }))
                 Section {
+                    NavigationLink {
+                        KlassenFaecherAuswahl(klasse: $klasse)
+                    } label: {
+                        LabeledContent("Fächer der Klasse", value: klasse.faecher.isEmpty ? "keine gewählt" : "\(klasse.faecher.count)")
+                    }
+                    NavigationLink {
+                        KlassenFaecherWahlView(klasse: $klasse)
+                    } label: {
+                        Text("Fächerwahl der Schüler (Religion, Wahlpflicht, Kunst/Musik)")
+                    }
+                    .disabled((klasse.schueler ?? []).isEmpty)
+                } header: {
+                    Text("Fächer")
+                }
+                Section {
                     ForEach(klasse.schuelerSortiert) { s in
                         HStack {
                             Button { schuelerBearbeiten = s } label: {
@@ -122,6 +161,9 @@ struct KlasseBearbeitenView: View {
                                     Text(s.name)
                                     if !s.kurzinfo.isEmpty {
                                         Text(s.kurzinfo.joined(separator: " · ")).font(.caption).foregroundStyle(.orange)
+                                    }
+                                    if !s.faecherKurz.isEmpty {
+                                        Text(s.faecherKurz).font(.caption).foregroundStyle(.secondary)
                                     }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -184,7 +226,7 @@ struct KlasseBearbeitenView: View {
                 }
             }
             .sheet(item: $schuelerBearbeiten) { sch in
-                SchuelerBearbeiten(s: sch) { neu in
+                SchuelerBearbeiten(s: sch, klassenFaecher: klasse.faecher) { neu in
                     if let i = klasse.schueler?.firstIndex(where: { $0.id == neu.id }) { klasse.schueler?[i] = neu }
                 }
             }
@@ -249,6 +291,7 @@ struct SyncEinstellungenView: View {
                 }
                 .disabled(store.syncLaeuft)
             }
+            SchuelerAppEinstellungenView()
             Section {
                 Button("Anderen Ordner oder anderes Sync-Passwort …") { neuFragen = true }
             } footer: {

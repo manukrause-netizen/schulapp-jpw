@@ -82,10 +82,10 @@ struct NotenBerichtSeite: View {
                 Spacer()
                 HStack(alignment: .bottom, spacing: 8) {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("Johann-Peter-Wagner-Mittelschule Theres").font(.system(size: 8, weight: .semibold))
-                        Text("Schuljahr 2026/27").font(.system(size: 8))
+                        Text(Schulprofil.name).font(.system(size: 8, weight: .semibold))
+                        Text("Schuljahr \(ZeugnisTermine.schuljahr)").font(.system(size: 8))
                     }
-                    Image("SchulLogo").resizable().interpolation(.high).scaledToFit().frame(height: 36)
+                    SchulLogoBild(hoehe: 36)
                 }
             }
             if ersteSeite { uebersicht }

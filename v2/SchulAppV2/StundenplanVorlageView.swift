@@ -96,12 +96,12 @@ struct StundenplanVorlageView: View {
     @ViewBuilder private func zelle(_ wd: Int, _ st: Int) -> some View {
         let e = eintrag(wd, st)
         Button {
-            bearbeiten = e ?? PlanStunde(wochentag: wd, stunde: st, klasse: store.klassen.first?.id ?? UUID(), fach: "")
+            bearbeiten = e ?? PlanStunde(wochentag: wd, stunde: st, klasse: UUID(), fach: "")
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 if let e {
                     Text(store.klassenNamen(e.alleKlassen)).font(.headline).lineLimit(1)
-                    Text(e.fach).font(.caption).lineLimit(1)
+                    Text(Faecher.text(e.alleFaecher)).font(.caption).lineLimit(1)
                     if !e.raum.isEmpty { Text(e.raum).font(.caption2).foregroundStyle(.secondary) }
                 } else {
                     Image(systemName: "plus").foregroundStyle(.tertiary)
@@ -125,18 +125,19 @@ struct PlanStundeBearbeiten: View {
     @Environment(\.dismiss) private var dismiss
     @State var stunde: PlanStunde
     let istNeu: Bool
-    @State private var klasse: UUID?
+    @State private var klassen: [UUID] = []
+    @State private var faecher: [String] = []
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     LabeledContent("Zeit", value: "\(Tag.wochentage[stunde.wochentag - 1]), \(stunde.stunde + 1). Stunde")
-                    KlassePicker(klasse: $klasse)
-                    FachPicker(klasse: klasse, fach: $stunde.fach)
-                    WeitereKlassenAuswahl(haupt: klasse, weitere: Binding(get: { stunde.weitereKlassen ?? [] },
-                                                                         set: { stunde.weitereKlassen = $0.isEmpty ? nil : $0 }))
+                    KlassenAuswahl(klassen: $klassen)
+                    FaecherAuswahl(faecher: $faecher)
                     TextField("Raum (optional)", text: $stunde.raum)
+                } footer: {
+                    Text("Du kannst mehrere Klassen und mehrere Fächer ankreuzen, z. B. Sport 8a + 9a oder das Wahlpflichtfach ES + TE parallel.")
                 }
                 if !istNeu {
                     Section {
@@ -153,19 +154,26 @@ struct PlanStundeBearbeiten: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") {
-                        if let klasse { stunde.klasse = klasse }
-                        stunde.weitereKlassen = stunde.weitereKlassen?.filter { $0 != stunde.klasse }
-                        if stunde.weitereKlassen?.isEmpty == true { stunde.weitereKlassen = nil }
+                        guard let k = klassen.first, let f = faecher.first else { return }
+                        stunde.klasse = k
+                        stunde.weitereKlassen = klassen.count > 1 ? Array(klassen.dropFirst()) : nil
+                        stunde.fach = f
+                        stunde.weitereFaecher = faecher.count > 1 ? Array(faecher.dropFirst()) : nil
                         store.speichere(stunde, in: \.planStunden)
                         dismiss()
                     }
-                    .disabled(klasse == nil || stunde.fach.isEmpty)
+                    .disabled(klassen.isEmpty || faecher.isEmpty)
                 }
             }
-            .onAppear { klasse = store.klasse(stunde.klasse) == nil ? nil : stunde.klasse }
+            .onAppear {
+                // Bestehende Einträge (eine Klasse, ein Fach, ggf. weitere Klassen) übernehmen.
+                let gueltig = Set(store.klassen.map(\.id))
+                klassen = store.klassen.map(\.id).filter { stunde.alleKlassen.contains($0) && gueltig.contains($0) }
+                faecher = Faecher.sortiert(Array(Set(stunde.alleFaecher.filter { !$0.isEmpty })))
+            }
         }
         #if os(macOS)
-        .frame(minWidth: 420, minHeight: 320)
+        .frame(minWidth: 460, minHeight: 520)
         #endif
     }
 }

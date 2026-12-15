@@ -121,6 +121,13 @@ enum Tag {
         return cal.date(from: DateComponents(year: p[0], month: p[1], day: p[2])) ?? Date()
     }
 
+    /// „2026-12-15“ oder „20261215“ → Datum; sonst nil.
+    static func lesen(_ s: String) -> Date? {
+        let z = s.filter(\.isNumber)
+        guard z.count == 8, let j = Int(z.prefix(4)), let m = Int(z.dropFirst(4).prefix(2)), let t = Int(z.suffix(2)) else { return nil }
+        return cal.date(from: DateComponents(year: j, month: m, day: t))
+    }
+
     static func iso(_ d: Date) -> String {
         let c = cal.dateComponents([.year, .month, .day], from: d)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)

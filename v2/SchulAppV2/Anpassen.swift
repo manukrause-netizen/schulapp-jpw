@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Einträge ein- und ausblenden und in der Reihenfolge verschieben (Heute-Karten, Module).
+/// Module ein- und ausblenden und durch Ziehen sortieren (Eigenschaften).
 struct ReihenfolgeAnpassen: View {
     struct Eintrag: Identifiable { let id: String; let name: String; let symbol: String }
 
@@ -11,20 +11,24 @@ struct ReihenfolgeAnpassen: View {
     @State var aus: Set<String>
     /// Zusätzlicher Bereich oben (z. B. Schriftgröße in den Eigenschaften).
     var zusatz: AnyView? = nil
+    /// Was „Standard wiederherstellen“ ausblendet.
+    var standardAus: Set<String> = []
     let speichern: ([String], [String]) -> Void
 
     /// Gespeicherte Reihenfolge mit neuen Einträgen am Ende.
+    /// Neue Einträge kommen an ihre Standardstelle (hinter ihren Vorgänger in `alle`).
     static func ordnen(_ alle: [String], gespeichert: [String]?) -> [String] {
-        let g = (gespeichert ?? []).filter { alle.contains($0) }
-        return g + alle.filter { !g.contains($0) }
+        var g = (gespeichert ?? []).filter { alle.contains($0) }
+        guard !g.isEmpty else { return alle }
+        for (i, neu) in alle.enumerated() where !g.contains(neu) {
+            let vorher = alle[..<i].last { g.contains($0) }
+            let pos = vorher.flatMap { g.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+            g.insert(neu, at: pos)
+        }
+        return g
     }
 
     private func eintrag(_ id: String) -> Eintrag? { eintraege.first { $0.id == id } }
-
-    private func schiebe(_ id: String, um d: Int) {
-        guard let i = reihenfolge.firstIndex(of: id), reihenfolge.indices.contains(i + d) else { return }
-        reihenfolge.swapAt(i, i + d)
-    }
 
     var body: some View {
         NavigationStack {
@@ -38,26 +42,24 @@ struct ReihenfolgeAnpassen: View {
                                                      set: { an in if an { aus.remove(id) } else { aus.insert(id) } })) {
                                     Label(e.name, systemImage: e.symbol)
                                 }
-                                Button { schiebe(id, um: -1) } label: { Image(systemName: "chevron.up") }
-                                    .buttonStyle(.borderless).disabled(reihenfolge.first == id)
-                                    .accessibilityLabel("\(e.name) nach oben")
-                                Button { schiebe(id, um: 1) } label: { Image(systemName: "chevron.down") }
-                                    .buttonStyle(.borderless).disabled(reihenfolge.last == id)
-                                    .accessibilityLabel("\(e.name) nach unten")
                             }
                         }
                     }
                     .onMove { reihenfolge.move(fromOffsets: $0, toOffset: $1) }
                 } footer: {
-                    Text("Schalter: ein- oder ausblenden. Pfeile oder Ziehen: Reihenfolge ändern. Gilt auf allen deinen Geräten.")
+                    Text("Schalter: ein- oder ausblenden. Ziehen am Griff: Reihenfolge ändern. Gilt auf allen deinen Geräten.")
                 }
                 Section {
                     Button("Standard wiederherstellen") {
                         reihenfolge = eintraege.map(\.id)
-                        aus = []
+                        aus = standardAus
                     }
                 }
             }
+            #if os(iOS)
+            // Griffe zum Ziehen immer zeigen (Sortieren nur durch Ziehen).
+            .environment(\.editMode, .constant(.active))
+            #endif
             .navigationTitle(titel)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }

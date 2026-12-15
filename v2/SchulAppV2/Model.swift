@@ -16,8 +16,18 @@ struct Klasse: SyncRecord {
     var schueler: [Schueler]? = nil
     /// Ich bin Klassenleitung dieser Klasse (dann gibt es für sie das Modul Belehrungen).
     var klassenleitung: Bool? = nil
+    /// Aus ByCS übernommene Klasse (Space „Klasse …“): ID der Klasse bei der Klassenleitung.
+    var quelle: UUID? = nil
+    /// Klassenleitung einer übernommenen Klasse (Empfänger der Notenlisten).
+    var klassenleitungName: String? = nil
+    var klassenleitungKonto: String? = nil
+    /// Bei eigener Klassenleitung: eingeladene Lehrkräfte mit ihren Fächern.
+    var lehrkraefte: [KlassenLehrkraft]? = nil
     var geaendert = Date()
     var geloescht = false
+
+    /// ID, unter der die Klasse im ByCS-Drive geführt wird (bei übernommenen Klassen die der Klassenleitung).
+    var byCSID: UUID { quelle ?? id }
 
     var schuelerSortiert: [Schueler] {
         (schueler ?? []).sorted {
@@ -25,6 +35,13 @@ struct Klasse: SyncRecord {
             return n == .orderedSame ? $0.vorname.localizedStandardCompare($1.vorname) == .orderedAscending : n == .orderedAscending
         }
     }
+}
+
+/// Lehrkraft einer Klasse im ByCS-Verzeichnis (Konto-ID von ByCS-Drive).
+struct KlassenLehrkraft: Codable, Equatable, Hashable, Identifiable {
+    var id: String
+    var name: String
+    var faecher: [String] = []
 }
 
 struct Schueler: Codable, Equatable, Hashable, Identifiable {
@@ -72,8 +89,30 @@ struct Schueler: Codable, Equatable, Hashable, Identifiable {
     var foerderbereiche: [String]? = nil
     var dyskalkulie: Bool? = nil
     var sonstiges: String? = nil
+    /// Fächerwahl: Gruppe (Faecher.Wahlgruppe.id) → gewähltes Fach, z. B. "religion" → "Evangelische Religionslehre".
+    var faecherWahl: [String: String]? = nil
 
     var name: String { "\(nachname), \(vorname)" }
+
+    /// Gewähltes Fach einer Wahlgruppe (nil = nicht festgelegt).
+    func wahl(_ g: Faecher.Wahlgruppe) -> String? { faecherWahl?[g.id] }
+
+    mutating func setzeWahl(_ g: Faecher.Wahlgruppe, _ fach: String?) {
+        var w = faecherWahl ?? [:]
+        w[g.id] = fach
+        faecherWahl = w.isEmpty ? nil : w
+    }
+
+    /// Hat dieses Kind das Fach? Fächer einer Wahlgruppe nur, wenn sie gewählt sind (ohne Wahl: alle).
+    func belegt(_ fach: String) -> Bool {
+        guard let g = Faecher.gruppe(von: fach), let w = wahl(g) else { return true }
+        return w == fach
+    }
+
+    /// Kurzform der Fächerwahl, z. B. „ev · TE · Ku“.
+    var faecherKurz: String {
+        Faecher.wahlgruppen.compactMap { g in wahl(g).map(Faecher.kurz) }.joined(separator: " · ")
+    }
 
     /// Kurze Hinweise für die Liste, z. B. „LRS · Notenaussetzung · Medikamente“.
     var kurzinfo: [String] {
@@ -178,6 +217,8 @@ struct StundenPlanung: SyncRecord {
     var abweichend: Bool? = nil
     /// Weitere Klassen in dieser Stunde (nur wenn abweichend).
     var weitereKlassen: [UUID]? = nil
+    /// Weitere Fächer in dieser Stunde (nur wenn abweichend), z. B. ES + TE parallel.
+    var weitereFaecher: [String]? = nil
     var geaendert = Date()
     var geloescht = false
 
@@ -269,6 +310,8 @@ struct Note: SyncRecord {
     var nachweis: UUID? = nil
     /// Beim Eintragen gewählte Gewichtung; nil = Standard der Art.
     var gewicht: Double? = nil
+    /// Von einer Fachlehrkraft per Notenliste geschickt (Name); nil = selbst eingetragen.
+    var von: String? = nil
     var geaendert = Date()
     var geloescht = false
 
@@ -291,6 +334,8 @@ struct Leistungsnachweis: SyncRecord {
     var thema: String = ""
     /// Beim Eintragen gewählte Gewichtung; nil = Standard der Art.
     var gewicht: Double? = nil
+    /// Von einer Fachlehrkraft per Notenliste geschickt (Name); nil = selbst eingetragen.
+    var von: String? = nil
     var geaendert = Date()
     var geloescht = false
 }
@@ -350,10 +395,13 @@ struct PlanStunde: SyncRecord {
     var raum: String = ""
     /// Weitere Klassen in derselben Stunde (z. B. Sport 8a + 9a).
     var weitereKlassen: [UUID]? = nil
+    /// Weitere Fächer in derselben Stunde (z. B. Wahlpflicht ES + TE). Ältere Einträge haben nur `fach`.
+    var weitereFaecher: [String]? = nil
     var geaendert = Date()
     var geloescht = false
 
     var alleKlassen: [UUID] { [klasse] + (weitereKlassen ?? []) }
+    var alleFaecher: [String] { [fach] + (weitereFaecher ?? []) }
 }
 
 /// Eigener Termin im Kalender. Nur in der eigenen SchulApp sichtbar, Termine für alle stehen im Schulmanager.
@@ -434,8 +482,16 @@ struct Einstellungen: Codable, Equatable {
     /// Reihenfolge und ausgeblendete Karten auf „Heute“ bzw. Module in der Seitenleiste.
     var heuteReihenfolge: [String]?
     var heuteAus: [String]?
+    /// Eigene Direktlinks der Heute-Kachel (nil = Voreinstellung, siehe Direktlink.standard).
+    var direktlinks: [Direktlink]?
     var modulReihenfolge: [String]?
     var moduleAus: [String]?
+    /// Schule, Schulleitung, Zeugnisdaten und „-/-“ für die Zeugniserstellung.
+    var zeugnis: ZeugnisVorgaben?
+    /// Schüler-App: eigene Kennung der Lehrkraft (Dateiname im Klassen-Space) und angezeigter Name.
+    var schuelerApp: SchuelerAppEinstellungen?
+    /// Logo der Schule für Exporte (PNG, verkleinert), siehe Schulprofil.swift.
+    var schulLogo: Data?
     var geaendert = Date(timeIntervalSince1970: 0)
 
     /// Die Abos, die tatsächlich geladen werden.
@@ -443,6 +499,41 @@ struct Einstellungen: Codable, Equatable {
         if let k = kalenderKategorien, !k.isEmpty { return k.filter(\.aktiv) }
         if let a = kalenderAbo, !a.isEmpty { return [KalenderKategorie(name: "Schulmanager", url: a, aktiv: true)] }
         return []
+    }
+}
+
+/// Einstellungen für die Schüler-App „Mein Hausaufgabenheft“ (Klassen-Spaces „Hausaufgaben <Klasse>“ im ByCS-Drive).
+struct SchuelerAppEinstellungen: Codable, Equatable {
+    /// Zufällige Kennung, gleich auf allen Geräten der Lehrkraft; Dateiname „<kennung>.json“ im Klassen-Space.
+    var kennung: String
+    /// Name, den die Schüler bei den Hausaufgaben sehen (z. B. „Hr. Krause“); leer = keiner.
+    var name: String = ""
+    /// Hausaufgaben automatisch in die Klassen-Spaces schreiben.
+    var aktiv: Bool = true
+
+    static func neu() -> SchuelerAppEinstellungen {
+        let z = Array("abcdefghijkmnpqrstuvwxyz23456789")
+        return SchuelerAppEinstellungen(kennung: "lk-" + String((0..<10).map { _ in z.randomElement()! }))
+    }
+}
+
+/// Selbst benannter Link für die Heute-Kachel „Direktlinks“.
+struct Direktlink: Codable, Equatable, Hashable, Identifiable {
+    var id = UUID()
+    var name: String
+    var url: String
+
+    static let standard: [Direktlink] = [
+        Direktlink(name: "ByCS Dashboard", url: "https://portal.bycs.de/index.html"),
+        Direktlink(name: "Schulmanager", url: "https://login.schulmanager-online.de/#/dashboard"),
+        Direktlink(name: "Authega", url: "https://www.authega.bayern.de/gate/web/ui/lff/login/basis"),
+    ]
+
+    /// Adresse zum Öffnen; ohne „https://“ eingegebene Adressen werden ergänzt.
+    var adresse: URL? {
+        let t = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return nil }
+        return URL(string: t.contains("://") ? t : "https://" + t)
     }
 }
 
@@ -559,11 +650,15 @@ struct SyncDocument: Codable, Equatable {
     var belehrungsEintraege: [BelehrungsEintrag] = []
     var schuelerEintraege: [SchuelerEintrag] = []
     var aufsichten: [Aufsicht] = []
+    var zeugnisse: [ZeugnisEintrag] = []
+    var zeugnisBausteine: [ZeugnisBaustein] = []
+    var quali: [QualiEintrag] = []
+    var tafeln: [Tafelbild] = []
     var einstellungen = Einstellungen()
 
     init() {}
 
-    enum CodingKeys: String, CodingKey { case format, version, klassen, hausaufgaben, proben, planStunden, termine, aufgaben, listen, lernbereiche, planungen, taetigkeiten, noten, nachweise, belehrungen, belehrungsEintraege, schuelerEintraege, aufsichten, einstellungen }
+    enum CodingKeys: String, CodingKey { case format, version, klassen, hausaufgaben, proben, planStunden, termine, aufgaben, listen, lernbereiche, planungen, taetigkeiten, noten, nachweise, belehrungen, belehrungsEintraege, schuelerEintraege, aufsichten, zeugnisse, zeugnisBausteine, quali, tafeln, einstellungen }
 
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -585,6 +680,10 @@ struct SyncDocument: Codable, Equatable {
         belehrungsEintraege = try c.decodeIfPresent([BelehrungsEintrag].self, forKey: .belehrungsEintraege) ?? []
         schuelerEintraege = try c.decodeIfPresent([SchuelerEintrag].self, forKey: .schuelerEintraege) ?? []
         aufsichten = try c.decodeIfPresent([Aufsicht].self, forKey: .aufsichten) ?? []
+        zeugnisse = try c.decodeIfPresent([ZeugnisEintrag].self, forKey: .zeugnisse) ?? []
+        zeugnisBausteine = try c.decodeIfPresent([ZeugnisBaustein].self, forKey: .zeugnisBausteine) ?? []
+        quali = try c.decodeIfPresent([QualiEintrag].self, forKey: .quali) ?? []
+        tafeln = try c.decodeIfPresent([Tafelbild].self, forKey: .tafeln) ?? []
         einstellungen = try c.decodeIfPresent(Einstellungen.self, forKey: .einstellungen) ?? Einstellungen()
     }
 
@@ -608,6 +707,10 @@ struct SyncDocument: Codable, Equatable {
         m.belehrungsEintraege = mergeRecords(a.belehrungsEintraege, b.belehrungsEintraege)
         m.schuelerEintraege = mergeRecords(a.schuelerEintraege, b.schuelerEintraege)
         m.aufsichten = mergeRecords(a.aufsichten, b.aufsichten)
+        m.zeugnisse = mergeRecords(a.zeugnisse, b.zeugnisse)
+        m.zeugnisBausteine = mergeRecords(a.zeugnisBausteine, b.zeugnisBausteine)
+        m.quali = mergeRecords(a.quali, b.quali)
+        m.tafeln = mergeRecords(a.tafeln, b.tafeln)
         m.einstellungen = b.einstellungen.geaendert > a.einstellungen.geaendert ? b.einstellungen : a.einstellungen
         return m
     }
@@ -658,6 +761,57 @@ enum Faecher {
     /// Im Stundenplan nötig, aber ohne Noten.
     static let ohneNoten: Set<String> = ["Sprechstunde", "Wochenplan", "Förderunterricht"]
     static var mitNoten: [String] { alle.filter { !ohneNoten.contains($0) } }
+
+    /// Fächer, von denen jedes Kind nur eines hat (Religion/Ethik, Wahlpflichtfach, Kunst/Musik).
+    struct Wahlgruppe: Identifiable, Hashable {
+        let id: String
+        let titel: String
+        let faecher: [String]
+    }
+
+    static let wahlgruppen = [
+        Wahlgruppe(id: "religion", titel: "Religion / Ethik",
+                   faecher: ["Evangelische Religionslehre", "Katholische Religionslehre", "Ethik",
+                             "Orthodoxe Religionslehre", "Islamischer Unterricht"]),
+        Wahlgruppe(id: "wahlpflicht", titel: "Wahlpflichtfach",
+                   faecher: ["Technik", "Ernährung und Soziales", "Wirtschaft und Kommunikation"]),
+        Wahlgruppe(id: "musisch", titel: "Kunst / Musik", faecher: ["Kunst", "Musik"])
+    ]
+
+    static func gruppe(von fach: String) -> Wahlgruppe? { wahlgruppen.first { $0.faecher.contains(fach) } }
+
+    /// Kurzform für Listen und Kacheln.
+    static func kurz(_ f: String) -> String {
+        switch f {
+        case "Evangelische Religionslehre": return "ev"
+        case "Katholische Religionslehre": return "rk"
+        case "Orthodoxe Religionslehre": return "orth"
+        case "Islamischer Unterricht": return "IU"
+        case "Technik": return "TE"
+        case "Ernährung und Soziales": return "ES"
+        case "Wirtschaft und Kommunikation": return "WiK"
+        case "Kunst": return "Ku"
+        case "Musik": return "Mu"
+        default: return f
+        }
+    }
+
+    /// „Deutsch“ bei einem Fach, „ES / TE“ bei mehreren (Kurzformen).
+    static func text(_ f: [String]) -> String {
+        let f = f.filter { !$0.isEmpty }
+        return f.count > 1 ? f.map(kurz).joined(separator: " / ") : (f.first ?? "")
+    }
+
+    /// Wählbare Fächer einer Gruppe in einer Klasse: die Gruppenfächer der Klasse, sonst alle.
+    static func auswahl(_ g: Wahlgruppe, klassenFaecher: [String]) -> [String] {
+        let k = g.faecher.filter { klassenFaecher.contains($0) }
+        return k.isEmpty ? g.faecher : k
+    }
+
+    /// Sortiert nach der Liste oben.
+    static func sortiert(_ f: [String]) -> [String] {
+        f.sorted { (alle.firstIndex(of: $0) ?? 999, $0) < (alle.firstIndex(of: $1) ?? 999, $1) }
+    }
 
     static let alle = [
         "Deutsch", "Mathematik", "Englisch",
