@@ -541,13 +541,16 @@ struct TafelFlaeche: View {
 
     var body: some View {
         if modus == .export {
-            inhalt(skala: 1).frame(width: B, height: H)
+            inhalt(sx: 1, sy: 1).frame(width: B, height: H)
         } else {
             GeometryReader { geo in
                 let skala = max(0.1, min(geo.size.width / B, geo.size.height / H))
+                // Präsentation füllt immer den ganzen Bildschirm: Breite und Höhe getrennt strecken.
+                let sx = modus == .praesentieren ? max(0.1, geo.size.width / B) : skala
+                let sy = modus == .praesentieren ? max(0.1, geo.size.height / H) : skala
                 // Ohne scaleEffect: alles wird in echten Bildschirmpunkten gezeichnet (Lage × Skala),
                 // damit Eingabefelder und Knöpfe in Editor und Präsentation gleich sitzen.
-                inhalt(skala: skala)
+                inhalt(sx: sx, sy: sy)
                     .coordinateSpace(name: "tafelAussen")
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: modus == .praesentieren ? .center : .top)
             }
@@ -555,48 +558,50 @@ struct TafelFlaeche: View {
         }
     }
 
-    private func inhalt(skala: CGFloat) -> some View {
+    private func inhalt(sx: CGFloat, sy: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
-            Hintergrund(eckig: modus != .bearbeiten, skala: skala)
+            Hintergrund(eckig: modus != .bearbeiten, sx: sx, sy: sy)
             if let b = s.bild {
                 ForEach(b.bausteine) { bs in
-                    BausteinRahmen(b: bs, skala: skala, modus: modus, klasse: klasse)
+                    BausteinRahmen(b: bs, sx: sx, sy: sy, modus: modus, klasse: klasse)
                 }
-                ZeichenEbene(striche: b.striche, aktuell: s.aktuell, skala: skala)
-                    .frame(width: B * skala, height: H * skala)
+                ZeichenEbene(striche: b.striche, aktuell: s.aktuell, sx: sx, sy: sy)
+                    .frame(width: B * sx, height: H * sy)
                 if s.zeichnen && modus != .export {
                     Color.clear
-                        .frame(width: B * skala, height: H * skala)
+                        .frame(width: B * sx, height: H * sy)
                         .contentShape(Rectangle())
                         .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("tafelAussen"))
                             .onChanged { v in
-                                let p = CGPoint(x: v.location.x / skala, y: v.location.y / skala)
+                                let p = CGPoint(x: v.location.x / sx, y: v.location.y / sy)
                                 if s.aktuell == nil { s.strichBeginnen(p) } else { s.strichWeiter(p) }
                             }
                             .onEnded { _ in s.strichEnde() })
                 }
             }
         }
-        .frame(width: B * skala, height: H * skala, alignment: .topLeading)
+        .frame(width: B * sx, height: H * sy, alignment: .topLeading)
         .environment(\.tafelStatisch, modus == .export)
-        .environment(\.tafelSkala, skala)
+        .environment(\.tafelSkala, min(sx, sy))
     }
 }
 
 private struct Hintergrund: View {
     let eckig: Bool
-    let skala: CGFloat
+    let sx: CGFloat
+    let sy: CGFloat
+    private var skala: CGFloat { min(sx, sy) }
     var body: some View {
         RoundedRectangle(cornerRadius: eckig ? 0 : 16 * skala)
             .fill(Color(red: 0.97, green: 0.97, blue: 0.96))
             .overlay(
                 Canvas { ctx, size in
                     var c = ctx
-                    c.scaleBy(x: skala, y: skala)
+                    c.scaleBy(x: sx, y: sy)
                     var y: CGFloat = 12
-                    while y < size.height / skala {
+                    while y < size.height / sy {
                         var x: CGFloat = 12
-                        while x < size.width / skala {
+                        while x < size.width / sx {
                             c.fill(Path(ellipseIn: CGRect(x: x - 1.2, y: y - 1.2, width: 2.4, height: 2.4)), with: .color(.black.opacity(0.12)))
                             x += 24
                         }
@@ -605,7 +610,7 @@ private struct Hintergrund: View {
                 }
             )
             .clipShape(RoundedRectangle(cornerRadius: eckig ? 0 : 16 * skala))
-            .frame(width: CGFloat(Tafelbild.breite) * skala, height: CGFloat(Tafelbild.hoehe) * skala)
+            .frame(width: CGFloat(Tafelbild.breite) * sx, height: CGFloat(Tafelbild.hoehe) * sy)
     }
 }
 
@@ -613,12 +618,13 @@ private struct Hintergrund: View {
 struct ZeichenEbene: View {
     let striche: [TafelStrich]
     let aktuell: TafelStrich?
-    var skala: CGFloat = 1
+    var sx: CGFloat = 1
+    var sy: CGFloat = 1
 
     var body: some View {
         Canvas { ctx0, _ in
             var ctx = ctx0
-            ctx.scaleBy(x: skala, y: skala)
+            ctx.scaleBy(x: sx, y: sy)
             for st in striche + (aktuell.map { [$0] } ?? []) {
                 let p = st.punktListe
                 guard let p0 = p.first else { continue }
@@ -641,8 +647,10 @@ struct ZeichenEbene: View {
 struct BausteinRahmen: View {
     @ObservedObject private var s = TafelSitzung.shared
     let b: TafelBaustein
-    let skala: CGFloat
+    let sx: CGFloat
+    let sy: CGFloat
     let modus: TafelModus
+    private var skala: CGFloat { min(sx, sy) }
     let klasse: UUID?
     @State private var start: TafelBaustein?
     @State private var ueber = false
@@ -652,8 +660,8 @@ struct BausteinRahmen: View {
     /// Lage und Größe in Bildschirmpunkten (gespeichert wird in Tafel-Koordinaten 1280 × 720).
     private var angezeigt: TafelBaustein {
         var v = b
-        let k = Double(skala)
-        v.x *= k; v.y *= k; v.w *= k; v.h *= k
+        let kx = Double(sx), ky = Double(sy)
+        v.x *= kx; v.y *= ky; v.w *= kx; v.h *= ky
         return v
     }
 
@@ -696,7 +704,7 @@ struct BausteinRahmen: View {
             .onChanged { v in
                 if start == nil { start = b; s.ziehen = true }
                 guard let st = start else { return }
-                let dx = v.translation.width / skala, dy = v.translation.height / skala
+                let dx = v.translation.width / sx, dy = v.translation.height / sy
                 s.baustein(b.id) {
                     $0.x = max(0, min(Tafelbild.breite - $0.w, raster(st.x + dx)))
                     $0.y = max(0, min(Tafelbild.hoehe - 30, raster(st.y + dy)))
@@ -710,7 +718,7 @@ struct BausteinRahmen: View {
             .onChanged { v in
                 if start == nil { start = b; s.ziehen = true }
                 guard let st = start else { return }
-                let dx = v.translation.width / skala, dy = v.translation.height / skala
+                let dx = v.translation.width / sx, dy = v.translation.height / sy
                 s.baustein(b.id) {
                     $0.w = max(120, min(Tafelbild.breite - $0.x, raster(st.w + dx)))
                     $0.h = max(90, min(Tafelbild.hoehe - $0.y, raster(st.h + dy)))
