@@ -480,7 +480,7 @@ struct TerminBearbeiten: View {
                     }
                 }
                 Section {
-                    Label("Dieser Termin ist nur für dich sichtbar, in Teach4All auf deinen Geräten. Termine für alle trägst du im Schulmanager-Kalender ein.",
+                    Label("Dieser Termin ist nur für dich sichtbar, in Lehrerpult auf deinen Geräten. Termine für alle trägst du im Schulmanager-Kalender ein.",
                           systemImage: "lock")
                         .font(.callout).foregroundStyle(.secondary)
                 }

@@ -207,7 +207,7 @@ struct RootView: View {
                         .buttonStyle(.plain)
                 }
             }
-            .navigationTitle("Teach4All")
+            .navigationTitle("Lehrerpult")
             // Mit eigenem Hintergrund, damit die Liste beim Scrollen nicht unter dem Text durchscheint.
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 SyncStatusLeiste()

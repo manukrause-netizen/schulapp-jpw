@@ -34,7 +34,7 @@ struct Klassenfeed: Codable, Equatable {
     var klasse: String
     /// Name, wie ihn die Lehrkraft eingetragen hat (z. B. „Hr. Krause“); optional.
     var lehrkraft: String?
-    /// Name der Schule aus den Einstellungen der Lehrer-App (Teach4All → Schule); optional.
+    /// Name der Schule aus den Einstellungen der Lehrer-App (Lehrerpult → Schule); optional.
     var schule: String?
     /// ISO-8601-Zeitpunkt der letzten Änderung.
     var stand: String

@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		B42867B6EA8E4F3129BD4375 /* Learn4All.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Learn4All.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B42867B6EA8E4F3129BD4375 /* Schuelerheft.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Schuelerheft.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1224414ED74AB4861A4DF9A7 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -42,7 +42,7 @@
 		22B59B57F77646787FDB4E3E /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				B42867B6EA8E4F3129BD4375 /* Learn4All.app */,
+				B42867B6EA8E4F3129BD4375 /* Schuelerheft.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -67,7 +67,7 @@
 			);
 			name = Hausaufgabenheft;
 			productName = Hausaufgabenheft;
-			productReference = B42867B6EA8E4F3129BD4375 /* Learn4All.app */;
+			productReference = B42867B6EA8E4F3129BD4375 /* Schuelerheft.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -237,9 +237,9 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Learn4All;
+				INFOPLIST_KEY_CFBundleDisplayName = "Schülerheft";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
-				INFOPLIST_KEY_NSHumanReadableCopyright = Learn4All;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Schülerheft";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -251,7 +251,7 @@
 				MARKETING_VERSION = 2.0;
 				INFOPLIST_KEY_UIRequiresFullScreen = NO;
 				PRODUCT_BUNDLE_IDENTIFIER = de.jpwtheres.hausaufgabenheft.v2;
-				PRODUCT_NAME = Learn4All;
+				PRODUCT_NAME = Schuelerheft;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -272,9 +272,9 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Learn4All;
+				INFOPLIST_KEY_CFBundleDisplayName = "Schülerheft";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
-				INFOPLIST_KEY_NSHumanReadableCopyright = Learn4All;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Schülerheft";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -286,7 +286,7 @@
 				MARKETING_VERSION = 2.0;
 				INFOPLIST_KEY_UIRequiresFullScreen = NO;
 				PRODUCT_BUNDLE_IDENTIFIER = de.jpwtheres.hausaufgabenheft.v2;
-				PRODUCT_NAME = Learn4All;
+				PRODUCT_NAME = Schuelerheft;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;

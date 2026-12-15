@@ -317,7 +317,7 @@ struct TafelView: View {
         let zugriff = url.startAccessingSecurityScopedResource()
         defer { if zugriff { url.stopAccessingSecurityScopedResource() } }
         guard let d = try? Data(contentsOf: url), var t = TafelDatei.lesen(d) else {
-            meldung = "Die Datei ist kein Tafelbild aus Teach4All."
+            meldung = "Die Datei ist kein Tafelbild aus Lehrerpult."
             return
         }
         if let k = t.klasse, store.klasse(k) == nil { t.klasse = nil }
