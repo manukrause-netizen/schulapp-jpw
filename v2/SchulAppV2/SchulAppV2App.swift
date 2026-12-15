@@ -15,6 +15,7 @@ struct SchulAppV2App: App {
                 case .bereit: RootView()
                 }
             }
+            .mitStartBild()
             .schriftgroesse()
             .environmentObject(store)
             .environmentObject(abo)
@@ -265,14 +266,9 @@ struct ModulDock: View {
         GeometryReader { geo in
             // Knopfhöhe so wählen, dass alle Module ohne Scrollen hineinpassen (zwischen 40 und 56 pt).
             let anzahl = CGFloat(module.count + 1)
-            let frei = geo.size.height - 20 - 9 - 62 - 50
+            let frei = geo.size.height - 20 - 9 - 62
             let hoehe = min(56, max(40, (frei / anzahl).rounded(.down) - 2))
             VStack(spacing: 0) {
-                // App-Symbol ganz oben im Dock.
-                AppSymbol(groesse: 40)
-                    .padding(.top, 10)
-                    .help("Lehrerpult")
-                Rectangle().fill(.quaternary).frame(width: 40, height: 1).padding(.top, 8)
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 2) {
                         ForEach(module) { knopf($0, hoehe: hoehe) }
@@ -306,7 +302,7 @@ struct ModulDock: View {
             aktiv = selection == m
         }
         return DockKnopf(titel: m.rawValue, symbol: m.symbol, farbe: m.farbe, aktiv: aktiv,
-                         badge: m == .mail ? ungelesen : 0, hoehe: hoehe) { selection = m }
+                         badge: m == .mail ? ungelesen : 0, hoehe: hoehe, appIcon: m == .heute) { selection = m }
     }
 }
 
@@ -318,21 +314,31 @@ struct DockKnopf: View {
     let badge: Int
     /// Gesamthöhe des Knopfs; Symbol und Schrift werden danach skaliert (Standard 56).
     var hoehe: CGFloat = 56
+    /// Statt des Symbols das App-Icon zeigen (Modul „Heute“).
+    var appIcon = false
     let aktion: () -> Void
 
     private var symbolGroesse: CGFloat { min(32, max(22, hoehe - 24)) }
 
+    @ViewBuilder private var symbolBild: some View {
+        if appIcon {
+            AppSymbol(groesse: symbolGroesse)
+        } else {
+            RoundedRectangle(cornerRadius: symbolGroesse / 4, style: .continuous)
+                .fill(farbe)
+                .frame(width: symbolGroesse, height: symbolGroesse)
+                .overlay {
+                    Image(systemName: symbol)
+                        .font(.system(size: symbolGroesse * 0.47, weight: .medium))
+                        .foregroundStyle(.white)
+                }
+        }
+    }
+
     var body: some View {
         Button(action: aktion) {
             VStack(spacing: hoehe < 48 ? 2 : 3) {
-                RoundedRectangle(cornerRadius: symbolGroesse / 4, style: .continuous)
-                    .fill(farbe)
-                    .frame(width: symbolGroesse, height: symbolGroesse)
-                    .overlay {
-                        Image(systemName: symbol)
-                            .font(.system(size: symbolGroesse * 0.47, weight: .medium))
-                            .foregroundStyle(.white)
-                    }
+                symbolBild
                     .overlay(alignment: .topTrailing) {
                         if badge > 0 {
                             Text("\(badge)")
