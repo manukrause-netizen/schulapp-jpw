@@ -65,11 +65,9 @@ struct HeuteView: View {
                     .foregroundStyle(.secondary)
             } else if let f = Schuljahr.naechsteFerien(ab: heute) {
                 let n = Schuljahr.schultage(bis: f.von, ab: heute)
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("\(n)").font(.system(size: 44, weight: .bold, design: .rounded)).foregroundStyle(Color.accentColor)
-                    Text("Schultag\(n == 1 ? "" : "e") bis \(f.name == "Buß- und Bettag" ? "zum Buß- und Bettag" : "zu den \(f.name)")")
-                        .font(.headline).foregroundStyle(.secondary)
-                }
+                Label("Noch \(n) Schultag\(n == 1 ? "" : "e") bis \(f.name == "Buß- und Bettag" ? "zum Buß- und Bettag" : "zu den \(f.name)")",
+                      systemImage: "hourglass")
+                    .foregroundStyle(.secondary)
                 Label(f.von == f.bis ? Tag.lang(f.von) : "\(Tag.kurz(f.von)) bis \(Tag.kurz(f.bis))", systemImage: "sun.max")
                     .font(.callout).foregroundStyle(.secondary)
                 if let danach = Schuljahr.naechsteFerien(ab: Tag.plus(f.bis, 1)) {
