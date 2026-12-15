@@ -35,6 +35,22 @@ struct HeuteView: View {
             case .links: return "Direktlinks"
             }
         }
+        /// Gedeckte Akzentfarbe für Symbol und Titel der Kachel.
+        var farbe: Color {
+            switch self {
+            case .tag: return Palette.terrakotta
+            case .stunden: return Palette.graublau
+            case .hausaufgaben: return Palette.flieder
+            case .beobachtung: return Palette.salbei
+            case .listen: return Palette.altrosa
+            case .belehrungen: return Palette.senf
+            case .proben: return Palette.indigo
+            case .termine: return Palette.terrakotta
+            case .todo: return Palette.kupfer
+            case .mail: return Palette.himmel
+            case .links: return Palette.blau
+            }
+        }
         var symbol: String {
             switch self {
             case .tag: return "hourglass"
@@ -74,8 +90,24 @@ struct HeuteView: View {
             .filter { !aus.contains($0) }.compactMap(KarteTyp.init(rawValue:))
     }
 
-    /// Kacheln richten ihre Höhe nach dem Inhalt (Wunsch Manu 14.12.); alle in derselben Darstellung.
-    private func groesse(_ k: KarteTyp) -> KachelGroesse { .hoch }
+    /// Breite Kacheln (2 Spalten) wie im Designvorschlag; die Höhe richtet sich weiter nach dem Inhalt (Wunsch Manu 14.12.).
+    private func spalten(_ k: KarteTyp) -> Int {
+        switch k {
+        case .stunden, .hausaufgaben, .beobachtung: return 2
+        default: return 1
+        }
+    }
+
+    /// Kompakte Darstellung wie in Widgets (Wunsch Manu 14.12.): wenige Einträge, Termine nur heute,
+    /// Schülerbeobachtung mit Klassen- und Schülerauswahl als Dropdown. Gilt auf iPad und Mac.
+    private func groesse(_ k: KarteTyp) -> KachelGroesse {
+        switch k {
+        case .stunden, .hausaufgaben: return .breit
+        default: return .klein
+        }
+    }
+
+    private static let de = Locale(identifier: "de_DE")
 
     private func ausblenden(_ k: KarteTyp) {
         withAnimation {
@@ -143,10 +175,14 @@ struct HeuteView: View {
 
     var body: some View {
         ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+            kopfzeile
             KachelRaster {
                 ForEach(karten, id: \.self) { k in
                     karte(k)
+                        .layoutValue(key: KachelSpalten.self, value: spalten(k))
                         .environment(\.kachelGroesse, groesse(k))
+                        .environment(\.kachelFarbe, k.farbe)
                         .modifier(KachelBearbeiten(aktiv: bearbeiten, id: k.rawValue,
                                                    ausblenden: { ausblenden(k) },
                                                    ablegen: { verschiebe($0, vor: k) }))
@@ -158,18 +194,17 @@ struct HeuteView: View {
                         }
                 }
             }
-            .padding()
             .animation(.default, value: karten)
 
-            if bearbeiten { ausgeblendeteKacheln.padding([.horizontal, .bottom]) }
-        }
-        .navigationTitle("Heute")
-        .toolbar {
-            Button { withAnimation { bearbeiten.toggle() } } label: {
-                if bearbeiten { Text("Fertig").bold() } else { Label("Bearbeiten", systemImage: "square.grid.2x2") }
+            if bearbeiten { ausgeblendeteKacheln }
             }
-            .help(bearbeiten ? "Bearbeiten beenden" : "Kacheln verschieben, aus- und einblenden")
+            .padding(.horizontal, 24)
+            .padding(.top, 20)
+            .padding(.bottom, 24)
         }
+        .background(Palette.grund.ignoresSafeArea())
+        .navigationTitle("Heute")
+        .modifier(OhneTitelleiste())
         .task(id: store.doc.einstellungen.aktiveAbos) { await abo.laden(store.doc.einstellungen.aktiveAbos) }
         .task {
             while !Task.isCancelled {
@@ -193,7 +228,7 @@ struct HeuteView: View {
                     ForEach(aus, id: \.self) { k in
                         Button { einblenden(k) } label: {
                             HStack {
-                                Image(systemName: "plus.circle.fill").foregroundStyle(.green).font(.title3)
+                                Image(systemName: "plus.circle.fill").foregroundStyle(Palette.salbei).font(.title3)
                                 Label(k.name, systemImage: k.symbol)
                                 Spacer(minLength: 0)
                             }
@@ -212,21 +247,60 @@ struct HeuteView: View {
 
     // MARK: Karten
 
+    /// Große Überschrift wie in Apples Apps: Datum in Kapitälchen, „Heute“, rechts „Bearbeiten“.
+    private var kopfzeile: some View {
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(jetzt.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Self.de)).uppercased())
+                    .font(.subheadline.weight(.semibold))
+                    .tracking(0.3)
+                    .foregroundStyle(.secondary)
+                Text("Heute").font(.largeTitle.bold())
+            }
+            Spacer()
+            Button { withAnimation { bearbeiten.toggle() } } label: {
+                Text(bearbeiten ? "Fertig" : "Bearbeiten")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 16).padding(.vertical, 8)
+                    .background(Capsule().fill(Color.primary.opacity(0.08)))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .help(bearbeiten ? "Bearbeiten beenden" : "Kacheln verschieben, aus- und einblenden")
+        }
+    }
+
+    /// Datumskachel wie das Kalender-Widget: Wochentag, große Tageszahl, Countdown bis zu den Ferien.
     private func kopf(_ g: KachelGroesse) -> some View {
         Karte {
-            if g.istBreit {
-                HStack(alignment: .top, spacing: 20) {
-                    VStack(alignment: .leading, spacing: 6) { datumUndCountdown(g) }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 6) { naechsteStunden(g) }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    datumUndCountdown(g)
-                    naechsteStunden(g)
-                }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(jetzt.formatted(.dateTime.weekday(.wide).locale(Self.de)).uppercased())
+                    .font(.subheadline.weight(.bold))
+                    .tracking(0.3)
+                    .foregroundStyle(Palette.terrakotta)
+                Text(jetzt.formatted(.dateTime.day().locale(Self.de)))
+                    .font(.system(size: 60, weight: .light))
+                    .monospacedDigit()
+                Text(jetzt.formatted(.dateTime.month(.wide).year().locale(Self.de)))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 14)
+                countdown
             }
+        }
+    }
+
+    @ViewBuilder private var countdown: some View {
+        if let f = Schuljahr.ferien(am: heute) {
+            Text(f.name).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.salbei)
+            Text("bis \(Tag.relativ(f.bis))").font(.subheadline).foregroundStyle(.secondary)
+        } else if let f = Schuljahr.naechsteFerien(ab: heute) {
+            let n = Schuljahr.schultage(bis: f.von, ab: heute)
+            Text("\(n) Schultag\(n == 1 ? "" : "e")").font(.subheadline.weight(.semibold))
+            Text(f.name == "Buß- und Bettag" ? "bis zum Buß- und Bettag" : "bis zu den \(f.name)")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -234,7 +308,7 @@ struct HeuteView: View {
         Text(jetzt.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(Locale(identifier: "de_DE"))))
             .font(g == .gross ? .largeTitle.bold() : .title2.bold())
         if let f = Schuljahr.ferien(am: heute) {
-            Label("\(f.name) bis \(Tag.relativ(f.bis))", systemImage: "sun.max.fill").foregroundStyle(.green)
+            Label("\(f.name) bis \(Tag.relativ(f.bis))", systemImage: "sun.max.fill").foregroundStyle(Palette.salbei)
         } else if let f = Schuljahr.naechsteFerien(ab: heute) {
             let n = Schuljahr.schultage(bis: f.von, ab: heute)
             Label("Noch \(n) Schultag\(n == 1 ? "" : "e") bis \(f.name == "Buß- und Bettag" ? "zum Buß- und Bettag" : "zu den \(f.name)")",
@@ -322,14 +396,12 @@ struct HeuteView: View {
         let min = Tag.minutenSeitMitternacht(jetzt)
         // In jeder Größe der ganze Tag; Vorbeies ist blass.
         let zeilen = alle
-        let spalten = g.istBreit ? [GridItem(.flexible(), spacing: 16, alignment: .top), GridItem(.flexible(), spacing: 16, alignment: .top)]
-                                 : [GridItem(.flexible(), alignment: .top)]
         return Karte(titel: "Stunden heute", symbol: "clock", oeffnen: oeffner(.stunden)) {
             if alle.isEmpty {
                 Text(Schuljahr.istSchultag(heute) ? "Im Stundenplan steht heute nichts." : "Heute ist kein Unterricht.")
                     .foregroundStyle(.secondary)
             }
-            LazyVGrid(columns: spalten, alignment: .leading, spacing: 8) {
+            KachelRaster(minBreite: g.istBreit ? 260 : 10_000, abstand: 8) {
                 ForEach(zeilen) { zeile in
                     switch zeile {
                     case .stunde(let s): stundenZeile(s, min: min, ausfuehrlich: g.istHoch)
@@ -367,8 +439,8 @@ struct HeuteView: View {
         let ende = pa?.ende ?? a.pause + 15
         let laeuft = a.pause <= min && min < ende
         return HStack(spacing: 10) {
-            Image(systemName: "eye.fill").foregroundStyle(.orange).frame(width: 26)
-            RoundedRectangle(cornerRadius: 2).fill(Color.orange).frame(width: 4, height: 30)
+            Image(systemName: "eye.fill").foregroundStyle(Palette.kupfer).frame(width: 26)
+            RoundedRectangle(cornerRadius: 2).fill(Palette.kupfer).frame(width: 4, height: 30)
             VStack(alignment: .leading, spacing: 0) {
                 Text("Aufsicht · \(a.titel)").fontWeight(laeuft ? .semibold : .regular)
                 Text("\(pa?.name ?? "Pause") \(Schuljahr.zeit(a.pause))–\(Schuljahr.zeit(ende))\(a.notiz.map { " · " + $0 } ?? "")")
@@ -376,7 +448,7 @@ struct HeuteView: View {
             }
             Spacer()
             if laeuft { Text(Self.rest(bis: ende, min: min)).font(.caption.bold().monospacedDigit()).padding(.horizontal, 8).padding(.vertical, 3)
-                .background(Capsule().fill(Color.orange.opacity(0.15))) }
+                .background(Capsule().fill(Palette.kupfer.opacity(0.15))) }
         }
         .opacity(min >= ende ? 0.5 : 1)
     }
@@ -435,7 +507,7 @@ struct HeuteView: View {
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 60, alignment: .leading)
                     Text(e.titel)
                     Spacer()
-                    Image(systemName: "building.columns").font(.caption).foregroundStyle(.orange).help("Schulmanager")
+                    Image(systemName: "building.columns").font(.caption).foregroundStyle(Palette.kupfer).help("Schulmanager")
                 }
             }
         }
@@ -459,7 +531,7 @@ struct HeuteView: View {
                         } else { geradeErledigt.remove(a.id) }
                     } label: {
                         Image(systemName: a.erledigt ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(a.erledigt ? Color.accentColor : .secondary)
+                            .foregroundStyle(KarteTyp.todo.farbe)
                             .font(.title3)
                     }
                     .buttonStyle(.plain)
@@ -475,7 +547,13 @@ struct HeuteView: View {
     }
 
     private var neuesTodoFeld: some View {
-        TextField("Neues To-do", text: $neuesTodo)
+        HStack(spacing: 8) {
+            Image(systemName: "plus.circle").font(.title3).foregroundStyle(.tertiary)
+            TextField("Neues To-do", text: $neuesTodo)
+                .textFieldStyle(.plain)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.05)))
             .onSubmit {
                 let t = neuesTodo.trimmingCharacters(in: .whitespaces)
                 guard !t.isEmpty else { return }
@@ -492,30 +570,54 @@ struct Karte<Inhalt: View>: View {
     /// Antippen des Titels öffnet das zugehörige Modul.
     var oeffnen: (() -> Void)?
     @ViewBuilder var inhalt: Inhalt
+    @Environment(\.kachelFarbe) private var farbe
+
+    private var kopf: some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol ?? "circle").font(.subheadline.weight(.semibold))
+            Text(titel ?? "").font(.subheadline.weight(.semibold))
+            Spacer()
+        }
+        .foregroundStyle(farbe)
+        .contentShape(Rectangle())
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let titel {
+            if titel != nil {
                 if let oeffnen {
-                    Button(action: oeffnen) {
-                        HStack {
-                            Label(titel, systemImage: symbol ?? "circle")
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.caption.bold())
-                        }
-                        .font(.headline).foregroundStyle(.secondary)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("\(titel) öffnen")
+                    Button(action: oeffnen) { kopf }
+                        .buttonStyle(.plain)
+                        .help("\(titel ?? "") öffnen")
                 } else {
-                    Label(titel, systemImage: symbol ?? "circle").font(.headline).foregroundStyle(.secondary)
+                    kopf
                 }
             }
             inhalt
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.background.secondary))
+        .padding(18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(Palette.kachel)
+                .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
+        )
+    }
+}
+
+/// „Heute“ zeigt seine eigene große Überschrift: Titelleiste ausblenden.
+struct OhneTitelleiste: ViewModifier {
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content.toolbar(.hidden, for: .navigationBar)
+        #else
+        if #available(macOS 15.0, *) {
+            content
+                .toolbar(removing: .title)
+                .toolbarBackground(.hidden, for: .windowToolbar)
+        } else {
+            content.toolbarBackground(.hidden, for: .windowToolbar)
+        }
+        #endif
     }
 }

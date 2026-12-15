@@ -75,12 +75,12 @@ struct Belehrung: SyncRecord {
         }
         var farbe: Color {
             switch self {
-            case .brandschutz: return .red
-            case .unfall: return .orange
-            case .verkehr: return .blue
-            case .natur: return .green
-            case .gesundheit: return .pink
-            case .sicherheit: return .purple
+            case .brandschutz: return Palette.terrakotta
+            case .unfall: return Palette.kupfer
+            case .verkehr: return Palette.graublau
+            case .natur: return Palette.salbei
+            case .gesundheit: return Palette.altrosa
+            case .sicherheit: return Palette.flieder
             case .sonstiges: return .gray
             }
         }
@@ -257,7 +257,7 @@ struct BelehrungenView: View {
                     Text("\(fertig) von \(liste.count) Belehrungen in diesem Schuljahr durchgeführt").font(.callout).foregroundStyle(.secondary)
                     if !jetzt.isEmpty {
                         Label("Jetzt fällig: " + jetzt.map(\.titel).joined(separator: ", "), systemImage: "bell.badge")
-                            .font(.callout.weight(.semibold)).foregroundStyle(.orange)
+                            .font(.callout.weight(.semibold)).foregroundStyle(Palette.kupfer)
                     }
                 }
                 ForEach(gruppen, id: \.titel) { g in
@@ -303,7 +303,7 @@ struct BelehrungenView: View {
                 Text(b.kat.rawValue).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 Spacer(minLength: 4)
                 Image(systemName: e.isEmpty ? "circle" : "checkmark.circle.fill")
-                    .foregroundStyle(e.isEmpty ? (faellig ? Color.orange : Color.secondary) : Color.green)
+                    .foregroundStyle(e.isEmpty ? (faellig ? Palette.kupfer : Color.secondary) : Palette.salbei)
                     .font(.title3)
             }
             Text(b.titel).font(.subheadline.weight(.semibold)).lineLimit(3).multilineTextAlignment(.leading)
@@ -311,7 +311,7 @@ struct BelehrungenView: View {
             Spacer(minLength: 0)
             HStack(spacing: 6) {
                 Label(b.zr == .ganzjaehrig ? "ganzjährig" : b.zr.rawValue + " (" + b.zr.zeit + ")", systemImage: b.zr.symbol)
-                    .font(.caption2).foregroundStyle(faellig ? Color.orange : Color.secondary).lineLimit(1)
+                    .font(.caption2).foregroundStyle(faellig ? Palette.kupfer : Color.secondary).lineLimit(1)
                 Spacer(minLength: 4)
                 if b.eigene { Text("eigene").font(.caption2).padding(.horizontal, 5).background(Capsule().fill(.quaternary)) }
             }
@@ -319,20 +319,20 @@ struct BelehrungenView: View {
             HStack {
                 if let letzte = e.last {
                     Text("Belehrt " + letzte.datum.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()))
-                        .font(.caption.monospacedDigit()).foregroundStyle(.green)
+                        .font(.caption.monospacedDigit()).foregroundStyle(Palette.salbei)
                 } else {
                     Text(faellig ? "Jetzt fällig" : "Offen").font(.caption.weight(faellig ? .semibold : .regular))
-                        .foregroundStyle(faellig ? Color.orange : Color.secondary)
+                        .foregroundStyle(faellig ? Palette.kupfer : Color.secondary)
                 }
                 Spacer()
-                if offen > 0 { Text("\(offen) nachbelehren").font(.caption.weight(.semibold)).foregroundStyle(.orange) }
+                if offen > 0 { Text("\(offen) nachbelehren").font(.caption.weight(.semibold)).foregroundStyle(Palette.kupfer) }
             }
         }
         .padding(12)
         .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.background.secondary))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .stroke(faellig ? Color.orange.opacity(0.6) : b.kat.farbe.opacity(0.25), lineWidth: faellig ? 1.5 : 1))
+            .stroke(faellig ? Palette.kupfer.opacity(0.6) : b.kat.farbe.opacity(0.25), lineWidth: faellig ? 1.5 : 1))
         .contentShape(Rectangle())
     }
 }
@@ -376,7 +376,7 @@ struct BelehrungDetail: View {
                                             Text("\(name(f)): nachbelehrt am \(d.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()))")
                                                 .font(.caption).foregroundStyle(.secondary)
                                         } else {
-                                            Text("\(name(f)): fehlte, Nachbelehrung offen").font(.caption).foregroundStyle(.orange)
+                                            Text("\(name(f)): fehlte, Nachbelehrung offen").font(.caption).foregroundStyle(Palette.kupfer)
                                         }
                                     }
                                 }

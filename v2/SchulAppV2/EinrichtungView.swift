@@ -104,7 +104,7 @@ struct EinrichtungView: View {
                     }
                     .disabled(ordner == nil || (ordner.map(SyncStore.istDatei) == true && !vorhanden) || !passwortOK || laeuft || pruefe)
                     if let fehler {
-                        Label(fehler, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                        Label(fehler, systemImage: "exclamationmark.triangle").foregroundStyle(Palette.terrakotta)
                     }
                 }
             }

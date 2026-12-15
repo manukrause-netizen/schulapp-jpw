@@ -88,7 +88,8 @@ struct RootView: View {
     enum Item: String, CaseIterable, Identifiable {
         case heute = "Heute", unterricht = "Unterricht", schueler = "Schüler", noten = "Noten", hausaufgaben = "Hausaufgaben",
              proben = "Probentermine", listen = "Listen", tafel = "Tafel", kalender = "Kalender",
-             belehrungen = "Belehrungen", drive = "ByCS-Drive", mail = "Dienstmail", klassen = "Klassen", schule = "Schule", sync = "Sync"
+             belehrungen = "Belehrungen", drive = "ByCS-Drive", mail = "Dienstmail", klassen = "Klassen", schule = "Schule", sync = "Sync",
+             einstellungen = "Einstellungen"
         var id: String { rawValue }
         var symbol: String {
             switch self {
@@ -107,10 +108,29 @@ struct RootView: View {
             case .klassen: return "person.3"
             case .schule: return "building.columns"
             case .sync: return "arrow.triangle.2.circlepath.icloud"
+            case .einstellungen: return "gearshape"
+            }
+        }
+        /// Gedeckte Farbe des Symbols im iPad-Dock.
+        var farbe: Color {
+            switch self {
+            case .heute: return Palette.ocker
+            case .unterricht: return Palette.graublau
+            case .tafel: return Palette.petrol
+            case .schueler: return Palette.salbei
+            case .noten: return Palette.gruen
+            case .hausaufgaben: return Palette.flieder
+            case .proben: return Palette.indigo
+            case .listen: return Palette.altrosa
+            case .kalender: return Palette.terrakotta
+            case .belehrungen: return Palette.senf
+            case .drive: return Palette.blau
+            case .mail: return Palette.himmel
+            case .klassen, .schule, .sync, .einstellungen: return Palette.grau
             }
         }
         static let module: [Item] = [.heute, .unterricht, .tafel, .schueler, .noten, .hausaufgaben, .proben, .listen, .kalender, .belehrungen, .drive, .mail]
-        static let einstellungen: [Item] = [.klassen, .schule, .sync]
+        static let einstellungsEintraege: [Item] = [.klassen, .schule, .sync]
     }
 
     @EnvironmentObject private var store: SyncStore
@@ -126,7 +146,52 @@ struct RootView: View {
             .filter { !aus.contains($0) }.compactMap(Item.init(rawValue:))
     }
 
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
     var body: some View {
+        Group {
+            #if os(iOS)
+            if sizeClass == .regular {
+                // iPad: schmales Dock statt breiter Seitenleiste – mehr Platz für den Inhalt.
+                dockLayout
+            } else {
+                splitView
+            }
+            #else
+            dockLayout
+            #endif
+        }
+        // Dienstmail im Hintergrund laden, damit der Zähler ungelesener Mails stimmt.
+        .task { if module.contains(.mail) { mail.ladeStart() } }
+        .sheet(isPresented: $anpassen) {
+            let e = store.doc.einstellungen
+            ReihenfolgeAnpassen(titel: "Eigenschaften: Module",
+                                eintraege: Item.module.map { .init(id: $0.rawValue, name: $0.rawValue, symbol: $0.symbol) },
+                                reihenfolge: ReihenfolgeAnpassen.ordnen(Item.module.map(\.rawValue), gespeichert: e.modulReihenfolge),
+                                aus: Set(e.moduleAus ?? []),
+                                zusatz: AnyView(SchriftgroesseWahl())) { r, a in
+                store.aendern { d in
+                    d.einstellungen.modulReihenfolge = r
+                    d.einstellungen.moduleAus = a
+                    d.einstellungen.geaendert = Date()
+                }
+            }
+        }
+    }
+
+    /// Schwebendes Dock links (iPad und Mac).
+    private var dockLayout: some View {
+        HStack(spacing: 0) {
+            ModulDock(module: module, selection: $selection, ungelesen: mail.ungelesen ?? 0)
+            detail(inline: true)
+        }
+        .background(Palette.grund.ignoresSafeArea())
+    }
+
+    /// Klassische Seitenleiste (Mac, iPhone, iPad in schmaler Split-View).
+    private var splitView: some View {
         NavigationSplitView {
             List(selection: $selection) {
                 Section("Module") {
@@ -137,82 +202,222 @@ struct RootView: View {
                     }
                 }
                 Section("Einstellungen") {
-                    ForEach(Item.einstellungen) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
+                    ForEach(Item.einstellungsEintraege) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
                     Button { anpassen = true } label: { Label("Eigenschaften", systemImage: "slider.horizontal.3") }
                         .buttonStyle(.plain)
                 }
             }
             .navigationTitle("Teach4All")
-            // Dienstmail im Hintergrund laden, damit der Zähler ungelesener Mails stimmt.
-            .task { if module.contains(.mail) { mail.ladeStart() } }
-            .safeAreaInset(edge: .bottom) { SyncStatusLeiste().padding(10) }
-            .sheet(isPresented: $anpassen) {
-                let e = store.doc.einstellungen
-                ReihenfolgeAnpassen(titel: "Eigenschaften: Module",
-                                    eintraege: Item.module.map { .init(id: $0.rawValue, name: $0.rawValue, symbol: $0.symbol) },
-                                    reihenfolge: ReihenfolgeAnpassen.ordnen(Item.module.map(\.rawValue), gespeichert: e.modulReihenfolge),
-                                    aus: Set(e.moduleAus ?? []),
-                                    zusatz: AnyView(SchriftgroesseWahl())) { r, a in
-                    store.aendern { d in
-                        d.einstellungen.modulReihenfolge = r
-                        d.einstellungen.moduleAus = a
-                        d.einstellungen.geaendert = Date()
-                    }
-                }
+            // Mit eigenem Hintergrund, damit die Liste beim Scrollen nicht unter dem Text durchscheint.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                SyncStatusLeiste()
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .frame(maxWidth: .infinity)
+                    .background(.bar)
+                    .overlay(alignment: .top) { Divider() }
             }
         } detail: {
-            NavigationStack {
-                Group {
-                switch selection ?? .heute {
-                case .heute: HeuteView()
-                case .unterricht: UnterrichtView()
-                case .schueler: SchuelerModulView()
-                case .noten: NotenModulView()
-                case .listen: ListenView()
-                case .tafel: TafelView()
-                case .hausaufgaben: HausaufgabenView()
-                case .proben: ProbenView()
-                case .kalender: KalenderView()
-                case .belehrungen: BelehrungenView()
-                case .drive: DriveView()
-                case .mail: MailView()
-                case .klassen: KlassenView()
-                case .schule: SchulEinstellungenView()
-                case .sync: SyncEinstellungenView()
-                case let item:
-                    ContentUnavailableView(item.rawValue, systemImage: item.symbol,
-                                           description: Text("Kommt in einer der nächsten Phasen."))
-                }
-                }
-                .environment(\.modulOeffnen) { selection = $0 }
+            detail(inline: false)
+        }
+    }
+
+    private func detail(inline: Bool) -> some View {
+        NavigationStack {
+            Group {
+            switch selection ?? .heute {
+            case .heute: HeuteView()
+            case .unterricht: UnterrichtView()
+            case .schueler: SchuelerModulView()
+            case .noten: NotenModulView()
+            case .listen: ListenView()
+            case .tafel: TafelView()
+            case .hausaufgaben: HausaufgabenView()
+            case .proben: ProbenView()
+            case .kalender: KalenderView()
+            case .belehrungen: BelehrungenView()
+            case .drive: DriveView()
+            case .mail: MailView()
+            case .klassen: KlassenView()
+            case .schule: SchulEinstellungenView()
+            case .sync: SyncEinstellungenView()
+            case .einstellungen: EinstellungenUebersicht { anpassen = true }
+            case let item:
+                ContentUnavailableView(item.rawValue, systemImage: item.symbol,
+                                       description: Text("Kommt in einer der nächsten Phasen."))
             }
+            }
+            .environment(\.modulOeffnen) { selection = $0 }
+            #if os(iOS)
+            // Kleine Titelleiste statt großer: weniger Leerraum oben.
+            .navigationBarTitleDisplayMode(inline ? .inline : .automatic)
+            #endif
         }
     }
 }
 
-/// Kleine Anzeige unten in der Seitenleiste: abgeglichen, läuft oder Fehler.
-struct SyncStatusLeiste: View {
-    @EnvironmentObject private var store: SyncStore
+/// Schwebendes Dock am linken Rand (iPad und Mac): App-Symbole mit Beschriftung, Sync-Status unten.
+struct ModulDock: View {
+    let module: [RootView.Item]
+    @Binding var selection: RootView.Item?
+    let ungelesen: Int
 
     var body: some View {
-        HStack(spacing: 6) {
-            if store.syncLaeuft {
-                ProgressView().controlSize(.mini)
-                Text("Wird abgeglichen …")
-            } else if store.syncFehler != nil {
-                Image(systemName: "exclamationmark.icloud").foregroundStyle(.red)
-                Text("Abgleich fehlgeschlagen")
-            } else if let d = store.letzterSync {
-                Image(systemName: "checkmark.icloud").foregroundStyle(.green)
-                Text("Abgeglichen \(d, format: .dateTime.hour().minute())")
-            } else {
-                Image(systemName: "icloud.slash").foregroundStyle(.secondary)
-                Text("Noch nicht abgeglichen")
+        VStack(spacing: 0) {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 2) {
+                    ForEach(module) { knopf($0) }
+                    Rectangle().fill(.quaternary).frame(width: 40, height: 1).padding(.vertical, 4)
+                    knopf(.einstellungen)
+                }
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity)
             }
-            Spacer()
+            SyncStatusLeiste(kompakt: true)
+                .padding(.top, 4).padding(.bottom, 8)
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
+        .frame(width: 84)
+        .background(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(.regularMaterial)
+                .shadow(color: .black.opacity(0.07), radius: 9, y: 4)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.primary.opacity(0.06)))
+        .padding(.vertical, 8)
+        .padding(.leading, 8)
+    }
+
+    private func knopf(_ m: RootView.Item) -> some View {
+        let aktiv: Bool
+        if m == .einstellungen {
+            aktiv = selection.map { [RootView.Item.einstellungen, .klassen, .schule, .sync].contains($0) } ?? false
+        } else {
+            aktiv = selection == m
+        }
+        return DockKnopf(titel: m.rawValue, symbol: m.symbol, farbe: m.farbe, aktiv: aktiv,
+                         badge: m == .mail ? ungelesen : 0) { selection = m }
+    }
+}
+
+struct DockKnopf: View {
+    let titel: String
+    let symbol: String
+    let farbe: Color
+    let aktiv: Bool
+    let badge: Int
+    let aktion: () -> Void
+
+    var body: some View {
+        Button(action: aktion) {
+            VStack(spacing: 3) {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(farbe)
+                    .frame(width: 32, height: 32)
+                    .overlay {
+                        Image(systemName: symbol)
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(.white)
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        if badge > 0 {
+                            Text("\(badge)")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 4).frame(minWidth: 17, minHeight: 17)
+                                .background(Capsule().fill(Palette.terrakotta))
+                                .overlay(Capsule().strokeBorder(.white, lineWidth: 2))
+                                .offset(x: 8, y: -5)
+                        }
+                    }
+                Text(titel)
+                    .font(.system(size: 10, weight: aktiv ? .semibold : .medium))
+                    .tracking(-0.2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .foregroundStyle(aktiv ? Color.primary : Color.secondary)
+            }
+            .frame(width: 78)
+            .padding(.top, 4).padding(.bottom, 3)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(aktiv ? Color.primary.opacity(0.08) : Color.clear))
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        #if os(iOS)
+        .hoverEffect(.highlight)
+        #endif
+        .help(titel)
+        .accessibilityLabel(titel)
+        .accessibilityAddTraits(aktiv ? .isSelected : [])
+    }
+}
+
+/// iPad-Dock: Klassen, Schule, Sync und Eigenschaften unter einem Eintrag.
+struct EinstellungenUebersicht: View {
+    let eigenschaften: () -> Void
+
+    var body: some View {
+        List {
+            NavigationLink { KlassenView() } label: { Label("Klassen", systemImage: "person.3") }
+            NavigationLink { SchulEinstellungenView() } label: { Label("Schule", systemImage: "building.columns") }
+            NavigationLink { SyncEinstellungenView() } label: { Label("Sync", systemImage: "arrow.triangle.2.circlepath.icloud") }
+            Button(action: eigenschaften) { Label("Eigenschaften", systemImage: "slider.horizontal.3") }
+        }
+        .navigationTitle("Einstellungen")
+    }
+}
+
+/// Kleine Anzeige unten in der Seitenleiste: abgeglichen, läuft oder Fehler.
+/// `kompakt`: zweizeilig fürs iPad-Dock; antippen gleicht sofort ab.
+struct SyncStatusLeiste: View {
+    @EnvironmentObject private var store: SyncStore
+    var kompakt = false
+
+    var body: some View {
+        if kompakt {
+            Button { Task { await store.sync() } } label: {
+                VStack(spacing: 2) {
+                    if store.syncLaeuft {
+                        ProgressView().controlSize(.mini).frame(height: 18)
+                        Text("läuft …")
+                    } else if store.syncFehler != nil {
+                        Image(systemName: "exclamationmark.icloud").foregroundStyle(Palette.terrakotta).font(.system(size: 16))
+                        Text("Fehler")
+                    } else if let d = store.letzterSync {
+                        Image(systemName: "checkmark.icloud").foregroundStyle(Palette.salbei).font(.system(size: 16))
+                        Text(d, format: .dateTime.hour().minute())
+                    } else {
+                        Image(systemName: "icloud.slash").font(.system(size: 16))
+                        Text("—")
+                    }
+                }
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .frame(width: 68)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(store.syncLaeuft)
+            .accessibilityLabel("Jetzt abgleichen")
+        } else {
+            HStack(spacing: 6) {
+                if store.syncLaeuft {
+                    ProgressView().controlSize(.mini)
+                    Text("Wird abgeglichen …")
+                } else if store.syncFehler != nil {
+                    Image(systemName: "exclamationmark.icloud").foregroundStyle(Palette.terrakotta)
+                    Text("Abgleich fehlgeschlagen")
+                } else if let d = store.letzterSync {
+                    Image(systemName: "checkmark.icloud").foregroundStyle(Palette.salbei)
+                    Text("Abgeglichen \(d, format: .dateTime.hour().minute())")
+                } else {
+                    Image(systemName: "icloud.slash").foregroundStyle(.secondary)
+                    Text("Noch nicht abgeglichen")
+                }
+                Spacer()
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
     }
 }
 

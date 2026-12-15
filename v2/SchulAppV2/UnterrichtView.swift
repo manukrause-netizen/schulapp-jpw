@@ -45,7 +45,9 @@ struct UnterrichtView: View {
                             .foregroundStyle(.secondary)
                             Button("Stundenplan festlegen …") { blatt = .vorlage }.buttonStyle(.borderedProminent)
                         }
-                        raster
+                        // iPad hochkant mit Seitenleiste: Woche seitlich verschiebbar statt aus dem Bild zu laufen.
+                        // Woche passt sich der Fensterbreite an; erst unter 560 pt seitlich verschiebbar.
+                        SeitlichVerschiebbar(minBreite: 560) { raster }
                     }
                     .padding()
                 }
@@ -80,7 +82,7 @@ struct UnterrichtView: View {
             Button { montag = Tag.plus(montag, -7) } label: { Image(systemName: "chevron.left") }
             Button { montag = Tag.plus(montag, 7) } label: { Image(systemName: "chevron.right") }
             Text("\(tage[0].formatted(.dateTime.day().month())) – \(tage[4].formatted(.dateTime.day().month().year()))")
-                .font(.title3.bold())
+                .font(.title3.bold()).lineLimit(1).minimumScaleFactor(0.7)
             Text("KW \(Tag.cal.component(.weekOfYear, from: montag))").foregroundStyle(.secondary)
             Spacer()
             Button("Heute") { montag = Tag.montag(Date()) }
@@ -135,7 +137,7 @@ struct UnterrichtView: View {
             Text(Tag.wochentage[Tag.wochentag(d) - 1]).font(.subheadline.weight(.semibold))
             Text(d.formatted(.dateTime.day().month(.twoDigits))).font(.caption)
             if let f = Schuljahr.ferien(am: d) {
-                Text(f.name).font(.caption2).foregroundStyle(.green).lineLimit(1)
+                Text(f.name).font(.caption2).foregroundStyle(Palette.salbei).lineLimit(1)
             }
         }
         .foregroundStyle(heute ? Color.accentColor : .primary)
@@ -158,7 +160,7 @@ struct UnterrichtView: View {
                             Text("\(store.klassenNamen(u.alleKlassen)) · \(u.fachText)").font(.subheadline.weight(.semibold)).lineLimit(1)
                                 .strikethrough(u.ausgefallen)
                             if u.abweichend {
-                                Image(systemName: "arrow.triangle.swap").font(.caption2).foregroundStyle(.orange)
+                                Image(systemName: "arrow.triangle.swap").font(.caption2).foregroundStyle(Palette.kupfer)
                                     .help("Nur an diesem Tag geändert")
                             }
                             if store.doc.hausaufgaben.aktiv.contains(where: { u.alleKlassen.contains($0.klasse) && u.alleFaecher.contains($0.fach) && Tag.gleich($0.gestellt, tag) }) {
@@ -167,7 +169,7 @@ struct UnterrichtView: View {
                             }
                         }
                         if u.ausgefallen {
-                            Text("fällt aus").font(.caption).foregroundStyle(.orange)
+                            Text("fällt aus").font(.caption).foregroundStyle(Palette.kupfer)
                         } else if !u.thema.isEmpty || !u.inhalt.isEmpty {
                             if !u.thema.isEmpty { Text(u.thema).font(.caption.weight(.medium)).lineLimit(2) }
                             if !u.inhalt.isEmpty {

@@ -102,7 +102,7 @@ struct ProbenView: View {
                     }
                     Spacer(minLength: 0)
                     if z.mehrereAmTag {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Palette.kupfer)
                             .help("An diesem Tag stehen im Jahrgang mehrere Klassenarbeiten.")
                     }
                 }
@@ -114,7 +114,7 @@ struct ProbenView: View {
             .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.background.secondary))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(z.mehrereAmTag && !vorbei ? Color.orange.opacity(0.6) : Color.clear, lineWidth: 1.5))
+                .stroke(z.mehrereAmTag && !vorbei ? Palette.kupfer.opacity(0.6) : Color.clear, lineWidth: 1.5))
             .contentShape(Rectangle())
             .opacity(vorbei ? 0.45 : 1)
         }

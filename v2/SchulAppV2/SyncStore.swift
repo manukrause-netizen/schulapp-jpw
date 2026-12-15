@@ -139,30 +139,31 @@ final class SyncStore: ObservableObject {
         guard let ordner, !passwort.isEmpty, !syncLaeuft else { return }
         syncLaeuft = true
         defer { syncLaeuft = false }
-        let pw = passwort, k = key, lokal = doc
+        let pw = passwort, lokal = doc
         do {
-            let (zusammen, neuerKey) = try await Task.detached { () throws -> (SyncDocument, SyncCrypto.Key) in
-                let ok = ordner.startAccessingSecurityScopedResource()
-                defer { if ok { ordner.stopAccessingSecurityScopedResource() } }
-                let datei = Self.syncDatei(ordner)
-                var key = k
-                var entfernt: SyncDocument?
-                if let daten = try Self.lesen(datei) {
-                    let (plain, kk) = try SyncCrypto.decrypt(daten, password: pw, known: key)
-                    key = kk
-                    let d = try SyncDocument.decoder().decode(SyncDocument.self, from: plain)
-                    guard d.format == SyncDocument.currentFormat else { throw SyncCrypto.Failure.notASyncFile }
-                    entfernt = d
-                }
-                let schluessel = try key ?? SyncCrypto.newKey(password: pw)
-                let zusammen = entfernt.map { SyncDocument.merge($0, lokal) } ?? lokal
-                if entfernt != zusammen {
-                    let plain = try SyncDocument.encoder().encode(zusammen)
-                    try Self.schreiben(try SyncCrypto.encrypt(plain, with: schluessel), nach: datei, neu: entfernt == nil,
-                                      atomar: !Self.istDatei(ordner))
-                }
-                return (zusammen, schluessel)
-            }.value
+            // Bevorzugt direkt mit dem ByCS-Drive-Server abgleichen: Die ByCS-Drive-App am iPad liefert
+            // über die Dateien-App oft einen alten Zwischenstand (verschiedene Uhrzeiten auf iPad und Mac).
+            var ergebnis: (SyncDocument, SyncCrypto.Key)?
+            if let ziel = await fernZiel(ordner) {
+                ergebnis = try await syncFern(ziel, lokal: lokal, pw: pw)
+            }
+            if ergebnis == nil {
+                let k = key
+                ergebnis = try await Task.detached { () throws -> (SyncDocument, SyncCrypto.Key) in
+                    let ok = ordner.startAccessingSecurityScopedResource()
+                    defer { if ok { ordner.stopAccessingSecurityScopedResource() } }
+                    let datei = Self.syncDatei(ordner)
+                    Self.frischHolen(datei)
+                    let alt = try Self.lesen(datei)
+                    let (zusammen, schluessel, neu) = try Self.verarbeite(alt, lokal: lokal, pw: pw, key: k)
+                    if let neu {
+                        try Self.schreiben(neu, nach: datei, neu: alt == nil, atomar: !Self.istDatei(ordner))
+                    }
+                    return (zusammen, schluessel)
+                }.value
+            }
+            guard let e = ergebnis else { return }
+            let (zusammen, neuerKey) = e
             key = neuerKey
             // Während des Abgleichs Geändertes bleibt erhalten.
             let vorher = doc
@@ -180,7 +181,96 @@ final class SyncStore: ObservableObject {
         }
     }
 
+    /// Entschlüsselt den Stand vom Server bzw. aus der Datei, führt ihn mit dem lokalen zusammen und
+    /// liefert verschlüsselte Daten zum Zurückschreiben – nil, wenn sich nichts geändert hat.
+    nonisolated static func verarbeite(_ daten: Data?, lokal: SyncDocument, pw: String,
+                                       key k: SyncCrypto.Key?) throws -> (SyncDocument, SyncCrypto.Key, Data?) {
+        var key = k
+        var entfernt: SyncDocument?
+        if let daten {
+            let (plain, kk) = try SyncCrypto.decrypt(daten, password: pw, known: key)
+            key = kk
+            let d = try SyncDocument.decoder().decode(SyncDocument.self, from: plain)
+            guard d.format == SyncDocument.currentFormat else { throw SyncCrypto.Failure.notASyncFile }
+            entfernt = d
+        }
+        let schluessel = try key ?? SyncCrypto.newKey(password: pw)
+        let zusammen = entfernt.map { SyncDocument.merge($0, lokal) } ?? lokal
+        guard entfernt != zusammen else { return (zusammen, schluessel, nil) }
+        let plain = try SyncDocument.encoder().encode(zusammen)
+        return (zusammen, schluessel, try SyncCrypto.encrypt(plain, with: schluessel))
+    }
+
+    // MARK: Direkt über den ByCS-Drive-Server
+
+    /// Pfad der Sync-Datei im persönlichen Bereich, abgeleitet aus dem gewählten Ort
+    /// (z. B. …/bycsdrive/Persönlich/00__Allgemein/SchulApp/SchulApp.sync).
+    nonisolated static func drivePfad(_ ort: URL) -> String? {
+        let teile = syncDatei(ort).pathComponents.map { $0.precomposedStringWithCanonicalMapping }
+        guard let i = teile.lastIndex(where: { $0 == "Persönlich" || $0 == "Personal" }), i + 1 < teile.count else { return nil }
+        return teile[(i + 1)...].joined(separator: "/")
+    }
+    /// Falls der Ort am iPad nicht verrät, wo die Datei auf dem Server liegt: der übliche Ablageort.
+    private static let standardPfad = "00__Allgemein/SchulApp/" + dateiname
+
+    private var driveGewartet = false
+
+    /// Server-Ziel, wenn die Drive-Anmeldung in der App besteht; sonst nil (dann über die Datei).
+    private func fernZiel(_ ort: URL) async -> (space: DriveSpace, pfad: String, sicher: Bool)? {
+        let b = DriveBrowser.shared
+        b.ladeStart()
+        var t = await b.token()
+        if t == nil && !driveGewartet {
+            // Beim ersten Abgleich nach dem Start kurz warten, bis die Drive-Seite angemeldet ist.
+            driveGewartet = true
+            for _ in 0..<10 where t == nil {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                t = await b.token()
+            }
+        }
+        guard t != nil, let s = try? await DriveAPI.persoenlich() else { return nil }
+        if let p = Self.drivePfad(ort) { return (s, p, true) }
+        return (s, Self.standardPfad, false)
+    }
+
+    /// Abgleich über WebDAV mit ETag: Wurde die Datei zwischen Lesen und Schreiben woanders geändert,
+    /// wird neu gelesen und erneut zusammengeführt. nil = Datei am Standardort nicht vorhanden.
+    private func syncFern(_ z: (space: DriveSpace, pfad: String, sicher: Bool), lokal: SyncDocument,
+                          pw: String) async throws -> (SyncDocument, SyncCrypto.Key)? {
+        let url = DriveAPI.url(z.space, z.pfad)
+        for _ in 0..<3 {
+            let (d, h) = try await DriveAPI.anfrage(url, erlaubt: [404])
+            if h.statusCode == 404 && !z.sicher { return nil }
+            let alt: Data? = h.statusCode == 404 ? nil : d
+            let etag = h.value(forHTTPHeaderField: "ETag")
+            let k = key
+            let (zusammen, schluessel, neu) = try await Task.detached {
+                try Self.verarbeite(alt, lokal: lokal, pw: pw, key: k)
+            }.value
+            guard let neu else { return (zusammen, schluessel) }
+            var kopf = ["Content-Type": "application/octet-stream"]
+            if let etag { kopf["If-Match"] = etag } else { kopf["If-None-Match"] = "*" }
+            let (_, p) = try await DriveAPI.anfrage(url, methode: "PUT", header: kopf, body: neu, erlaubt: [412])
+            if p.statusCode != 412 { return (zusammen, schluessel) }
+        }
+        throw DriveFehler.http(412, "Die Sync-Datei wurde gerade auf einem anderen Gerät geändert. Bitte gleich noch einmal abgleichen.")
+    }
+
     // MARK: Dateien
+
+    /// Liegt die Sync-Datei bei einem Dateianbieter (ByCS-Drive-App am iPad), hält das System oft eine
+    /// zwischengespeicherte Kopie und liefert beim Lesen einen alten Stand: Änderungen vom anderen Gerät
+    /// fehlen dann und werden beim Zurückschreiben sogar überschrieben. Darum die lokale Kopie vor dem Lesen
+    /// verwerfen, damit der Anbieter den aktuellen Stand vom Server holt. Noch nicht hochgeladene Dateien
+    /// bleiben unangetastet; normale Ordner (z. B. Nextcloud-Ordner am Mac) sind nicht betroffen.
+    nonisolated static func frischHolen(_ url: URL) {
+        guard let w = try? url.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemIsUploadedKey,
+                                                        .ubiquitousItemIsUploadingKey]),
+              w.isUbiquitousItem == true,
+              w.ubiquitousItemIsUploaded != false, w.ubiquitousItemIsUploading != true else { return }
+        try? FileManager.default.evictUbiquitousItem(at: url)
+        try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+    }
 
     nonisolated static func lesen(_ url: URL) throws -> Data? {
         var fehler: NSError?
