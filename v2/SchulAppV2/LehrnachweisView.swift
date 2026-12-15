@@ -173,7 +173,7 @@ struct LehrnachweisDaten {
                     ("Ausgefallene Stunden", "\(stunden.filter(\.ausgefallen).count)"),
                     ("Sonstige Tätigkeiten", "\(eintraege.filter(\.istTaetigkeit).count)"),
                     ("Wochen", "\(seiten.count)")])
-        ImageRenderer(content: deckblatt.frame(width: Self.breite, height: Self.hoehe)).render { _, zeichne in
+        ImageRenderer(content: deckblatt.frame(width: Self.breite, height: Self.hoehe).mitCopyright()).render { _, zeichne in
             ctx.beginPDFPage(nil)
             zeichne(ctx)
             ctx.endPDFPage()
@@ -184,7 +184,7 @@ struct LehrnachweisDaten {
                 titel: "Lehrnachweis · KW \(kw)",
                 untertitel: "\(w.tage[0].formatted(df)) – \(w.tage[4].formatted(df))" + (lehrkraft.isEmpty ? "" : " · Lehrkraft: \(lehrkraft)"),
                 woche: w, seite: i + 1, von: seiten.count)
-            let r = ImageRenderer(content: seite.frame(width: Self.breite, height: Self.hoehe))
+            let r = ImageRenderer(content: seite.frame(width: Self.breite, height: Self.hoehe).mitCopyright())
             r.render { _, zeichne in
                 ctx.beginPDFPage(nil)
                 zeichne(ctx)

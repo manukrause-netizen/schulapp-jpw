@@ -65,6 +65,10 @@ struct MehrView: View {
                     LabeledContent(f.name, value: f.von == f.bis ? Tag.kurz(f.von) : "\(Tag.kurz(f.von)) – \(Tag.kurz(f.bis))")
                 }
             }
+
+            Section {} footer: {
+                Text("© Schülerheft · M. Krause").frame(maxWidth: .infinity).padding(.top, 24)
+            }
         }
         .navigationTitle("Einstellungen")
         .confirmationDialog("Vom ByCS-Konto abmelden?", isPresented: $abmeldenFragen, titleVisibility: .visible) {

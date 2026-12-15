@@ -334,7 +334,7 @@ struct TafelView: View {
             if let d = TafelDatei.daten(b) { export = ExportDatei(daten: d, typ: .json, name: datei + ".json") }
             return
         }
-        guard let cg = TafelExport.bild(store: store, abo: abo) else { meldung = "Das Bild konnte nicht erstellt werden."; return }
+        guard let cg = TafelExport.bild(store: store, abo: abo, copyright: typ == .png) else { meldung = "Das Bild konnte nicht erstellt werden."; return }
         if typ == .png {
             if let d = TafelExport.png(cg) { export = ExportDatei(daten: d, typ: .png, name: datei + ".png") }
         } else if let url = TafelExport.pdf(cg, name: b.name), let d = try? Data(contentsOf: url) {
@@ -859,8 +859,11 @@ struct ExportDatei: FileDocument {
 
 @MainActor
 enum TafelExport {
-    static func bild(store: SyncStore, abo: KalenderAbo) -> CGImage? {
-        let r = ImageRenderer(content: TafelFlaeche(modus: .export).environmentObject(store).environmentObject(abo))
+    static func bild(store: SyncStore, abo: KalenderAbo, copyright: Bool = false) -> CGImage? {
+        let r = ImageRenderer(content: TafelFlaeche(modus: .export).environmentObject(store).environmentObject(abo)
+            .overlay(alignment: .bottomTrailing) {
+                if copyright { Text(Copyright.text).font(.system(size: 11)).foregroundStyle(Color.gray).padding(10) }
+            })
         r.scale = 2
         return r.cgImage
     }
