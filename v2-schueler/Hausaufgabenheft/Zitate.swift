@@ -155,7 +155,8 @@ struct ZitatKachel: View {
                         .foregroundStyle(.white)
                         .frame(width: 34, height: 34)
                         .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.pink))
-                    Text("Spruch des Moments").font(.title3.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text("Spruch des Moments").font(.title3.weight(.bold))
+                        .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
                 VStack(alignment: .leading, spacing: 8) {
@@ -172,7 +173,7 @@ struct ZitatKachel: View {
             .animation(.easeInOut(duration: 0.6), value: z)
         }
         .padding(20)
-        .frame(maxWidth: .infinity, minHeight: 190, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .onTapGesture { versatz += 1 }

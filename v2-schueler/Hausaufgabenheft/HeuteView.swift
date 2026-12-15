@@ -20,33 +20,35 @@ struct HeuteView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                kopf
-                if let f = Schuljahr.ferien(am: heute), f.von != f.bis {
-                    ferienJetzt(f)
-                }
-                if breite == .regular {
-                    // iPad: Hausaufgaben groß links, rechts vier Kacheln im Raster.
-                    HStack(alignment: .top, spacing: 18) {
-                        hausaufgabenKarte.frame(maxWidth: .infinity)
-                        Grid(horizontalSpacing: 18, verticalSpacing: 18) {
-                            GridRow { probeKarte; todoKarte }
-                            GridRow { ferienKarte; ZitatKachel() }
+        // Die Kacheln wachsen mit ihrem Inhalt und füllen mindestens den ganzen Bildschirm;
+        // reicht der Platz nicht, lässt sich die Seite scrollen.
+        GeometryReader { geo in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    kopf
+                    if let f = Schuljahr.ferien(am: heute), f.von != f.bis {
+                        ferienJetzt(f)
+                    }
+                    if breite == .regular {
+                        // iPad: Hausaufgaben groß links, rechts vier Kacheln in zwei Reihen.
+                        HStack(alignment: .top, spacing: 18) {
+                            hausaufgabenKarte
+                            VStack(spacing: 18) {
+                                HStack(alignment: .top, spacing: 18) { probeKarte; todoKarte }
+                                HStack(alignment: .top, spacing: 18) { ferienKarte; ZitatKachel() }
+                            }
                         }
-                        .frame(maxWidth: .infinity)
-                    }
-                } else {
-                    hausaufgabenKarte
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
-                        probeKarte; todoKarte; ferienKarte; ZitatKachel()
+                        .frame(maxHeight: .infinity)
+                    } else {
+                        hausaufgabenKarte
+                        HStack(alignment: .top, spacing: 14) { probeKarte; todoKarte }
+                        HStack(alignment: .top, spacing: 14) { ferienKarte; ZitatKachel() }
                     }
                 }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 16)
+                .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 16)
-            .frame(maxWidth: 1100)
-            .frame(maxWidth: .infinity)
         }
         .background(Color(.systemGroupedBackground))
         .refreshable { await abrufen() }
@@ -228,7 +230,8 @@ struct Kachel<Inhalt: View>: View {
                     .foregroundStyle(.white)
                     .frame(width: 34, height: 34)
                     .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(farbe))
-                Text(titel).font(.title3.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(titel).font(.title3.weight(.bold))
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 if ziel != nil {
                     Image(systemName: "chevron.right").font(.headline).foregroundStyle(.tertiary)
@@ -237,7 +240,7 @@ struct Kachel<Inhalt: View>: View {
             inhalt
         }
         .padding(20)
-        .frame(maxWidth: .infinity, minHeight: 190, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .onTapGesture { if let ziel { oeffnen(ziel) } }
