@@ -20,7 +20,6 @@ struct ProbenView: View {
             }
             .padding()
         }
-        .background(Color(.systemGroupedBackground))
         .refreshable { await abrufen() }
         .navigationTitle("Proben")
         .toolbar {
@@ -58,7 +57,7 @@ struct ProbenView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.background.secondary))
         .contentShape(Rectangle())
         .onTapGesture { if let e = heft.eigeneProbe(p) { bearbeiten = e } }
     }
