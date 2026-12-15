@@ -16,8 +16,18 @@ struct Klasse: SyncRecord {
     var schueler: [Schueler]? = nil
     /// Ich bin Klassenleitung dieser Klasse (dann gibt es für sie das Modul Belehrungen).
     var klassenleitung: Bool? = nil
+    /// Aus ByCS übernommene Klasse (Space „Klasse …“): ID der Klasse bei der Klassenleitung.
+    var quelle: UUID? = nil
+    /// Klassenleitung einer übernommenen Klasse (Empfänger der Notenlisten).
+    var klassenleitungName: String? = nil
+    var klassenleitungKonto: String? = nil
+    /// Bei eigener Klassenleitung: eingeladene Lehrkräfte mit ihren Fächern.
+    var lehrkraefte: [KlassenLehrkraft]? = nil
     var geaendert = Date()
     var geloescht = false
+
+    /// ID, unter der die Klasse im ByCS-Drive geführt wird (bei übernommenen Klassen die der Klassenleitung).
+    var byCSID: UUID { quelle ?? id }
 
     var schuelerSortiert: [Schueler] {
         (schueler ?? []).sorted {
@@ -25,6 +35,13 @@ struct Klasse: SyncRecord {
             return n == .orderedSame ? $0.vorname.localizedStandardCompare($1.vorname) == .orderedAscending : n == .orderedAscending
         }
     }
+}
+
+/// Lehrkraft einer Klasse im ByCS-Verzeichnis (Konto-ID von ByCS-Drive).
+struct KlassenLehrkraft: Codable, Equatable, Hashable, Identifiable {
+    var id: String
+    var name: String
+    var faecher: [String] = []
 }
 
 struct Schueler: Codable, Equatable, Hashable, Identifiable {
@@ -293,6 +310,8 @@ struct Note: SyncRecord {
     var nachweis: UUID? = nil
     /// Beim Eintragen gewählte Gewichtung; nil = Standard der Art.
     var gewicht: Double? = nil
+    /// Von einer Fachlehrkraft per Notenliste geschickt (Name); nil = selbst eingetragen.
+    var von: String? = nil
     var geaendert = Date()
     var geloescht = false
 
@@ -315,6 +334,8 @@ struct Leistungsnachweis: SyncRecord {
     var thema: String = ""
     /// Beim Eintragen gewählte Gewichtung; nil = Standard der Art.
     var gewicht: Double? = nil
+    /// Von einer Fachlehrkraft per Notenliste geschickt (Name); nil = selbst eingetragen.
+    var von: String? = nil
     var geaendert = Date()
     var geloescht = false
 }

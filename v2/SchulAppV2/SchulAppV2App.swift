@@ -24,6 +24,18 @@ struct SchulAppV2App: App {
             .onChange(of: store.doc.proben) { KlassenOrdner.shared.planen(store, abo) }
             .onChange(of: abo.ereignisse) { KlassenOrdner.shared.planen(store, abo) }
             .onChange(of: store.zustand) { _, z in if z == .bereit { KlassenOrdner.shared.planen(store, abo) } }
+            .onChange(of: store.doc.klassen) { KlassenByCS.shared.planen(store) }
+            .task {
+                // Klassen über ByCS: übernehmen, Hausaufgaben der anderen Lehrkräfte und Notenlisten holen (alle 10 Minuten).
+                try? await Task.sleep(nanoseconds: 8_000_000_000)
+                while !Task.isCancelled {
+                    if store.zustand == .bereit, store.doc.einstellungen.schuelerApp != nil
+                        || store.doc.klassen.contains(where: { $0.quelle != nil || $0.klassenleitung == true }) {
+                        await KlassenByCS.shared.abgleichen(store)
+                    }
+                    try? await Task.sleep(nanoseconds: 600_000_000_000)
+                }
+            }
             .task {
                 // Alle 5 Minuten abgleichen, solange die App offen ist.
                 while !Task.isCancelled {
