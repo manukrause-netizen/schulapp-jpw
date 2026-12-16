@@ -25,9 +25,9 @@ enum Stil: String, CaseIterable, Identifiable {
     var beschreibung: String {
         switch self {
         case .pult: return "Gedeckte Farben, dunkles Petrol – das bisherige Design."
-        case .zirkus: return "Mehr und kräftigere Farben."
-        case .retro: return "Schwarz, Weiß und Grau – sehr minimalistisch, Schreibmaschinenschrift."
-        case .candlelight: return "Beige Töne, verschnörkelte Überschriften, Serifenschrift."
+        case .zirkus: return "Mehr und kräftigere Farben – Apples Systemfarben."
+        case .retro: return "Schwarz, Weiß und Grau – sehr minimalistisch, Überschriften in Schreibmaschinenschrift."
+        case .candlelight: return "Beige Töne, verschnörkelte Überschriften, Serifenschrift New York."
         }
     }
 
@@ -35,17 +35,16 @@ enum Stil: String, CaseIterable, Identifiable {
     var tint: Color? {
         switch self {
         case .pult: return nil
-        case .zirkus: return Color(hell: 0xE6194B, dunkel: 0xFF5A7A)
-        case .retro: return Color(hell: 0x111111, dunkel: 0xEEEEEE)
-        case .candlelight: return Color(hell: 0x9B5F4A, dunkel: 0xD9A48F)
+        case .zirkus: return Color(hell: 0xFF2D55, dunkel: 0xFF375F)
+        case .retro: return Color(hell: 0x000000, dunkel: 0xFFFFFF)
+        case .candlelight: return Color(hell: 0xAC7F5E, dunkel: 0xB78A66)
         }
     }
 
     var schrift: Font.Design {
         switch self {
-        case .pult, .zirkus: return .default
-        case .retro: return .monospaced
-        case .candlelight: return .serif
+        case .pult, .zirkus, .retro: return .default   // SF Pro wie in Apples Vorlage
+        case .candlelight: return .serif                // New York
         }
     }
 
@@ -74,26 +73,29 @@ enum Stil: String, CaseIterable, Identifiable {
                           senf: (0x7A6A33, 0xC9B776), blau: (0x2F4A66, 0x86A6C6), himmel: (0x3B6178, 0x8DB5CC),
                           kupfer: (0x80592E, 0xCFA172), grau: (0x5F6366, 0xA3A6A9))
         case .zirkus:
-            return Farben(grund: (0xFFF6E5, 0x1A1424), kachel: (0xFFFFFF, 0x2A2236),
-                          ocker: (0xFF8A00, 0xFFA94D), graublau: (0x1E6BFF, 0x5C95FF), petrol: (0x00A8A8, 0x33D1D1),
-                          salbei: (0x1FAA59, 0x4CD787), gruen: (0x009E60, 0x2ED198), flieder: (0x9B3DDB, 0xC27CF2),
-                          indigo: (0x5B3FE0, 0x8F7BFF), altrosa: (0xFF2E7E, 0xFF6FA6), terrakotta: (0xE6194B, 0xFF5A7A),
-                          senf: (0xE5A800, 0xFFCC33), blau: (0x0077E6, 0x4DA6FF), himmel: (0x00A3E0, 0x4DCBFF),
-                          kupfer: (0xF26B1D, 0xFF9A5C), grau: (0x6E6A80, 0xA9A5BB))
+            // Apples Systemfarben aus der Vorlage „iOS and iPadOS 27“ (Figma), hell / dunkel, satt als Flächen.
+            return Farben(grund: (0xF2F2F7, 0x000000), kachel: (0xFFFFFF, 0x1C1C1E),
+                          ocker: (0xFF8D28, 0xFF9230), graublau: (0x0088FF, 0x0091FF), petrol: (0x00C3D0, 0x00D2E0),
+                          salbei: (0x34C759, 0x30D158), gruen: (0x00C8B3, 0x00DAC3), flieder: (0xCB30E0, 0xDB34F2),
+                          indigo: (0x6155F5, 0x6D7CFF), altrosa: (0xFF2D55, 0xFF375F), terrakotta: (0xFF383C, 0xFF4245),
+                          senf: (0xFFCC00, 0xFFD600), blau: (0x0088FF, 0x0091FF), himmel: (0x00C0E8, 0x3CD3FE),
+                          kupfer: (0xAC7F5E, 0xB78A66), grau: (0x8E8E93, 0x8E8E93))
         case .retro:
-            return Farben(grund: (0xFFFFFF, 0x000000), kachel: (0xF2F2F2, 0x1A1A1A),
-                          ocker: (0x1A1A1A, 0xE6E6E6), graublau: (0x1A1A1A, 0xE6E6E6), petrol: (0x1A1A1A, 0xE6E6E6),
-                          salbei: (0x333333, 0xCCCCCC), gruen: (0x1A1A1A, 0xE6E6E6), flieder: (0x1A1A1A, 0xE6E6E6),
-                          indigo: (0x1A1A1A, 0xE6E6E6), altrosa: (0x1A1A1A, 0xE6E6E6), terrakotta: (0x000000, 0xFFFFFF),
-                          senf: (0x1A1A1A, 0xE6E6E6), blau: (0x1A1A1A, 0xE6E6E6), himmel: (0x1A1A1A, 0xE6E6E6),
-                          kupfer: (0x707070, 0x9A9A9A), grau: (0x8A8A8A, 0x777777))
+            // Nur Schwarz, Weiß und Apples Grautöne (Vorlage iOS 27): #8E8E93, #48484A, #3A3A3C …
+            return Farben(grund: (0xFFFFFF, 0x000000), kachel: (0xF2F2F7, 0x1C1C1E),
+                          ocker: (0x000000, 0xFFFFFF), graublau: (0x3A3A3C, 0xAEAEB2), petrol: (0x000000, 0xFFFFFF),
+                          salbei: (0x48484A, 0xAEAEB2), gruen: (0x000000, 0xFFFFFF), flieder: (0x3A3A3C, 0xAEAEB2),
+                          indigo: (0x000000, 0xFFFFFF), altrosa: (0x3A3A3C, 0xAEAEB2), terrakotta: (0x000000, 0xFFFFFF),
+                          senf: (0x48484A, 0xAEAEB2), blau: (0x000000, 0xFFFFFF), himmel: (0x3A3A3C, 0xAEAEB2),
+                          kupfer: (0x8E8E93, 0x8E8E93), grau: (0x8E8E93, 0x48484A))
         case .candlelight:
-            return Farben(grund: (0xF4EBDD, 0x211B16), kachel: (0xFFFAF2, 0x2F2721),
-                          ocker: (0xB08A5B, 0xD4B48C), graublau: (0x8F7F76, 0xBBA99E), petrol: (0x7E6B5E, 0xB09C8E),
-                          salbei: (0x8C8A68, 0xBCB98F), gruen: (0x7F7A55, 0xB0AA80), flieder: (0xA48799, 0xCDB3C3),
-                          indigo: (0x8A7A8E, 0xB9A8BD), altrosa: (0xB97F86, 0xDDA9AF), terrakotta: (0xA3543E, 0xD98E78),
-                          senf: (0xB59D63, 0xD8C38E), blau: (0x8B7B79, 0xBBAAA7), himmel: (0xA39282, 0xCBBBAA),
-                          kupfer: (0x9C6B42, 0xD1A27A), grau: (0x9C8F80, 0xB5A898))
+            // Beige-Skala aus Apples Brown (#AC7F5E hell / #B78A66 dunkel), dazu gedämpfte Rosé- und Olivtöne.
+            return Farben(grund: (0xF5EEE4, 0x1C1814), kachel: (0xFFFBF5, 0x2A241E),
+                          ocker: (0xAC7F5E, 0xB78A66), graublau: (0x9A8676, 0xBFAE9F), petrol: (0x8A7262, 0xB79E8C),
+                          salbei: (0x9A946E, 0xC2BC95), gruen: (0x8C8460, 0xB8B088), flieder: (0xAE8C9C, 0xD2B5C2),
+                          indigo: (0x957F92, 0xC0ABBD), altrosa: (0xC08A8E, 0xE0B0B3), terrakotta: (0xA65A43, 0xD9917B),
+                          senf: (0xBFA16A, 0xDCC392), blau: (0x8F7E78, 0xBDACA6), himmel: (0xA99683, 0xCFBEAD),
+                          kupfer: (0x9E6E46, 0xD1A27A), grau: (0x9C8F80, 0xB5A898))
         }
     }
 
