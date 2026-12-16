@@ -4,8 +4,9 @@ import SwiftUI
 /// Gleicher Inhalt wie `impressum.html` im Repository und `Impressum.swift` im Lehrerpult.
 enum Impressum {
     static let name = "Manuel Krause"
-    static let strasse = "Spitzwegstraße 11"
-    static let ort = "97469 Gochsheim"
+    static let co = "c/o Johann-Peter-Wagner-Mittelschule Theres"
+    static let strasse = "Alice-von-Swaine-Straße 12"
+    static let ort = "97531 Theres"
     static let mail = "manu_krause@icloud.com"
     static let copyright = "© Schülerheft · M. Krause"
 }
@@ -14,7 +15,7 @@ struct ImpressumView: View {
     var body: some View {
         Form {
             Section {
-                Text("\(Impressum.name)\n\(Impressum.strasse)\n\(Impressum.ort)")
+                Text("\(Impressum.name)\n\(Impressum.co)\n\(Impressum.strasse)\n\(Impressum.ort)")
                 if let url = URL(string: "mailto:\(Impressum.mail)") {
                     Link(Impressum.mail, destination: url)
                 }
