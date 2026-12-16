@@ -327,6 +327,7 @@ struct NotenVerwaltungView: View {
     @State private var bearbeiten: Leistungsnachweis?
     @State private var istNeu = false
     @State private var einzel: Schueler?
+    @State private var info: Schueler?
     @State private var vorschau: URL?
     @State private var csv: CSVDatei?
     @State private var csvExport = false
@@ -368,6 +369,9 @@ struct NotenVerwaltungView: View {
             }
             .sheet(item: $bearbeiten) { nw in NachweisBearbeiten(nw: nw, istNeu: istNeu) }
             .sheet(item: $einzel) { s in EinzelnotenView(klasse: k.id, fach: f, schueler: s) }
+            .sheet(item: $info) { s in
+                SchuelerNotenView(klasse: k, schueler: s, fach: f.isEmpty || f == Self.uebersicht ? nil : f)
+            }
             .quickLookPreview($vorschau)
             .fileExporter(isPresented: $csvExport, document: csv, contentType: .commaSeparatedText,
                           defaultFilename: "Notenliste \(k.name) \(f)") { _ in }
@@ -402,14 +406,20 @@ struct NotenVerwaltungView: View {
                     }
                 }
                 .pickerStyle(.menu).fixedSize()
+            }
+            Spacer(minLength: 8)
+            // Aktionen rechts, nur als Symbole: „+“ (neuer Leistungsnachweis) links von „…“ (Mehr).
+            HStack(spacing: 18) {
                 Button {
                     istNeu = true
                     bearbeiten = Leistungsnachweis(klasse: k.id, fach: f, art: .probe, datum: Tag.start(Date()))
-                } label: { Label("Leistungsnachweis", systemImage: "plus") }
+                } label: { Image(systemName: "plus").font(.title3) }
+                    .buttonStyle(.borderless)
+                    .help("Neuer Leistungsnachweis")
+                    .accessibilityLabel("Neuer Leistungsnachweis")
                     .disabled(f.isEmpty || f == Self.uebersicht || (k.schueler ?? []).isEmpty)
+                menue(t).fixedSize()
             }
-            Spacer(minLength: 8)
-            menue(t).fixedSize()
         }
         .padding(.horizontal).padding(.vertical, 10)
     }
@@ -462,7 +472,10 @@ struct NotenVerwaltungView: View {
                 csv = CSVDatei(text: uebersicht ? NotenUebersicht(store: store, klasse: t.klasse).csv() : t.csv())
                 csvExport = true
             }
-        } label: { Label("Mehr", systemImage: "ellipsis.circle") }
+        } label: { Image(systemName: "ellipsis.circle").font(.title3) }
+            .menuIndicator(.hidden)
+            .help("Mehr")
+            .accessibilityLabel("Mehr")
             .disabled(t.fach.isEmpty || t.schueler.isEmpty)
     }
 
@@ -509,17 +522,25 @@ struct NotenVerwaltungView: View {
         }
     }
 
+    /// Name antippen öffnet die Notenübersicht des Schülers (Noten, Verlauf, Export).
     private func nameZeile(_ s: Schueler, klasse: Klasse?) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("\(s.nachname), \(s.vorname)").lineLimit(1)
-            if !s.kuerzel.isEmpty {
-                Text(s.kuerzel.joined(separator: " ")).font(.caption2).foregroundStyle(Palette.kupfer)
-                    .help(Schueler.kuerzelLegende)
+        Button { info = s } label: {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(s.nachname), \(s.vorname)").lineLimit(1).foregroundStyle(.primary)
+                    if !s.kuerzel.isEmpty {
+                        Text(s.kuerzel.joined(separator: " ")).font(.caption2).foregroundStyle(Palette.kupfer)
+                            .help(Schueler.kuerzelLegende)
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
-        .contentShape(Rectangle())
+        .buttonStyle(.plain)
         .contextMenu {
             if let klasse {
                 Button("Notenbericht als PDF", systemImage: "chart.xyaxis.line") {
