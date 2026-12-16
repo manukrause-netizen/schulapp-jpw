@@ -491,11 +491,12 @@ struct NotenVerwaltungView: View {
                         .padding(.vertical, 6)
                         Divider().gridCellUnsizedAxes(.horizontal)
                         ForEach(Array(u.schueler.enumerated()), id: \.element.id) { i, s in
+                            if i > 0 { ListenTrenner() }
                             GridRow {
-                                VStack(alignment: .leading, spacing: 1) {
+                                VStack(alignment: .leading, spacing: 2) {
                                     Text("\(s.nachname), \(s.vorname)").lineLimit(1)
                                     if !s.kuerzel.isEmpty {
-                                        Text(s.kuerzel.joined(separator: " · ")).font(.caption2.weight(.semibold)).foregroundStyle(Palette.kupfer)
+                                        Text(s.kuerzel.joined(separator: " ")).font(.caption2).foregroundStyle(Palette.kupfer)
                                     }
                                 }
                                 .frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
@@ -510,8 +511,8 @@ struct NotenVerwaltungView: View {
                                     .foregroundStyle((g ?? 0) > 4.5 ? Palette.terrakotta : Color.primary)
                                     .frame(width: 64)
                             }
-                            .padding(.vertical, 5)
-                            .background(i % 2 == 1 ? Color.secondary.opacity(0.05) : Color.clear)
+                            .frame(minHeight: 44)
+                            .padding(.vertical, 4)
                         }
                         Divider().gridCellUnsizedAxes(.horizontal)
                         GridRow {
@@ -524,10 +525,13 @@ struct NotenVerwaltungView: View {
                         .padding(.vertical, 6)
                     }
                     .padding(.bottom)
+                    .notenKarte()
                 }
+                .padding(16)
                 .frame(minWidth: geo.size.width, alignment: .leading)
             }
         }
+        .background(NotenGrund())
         .safeAreaInset(edge: .bottom) {
             ErklaerLeiste(text: u.faecher.isEmpty ? "In dieser Klasse gibt es noch keine Noten."
                           : "Gewichtete Schnitte je Fach. „Ø alle“ ist das Mittel der Fachschnitte. Fach antippen öffnet die Notenliste.")
@@ -537,16 +541,18 @@ struct NotenVerwaltungView: View {
     private func tabelle(_ t: NotenTabelle) -> some View {
         GeometryReader { geo in
             ScrollView([.horizontal, .vertical]) {
-                VStack(alignment: .leading, spacing: 0) {
-                    raster(t)
+                VStack(alignment: .leading, spacing: 12) {
+                    raster(t).notenKarte()
                     if t.nachweise.isEmpty {
                         Text("Lege mit „+ Leistungsnachweis“ die erste Probe, Kurzprobe oder mündliche Note für die ganze Klasse an. Einzelne Noten trägst du in der Spalte „Einzeln“ ein.")
-                            .font(.callout).foregroundStyle(.secondary).padding()
+                            .font(.callout).foregroundStyle(.secondary).padding(.horizontal, 8)
                     }
                 }
+                .padding(16)
                 .frame(minWidth: geo.size.width, alignment: .leading)
             }
         }
+        .background(NotenGrund())
         .safeAreaInset(edge: .bottom) {
             ErklaerLeiste(text: "Gewichtung steht im Spaltenkopf (×2 = 2-fach) und wird beim Eintragen festgelegt. Standard: Probe \(t.probe)-fach, Kurzprobe und Mündlich 1-fach, Sonstiges 0,5-fach. Spaltenkopf antippen zum Bearbeiten, Notenspiegel und Löschen.")
         }
@@ -585,13 +591,12 @@ struct NotenVerwaltungView: View {
             .padding(.vertical, 6)
             Divider().gridCellUnsizedAxes(.horizontal)
             ForEach(Array(t.schueler.enumerated()), id: \.element.id) { i, s in
+                if i > 0 { ListenTrenner() }
                 GridRow {
-                    HStack(spacing: 6) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text("\(s.nachname), \(s.vorname)").lineLimit(1)
                         if !s.kuerzel.isEmpty {
-                            Text(s.kuerzel.joined(separator: " · ")).font(.caption2.weight(.semibold)).foregroundStyle(Palette.kupfer)
-                                .padding(.horizontal, 5).padding(.vertical, 1)
-                                .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Palette.kupfer.opacity(0.12)))
+                            Text(s.kuerzel.joined(separator: " ")).font(.caption2).foregroundStyle(Palette.kupfer)
                                 .help(Schueler.kuerzelLegende)
                         }
                     }
@@ -616,8 +621,8 @@ struct NotenVerwaltungView: View {
                         .foregroundStyle((sn ?? 0) > 4.5 ? Palette.terrakotta : Color.primary)
                         .frame(width: 60)
                 }
-                .padding(.vertical, 5)
-                .background(i % 2 == 1 ? Color.secondary.opacity(0.05) : Color.clear)
+                .frame(minHeight: 44)
+                .padding(.vertical, 4)
             }
             Divider().gridCellUnsizedAxes(.horizontal)
             GridRow {
@@ -1121,5 +1126,34 @@ struct NachweisSeite: View {
         .padding(32)
         .foregroundStyle(.black)
         .background(.white)
+    }
+}
+
+
+/// Eingerückte Trennlinie zwischen zwei Zeilen, wie in Listen.
+struct ListenTrenner: View {
+    var body: some View {
+        Rectangle().fill(Color.primary.opacity(0.1)).frame(height: 0.5).padding(.leading, 12)
+            .gridCellUnsizedAxes(.horizontal)
+    }
+}
+
+/// Grauer Grund wie bei gruppierten Listen (Schülerliste der Zeugniserstellung).
+struct NotenGrund: View {
+    var body: some View {
+        #if os(iOS)
+        Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+        #else
+        Color(nsColor: .windowBackgroundColor).ignoresSafeArea()
+        #endif
+    }
+}
+
+extension View {
+    /// Weiße Karte mit großen runden Ecken, wie die Listen in der Zeugniserstellung.
+    func notenKarte() -> some View {
+        self
+            .padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Palette.kachel))
     }
 }
