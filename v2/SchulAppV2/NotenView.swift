@@ -33,7 +33,7 @@ struct NotenModulView: View {
             }
         }
         .navigationTitle("Noten")
-        .bereichsWahl {
+        .bereichsWahl(titel: "Noten") {
             Picker("Bereich", selection: $teil) {
                 ForEach(Teil.allCases) { Text($0.rawValue).tag($0) }
             }
@@ -47,14 +47,11 @@ struct NotenModulView: View {
 struct ErklaerLeiste: View {
     let text: String
     var body: some View {
-        VStack(spacing: 0) {
-            Divider()
-            Label(text, systemImage: "info.circle")
-                .font(.caption).foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal).padding(.vertical, 8)
-        }
-        .background(.bar)
+        Text(text)
+            .font(.footnote).foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20).padding(.vertical, 10)
+            .background(.background)
     }
 }
 
@@ -353,7 +350,7 @@ struct NotenVerwaltungView: View {
             let f = fach(k)
             let t = NotenTabelle(store: store, klasse: k, fach: f)
             VStack(alignment: .leading, spacing: 0) {
-                kopfzeile(k, f)
+                kopfzeile(k, f, t)
                 Divider()
                 if f == Self.uebersicht {
                     uebersichtTabelle(NotenUebersicht(store: store, klasse: k))
@@ -369,7 +366,6 @@ struct NotenVerwaltungView: View {
                     tabelle(t)
                 }
             }
-            .toolbar { ToolbarItem { menue(t) } }
             .sheet(item: $bearbeiten) { nw in NachweisBearbeiten(nw: nw, istNeu: istNeu) }
             .sheet(item: $einzel) { s in EinzelnotenView(klasse: k.id, fach: f, schueler: s) }
             .quickLookPreview($vorschau)
@@ -384,9 +380,10 @@ struct NotenVerwaltungView: View {
         }
     }
 
-    private func kopfzeile(_ k: Klasse, _ f: String) -> some View {
+    private func kopfzeile(_ k: Klasse, _ f: String, _ t: NotenTabelle) -> some View {
         let unterrichtet = store.notenFaecher(klasse: k.id)
-        return VStack(alignment: .leading, spacing: 8) {
+        // Aufbau wie bei der Zeugniserstellung: Auswahl links, „Mehr“ rechts.
+        return HStack(alignment: .center, spacing: 12) {
             // Bricht bei wenig Platz um (iPad hochkant), statt dass Auswahl und Knopf übereinander laufen.
             FlussLayout(abstand: 12) {
                 Picker("Klasse", selection: Binding(get: { k.id.uuidString },
@@ -409,9 +406,10 @@ struct NotenVerwaltungView: View {
                     istNeu = true
                     bearbeiten = Leistungsnachweis(klasse: k.id, fach: f, art: .probe, datum: Tag.start(Date()))
                 } label: { Label("Leistungsnachweis", systemImage: "plus") }
-                    .buttonStyle(.borderedProminent)
                     .disabled(f.isEmpty || f == Self.uebersicht || (k.schueler ?? []).isEmpty)
             }
+            Spacer(minLength: 8)
+            menue(t).fixedSize()
         }
         .padding(.horizontal).padding(.vertical, 10)
     }
@@ -468,66 +466,119 @@ struct NotenVerwaltungView: View {
             .disabled(t.fach.isEmpty || t.schueler.isEmpty)
     }
 
-    private func uebersichtTabelle(_ u: NotenUebersicht) -> some View {
-        GeometryReader { geo in
-            ScrollView([.horizontal, .vertical]) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Grid(alignment: .center, horizontalSpacing: 0, verticalSpacing: 0) {
-                        GridRow {
-                            Text("Name").font(.caption.weight(.semibold)).frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
-                            ForEach(u.faecher, id: \.self) { f in
-                                Button { fachWahl = f } label: {
-                                    VStack(spacing: 2) {
-                                        Circle().fill(FachFarbe.farbe(f)).frame(width: 8, height: 8)
-                                        Text(f).font(.caption2.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center)
-                                            .minimumScaleFactor(0.8)
-                                    }
-                                    .frame(width: zelle - 4, height: 44).contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .help("\(f) öffnen")
-                                .frame(width: zelle)
+    // MARK: Tabelle mit Namensbalken
+
+    /// Feste Höhen, damit Namensbalken links und Notenspalten rechts genau auf einer Linie liegen.
+    private let kopfH: CGFloat = 66
+    private let zeileH: CGFloat = 56
+    private let fussH: CGFloat = 40
+    private let balkenBreite: CGFloat = 240   // wie die Schülerliste der Zeugniserstellung (ListeMitDetail)
+
+    /// Wie in der Zeugniserstellung: die Schüler links in einem eigenen Balken (weiße Liste auf grauem Grund),
+    /// rechts daneben die Noten. Beide Seiten scrollen gemeinsam nach unten, die Noten zusätzlich zur Seite.
+    private func mitNamenBalken<R: View>(_ schueler: [Schueler], klasse: Klasse?,
+                                         @ViewBuilder rechts: () -> R) -> some View {
+        let inhalt = rechts()
+        return GeometryReader { geo in
+            ScrollView(.vertical) {
+                HStack(alignment: .top, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Color.clear.frame(height: kopfH + 1)
+                        VStack(spacing: 0) {
+                            ForEach(Array(schueler.enumerated()), id: \.element.id) { i, s in
+                                if i > 0 { ListenTrenner() }
+                                nameZeile(s, klasse: klasse).frame(height: zeileH)
                             }
-                            Text("Ø alle").font(.caption.weight(.semibold)).frame(width: 64)
                         }
-                        .padding(.vertical, 6)
-                        Divider().gridCellUnsizedAxes(.horizontal)
-                        ForEach(Array(u.schueler.enumerated()), id: \.element.id) { i, s in
-                            GridRow {
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text("\(s.nachname), \(s.vorname)").lineLimit(1)
-                                    if !s.kuerzel.isEmpty {
-                                        Text(s.kuerzel.joined(separator: " · ")).font(.caption2.weight(.semibold)).foregroundStyle(Palette.kupfer)
-                                    }
-                                }
-                                .frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
-                                ForEach(u.faecher, id: \.self) { f in
-                                    let x = u.schnitt(s, f)
-                                    Text(NotenTabelle.zahl(x)).font(.callout.monospacedDigit())
-                                        .foregroundStyle(x == nil ? Color.secondary : ((x ?? 0) > 4.5 ? Palette.terrakotta : Color.primary))
-                                        .frame(width: zelle, height: 30)
-                                }
-                                let g = u.gesamt(s)
-                                Text(NotenTabelle.zahl(g)).font(.callout.monospacedDigit().weight(.semibold))
-                                    .foregroundStyle((g ?? 0) > 4.5 ? Palette.terrakotta : Color.primary)
-                                    .frame(width: 64)
-                            }
-                            .padding(.vertical, 3)
-                            .background(i % 2 == 1 ? Color.secondary.opacity(0.06) : Color.clear)
-                        }
-                        Divider().gridCellUnsizedAxes(.horizontal)
-                        GridRow {
-                            Text("Klassenschnitt").font(.caption.weight(.semibold)).frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
-                            ForEach(u.faecher, id: \.self) { f in
-                                Text(NotenTabelle.zahl(u.klassenschnitt(f))).font(.caption.monospacedDigit()).frame(width: zelle)
-                            }
-                            Text("").frame(width: 64)
-                        }
-                        .padding(.vertical, 6)
+                        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Palette.kachel))
+                        Color.clear.frame(height: 1)
+                        Text("Klassenschnitt").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                            .frame(height: fussH).padding(.leading, 16)
                     }
-                    .padding(.bottom)
+                    .padding(.horizontal, 16).padding(.bottom, 16)
+                    .frame(width: balkenBreite)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .background(NotenGrund())
+                    Rectangle().fill(Color.primary.opacity(0.1)).frame(width: 0.5)
+                    ScrollView(.horizontal) {
+                        inhalt.padding(.horizontal, 12).padding(.bottom, 16)
+                    }
                 }
-                .frame(minWidth: geo.size.width, alignment: .leading)
+                .frame(minHeight: geo.size.height, alignment: .top)
+            }
+        }
+    }
+
+    private func nameZeile(_ s: Schueler, klasse: Klasse?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(s.nachname), \(s.vorname)").lineLimit(1)
+            if !s.kuerzel.isEmpty {
+                Text(s.kuerzel.joined(separator: " ")).font(.caption2).foregroundStyle(Palette.kupfer)
+                    .help(Schueler.kuerzelLegende)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .contentShape(Rectangle())
+        .contextMenu {
+            if let klasse {
+                Button("Notenbericht als PDF", systemImage: "chart.xyaxis.line") {
+                    vorschau = NotenBericht.pdf(store: store, klasse: klasse, schueler: [s])
+                }
+            }
+        }
+    }
+
+    /// Dünne Linie über die ganze Tabellenbreite (unter dem Kopf, über dem Klassenschnitt).
+    private var tabellenLinie: some View {
+        Rectangle().fill(Color.primary.opacity(0.12)).frame(height: 1).gridCellUnsizedAxes(.horizontal)
+    }
+
+    private func uebersichtTabelle(_ u: NotenUebersicht) -> some View {
+        mitNamenBalken(u.schueler, klasse: klasse) {
+            Grid(alignment: .center, horizontalSpacing: 0, verticalSpacing: 0) {
+                GridRow {
+                    ForEach(u.faecher, id: \.self) { f in
+                        Button { fachWahl = f } label: {
+                            VStack(spacing: 2) {
+                                Circle().fill(FachFarbe.farbe(f)).frame(width: 8, height: 8)
+                                Text(f).font(.caption2.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center)
+                                    .minimumScaleFactor(0.8)
+                            }
+                            .frame(width: zelle - 4, height: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("\(f) öffnen")
+                        .frame(width: zelle)
+                    }
+                    Text("Ø alle").font(.caption.weight(.semibold)).frame(width: 64)
+                }
+                .frame(height: kopfH)
+                tabellenLinie
+                ForEach(Array(u.schueler.enumerated()), id: \.element.id) { i, s in
+                    if i > 0 { ListenTrenner(einzug: 0) }
+                    GridRow {
+                        ForEach(u.faecher, id: \.self) { f in
+                            let x = u.schnitt(s, f)
+                            Text(NotenTabelle.zahl(x)).font(.callout.monospacedDigit())
+                                .foregroundStyle(x == nil ? Color.secondary : ((x ?? 0) > 4.5 ? Palette.terrakotta : Color.primary))
+                                .frame(width: zelle)
+                        }
+                        let g = u.gesamt(s)
+                        Text(NotenTabelle.zahl(g)).font(.callout.monospacedDigit().weight(.semibold))
+                            .foregroundStyle((g ?? 0) > 4.5 ? Palette.terrakotta : Color.primary)
+                            .frame(width: 64)
+                    }
+                    .frame(height: zeileH)
+                }
+                tabellenLinie
+                GridRow {
+                    ForEach(u.faecher, id: \.self) { f in
+                        Text(NotenTabelle.zahl(u.klassenschnitt(f))).font(.caption.monospacedDigit()).frame(width: zelle)
+                    }
+                    Text("").frame(width: 64)
+                }
+                .frame(height: fussH)
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -537,16 +588,13 @@ struct NotenVerwaltungView: View {
     }
 
     private func tabelle(_ t: NotenTabelle) -> some View {
-        GeometryReader { geo in
-            ScrollView([.horizontal, .vertical]) {
-                VStack(alignment: .leading, spacing: 0) {
-                    raster(t)
-                    if t.nachweise.isEmpty {
-                        Text("Lege mit „+ Leistungsnachweis“ die erste Probe, Kurzprobe oder mündliche Note für die ganze Klasse an. Einzelne Noten trägst du in der Spalte „Einzeln“ ein.")
-                            .font(.callout).foregroundStyle(.secondary).padding()
-                    }
+        mitNamenBalken(t.schueler, klasse: t.klasse) {
+            VStack(alignment: .leading, spacing: 12) {
+                raster(t)
+                if t.nachweise.isEmpty {
+                    Text("Lege mit „+ Leistungsnachweis“ die erste Probe, Kurzprobe oder mündliche Note für die ganze Klasse an. Einzelne Noten trägst du in der Spalte „Einzeln“ ein.")
+                        .font(.callout).foregroundStyle(.secondary).frame(maxWidth: 420, alignment: .leading)
                 }
-                .frame(minWidth: geo.size.width, alignment: .leading)
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -558,21 +606,20 @@ struct NotenVerwaltungView: View {
         Grid(alignment: .center, horizontalSpacing: 0, verticalSpacing: 0) {
             // Kopf
             GridRow {
-                Text("Name").font(.caption.weight(.semibold)).frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
-                Text("Einzeln").font(.caption.weight(.semibold)).frame(width: 90)
+                Text("Einzeln").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 90)
                 ForEach(t.nachweise) { nw in
                     Button { istNeu = false; bearbeiten = nw } label: {
                         VStack(spacing: 1) {
                             Text(nw.art.kurz + " ×" + NotenTabelle.faktorText(nw.gewicht ?? nw.art.gewicht(probe: t.probe))).font(.caption.weight(.bold))
-                            Text(NotenTabelle.datum(nw.datum)).font(.caption2.monospacedDigit())
+                            Text(NotenTabelle.datum(nw.datum)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
                             if !nw.thema.isEmpty {
-                                Text(nw.thema).font(.caption2).lineLimit(2).multilineTextAlignment(.center)
+                                Text(nw.thema).font(.caption2).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.center)
                                     .minimumScaleFactor(0.8)
                             }
                         }
                         .padding(.horizontal, 3)
                         .frame(width: zelle - 4, height: 58)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(nw.art == .probe ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.12)))
+                        .foregroundStyle(nw.art == .probe ? Color.primary : Color.secondary)
                         .overlay(alignment: .topTrailing) {
                             if nw.von != nil { Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 8)).padding(3).foregroundStyle(.secondary) }
                         }
@@ -584,24 +631,11 @@ struct NotenVerwaltungView: View {
                 }
                 Text("Ø").font(.caption.weight(.semibold)).frame(width: 60)
             }
-            .padding(.vertical, 6)
-            Divider().gridCellUnsizedAxes(.horizontal)
+            .frame(height: kopfH)
+            tabellenLinie
             ForEach(Array(t.schueler.enumerated()), id: \.element.id) { i, s in
+                if i > 0 { ListenTrenner(einzug: 0) }
                 GridRow {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("\(s.nachname), \(s.vorname)").lineLimit(1)
-                        if !s.kuerzel.isEmpty {
-                            Text(s.kuerzel.joined(separator: " · ")).font(.caption2.weight(.semibold)).foregroundStyle(Palette.kupfer)
-                                .help(Schueler.kuerzelLegende)
-                        }
-                    }
-                    .frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
-                    .contentShape(Rectangle())
-                    .contextMenu {
-                        Button("Notenbericht als PDF", systemImage: "chart.xyaxis.line") {
-                            vorschau = NotenBericht.pdf(store: store, klasse: t.klasse, schueler: [s])
-                        }
-                    }
                     Button { einzel = s } label: {
                         Text(t.einzel(s).isEmpty ? "+" : NotenTabelle.einzelText(t.einzel(s)))
                             .font(.callout.monospacedDigit()).lineLimit(1)
@@ -616,21 +650,18 @@ struct NotenVerwaltungView: View {
                         .foregroundStyle((sn ?? 0) > 4.5 ? Palette.terrakotta : Color.primary)
                         .frame(width: 60)
                 }
-                .padding(.vertical, 3)
-                .background(i % 2 == 1 ? Color.secondary.opacity(0.06) : Color.clear)
+                .frame(height: zeileH)
             }
-            Divider().gridCellUnsizedAxes(.horizontal)
+            tabellenLinie
             GridRow {
-                Text("Klassenschnitt").font(.caption.weight(.semibold)).frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
                 Text("").frame(width: 90)
                 ForEach(t.nachweise) { nw in
                     Text(NotenTabelle.zahl(t.klassenschnitt(nw))).font(.caption.monospacedDigit()).frame(width: zelle)
                 }
                 Text("").frame(width: 60)
             }
-            .padding(.vertical, 6)
+            .frame(height: fussH)
         }
-        .padding(.bottom)
     }
 
     private func notenZelle(_ t: NotenTabelle, _ nw: Leistungsnachweis, _ s: Schueler) -> some View {
@@ -1121,5 +1152,26 @@ struct NachweisSeite: View {
         .padding(32)
         .foregroundStyle(.black)
         .background(.white)
+    }
+}
+
+
+/// Eingerückte Trennlinie zwischen zwei Zeilen, wie in Listen.
+struct ListenTrenner: View {
+    var einzug: CGFloat = 16
+    var body: some View {
+        Rectangle().fill(Color.primary.opacity(0.1)).frame(height: 0.5).padding(.leading, einzug)
+            .gridCellUnsizedAxes(.horizontal)
+    }
+}
+
+/// Grauer Grund wie bei gruppierten Listen (Schülerliste der Zeugniserstellung).
+struct NotenGrund: View {
+    var body: some View {
+        #if os(iOS)
+        Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+        #else
+        Color(nsColor: .windowBackgroundColor).ignoresSafeArea()
+        #endif
     }
 }

@@ -197,7 +197,7 @@ struct SchuelerModulView: View {
         }
         .navigationTitle(klasse.map { "Schüler \($0.name)" } ?? "Schüler")
         .onAppear { store.vergesseneNachtragen() }
-        .bereichsWahl {
+        .bereichsWahl(titel: klasse.map { "Schüler \($0.name)" } ?? "Schüler") {
             Picker("Bereich", selection: $teil) {
                 ForEach(Teil.allCases) { Text($0.rawValue).tag($0) }
             }

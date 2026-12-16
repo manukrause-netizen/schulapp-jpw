@@ -225,6 +225,9 @@ struct HausaufgabeBearbeiten: View {
 struct HausaufgabenKacheln: View {
     @EnvironmentObject private var store: SyncStore
     let klasse: Klasse
+    /// Oben gewählte Hausaufgaben; nil = Standard (die des letzten Fälligkeitstags).
+    @State private var gewaehlt: Set<UUID>?
+
     /// Hausaufgaben des letzten Fälligkeitstags bis heute (höchstens eine Woche zurück).
     private var faellige: [Hausaufgabe] {
         let heute = Tag.start(Date())
@@ -233,18 +236,40 @@ struct HausaufgabenKacheln: View {
         return alle.filter { Tag.gleich($0.faellig, tag) }.sorted { ($0.fach, $0.text) < ($1.fach, $1.text) }
     }
 
+    /// Alle Hausaufgaben der Klasse, die schon fällig sind oder heute fällig werden – neueste zuerst.
+    private var auswaehlbar: [Hausaufgabe] {
+        let heute = Tag.start(Date())
+        return store.doc.hausaufgaben.aktiv
+            .filter { $0.klasse == klasse.id && Tag.start($0.faellig) <= heute }
+            .sorted { ($0.faellig, $1.fach) > ($1.faellig, $0.fach) }
+    }
+
+    /// Hausaufgaben, die gerade abgehakt werden.
+    private var aktive: [Hausaufgabe] {
+        guard let g = gewaehlt else { return faellige }
+        return auswaehlbar.filter { g.contains($0.id) }.sorted { ($0.faellig, $0.fach) < ($1.faellig, $1.fach) }
+    }
+
+    private func umschalten(_ h: Hausaufgabe) {
+        var g = gewaehlt ?? Set(faellige.map(\.id))
+        if g.contains(h.id) { g.remove(h.id) } else { g.insert(h.id) }
+        withAnimation(.snappy) { gewaehlt = g }
+    }
+
     var body: some View {
-        let has = faellige
+        let has = aktive
         let kinder = klasse.schuelerSortiert
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 16) {
+                if !auswaehlbar.isEmpty { auswahlLeiste(has) }
                 if kinder.isEmpty {
                     ContentUnavailableView("Noch keine Schüler", systemImage: "person.crop.circle.badge.plus",
                                            description: Text("Trage die Schülerinnen und Schüler unter Klassen → \(klasse.name) ein."))
                         .padding(.top, 40)
                 } else if has.isEmpty {
-                    Label("Keine fälligen Hausaufgaben in der letzten Woche. Mit + trägst du eine ein.", systemImage: "info.circle")
-                        .foregroundStyle(.secondary)
+                    Text(auswaehlbar.isEmpty ? "Noch keine fälligen Hausaufgaben. Mit + trägst du eine ein."
+                         : "Wähle oben die Hausaufgaben, die du kontrollieren willst.")
+                        .font(.subheadline).foregroundStyle(.secondary)
                 } else {
                     leiste(has, kinder)
                 }
@@ -255,24 +280,71 @@ struct HausaufgabenKacheln: View {
                     }
                 }
             }
-            .padding()
+            .padding(.horizontal, 20).padding(.vertical, 12)
         }
         .onAppear { store.vergesseneNachtragen() }
+        .onChange(of: klasse.id) { gewaehlt = nil }
+    }
+
+    /// Oben: alle fälligen Hausaufgaben (auch vergangene) zum An- und Abwählen.
+    private func auswahlLeiste(_ has: [Hausaufgabe]) -> some View {
+        let ids = Set(has.map(\.id))
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Kontrollieren").font(.headline)
+                Spacer()
+                if gewaehlt != nil {
+                    Button("Zuletzt fällige") { withAnimation(.snappy) { gewaehlt = nil } }
+                        .font(.subheadline)
+                }
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(auswaehlbar.prefix(60)) { h in
+                        let an = ids.contains(h.id)
+                        Button { umschalten(h) } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: an ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(an ? Color.accentColor : Color.secondary)
+                                Text(Tag.relativ(h.faellig)).foregroundStyle(.secondary)
+                                Text(h.fach).fontWeight(.semibold).foregroundStyle(FachFarbe.farbe(h.fach))
+                                Text(h.text).lineLimit(1)
+                            }
+                            .font(.subheadline)
+                            .frame(maxWidth: 320, alignment: .leading)
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .background(Capsule().fill(an ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.05)))
+                            .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(an ? .isSelected : [])
+                    }
+                }
+            }
+        }
     }
 
     private func leiste(_ has: [Hausaufgabe], _ kinder: [Schueler]) -> some View {
         let fertig = kinder.filter { s in has.allSatisfy { $0.vorgezeigt?[s.id.uuidString] == true } }.count
-        return HStack(spacing: 12) {
-            Image(systemName: "checklist.checked").font(.title2).foregroundStyle(Color.accentColor)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Fällig \(Tag.relativ(has[0].faellig)): " + has.map { "\($0.fach) – \($0.text)" }.joined(separator: " · "))
-                    .font(.headline).lineLimit(2)
-                Text("\(fertig) von \(kinder.count) vollständig · großer Kreis = alles vorgezeigt, kleiner Kreis = einzelne Hausaufgabe")
-                    .font(.subheadline).foregroundStyle(.secondary)
+        return HStack(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(has) { h in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        RoundedRectangle(cornerRadius: 2).fill(FachFarbe.farbe(h.fach)).frame(width: 3, height: 14)
+                        Text(h.fach).font(.subheadline.weight(.semibold))
+                        Text(h.text).font(.subheadline).lineLimit(1)
+                        Text("· fällig \(Tag.relativ(h.faellig))").font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
             }
             Spacer()
+            VStack(alignment: .trailing, spacing: 0) {
+                Text("\(fertig) / \(kinder.count)").font(.title2.weight(.semibold).monospacedDigit())
+                Text("vollständig").font(.footnote).foregroundStyle(.secondary)
+            }
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.accentColor.opacity(0.10)))
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Palette.kachel))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.primary.opacity(0.06)))
     }
 }
