@@ -91,8 +91,22 @@ struct Schueler: Codable, Equatable, Hashable, Identifiable {
     var sonstiges: String? = nil
     /// Fächerwahl: Gruppe (Faecher.Wahlgruppe.id) → gewähltes Fach, z. B. "religion" → "Evangelische Religionslehre".
     var faecherWahl: [String: String]? = nil
+    /// Konto-ID im ByCS-Verzeichnis (bei Import aus einer ByCS-Klassengruppe).
+    var bycs: String? = nil
 
     var name: String { "\(nachname), \(vorname)" }
+
+    /// Name aus dem ByCS-Verzeichnis: „Nachname, Vorname“ oder „Vorname Nachname“.
+    static func ausByCS(_ anzeige: String, id: String) -> Schueler {
+        let t = anzeige.trimmingCharacters(in: .whitespaces)
+        if let k = t.firstIndex(of: ",") {
+            return Schueler(vorname: t[t.index(after: k)...].trimmingCharacters(in: .whitespaces),
+                            nachname: t[..<k].trimmingCharacters(in: .whitespaces), bycs: id)
+        }
+        var teile = t.split(separator: " ").map(String.init)
+        let nach = teile.count > 1 ? teile.removeLast() : t
+        return Schueler(vorname: teile.joined(separator: " "), nachname: nach, bycs: id)
+    }
 
     /// Gewähltes Fach einer Wahlgruppe (nil = nicht festgelegt).
     func wahl(_ g: Faecher.Wahlgruppe) -> String? { faecherWahl?[g.id] }

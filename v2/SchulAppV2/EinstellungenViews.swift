@@ -8,6 +8,7 @@ struct KlassenView: View {
     @ObservedObject private var byCS = KlassenByCS.shared
     @State private var bearbeiten: Klasse?
     @State private var byCSKlasse: Klasse?
+    @State private var ausByCS = false
 
     private var klassen: [Klasse] {
         store.doc.klassen.aktiv.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -20,7 +21,7 @@ struct KlassenView: View {
                                        description: Text("Lege deine Klassen mit ihren Schülerinnen und Schülern an. Sie werden in allen Modulen verwendet."))
             }
             ForEach(klassen) { k in
-                Button { bearbeiten = k } label: {
+                Button { ausByCS = false; bearbeiten = k } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
                             Text(k.name).font(.headline)
@@ -60,7 +61,10 @@ struct KlassenView: View {
             } label: { Label("Klassen aus ByCS holen", systemImage: "arrow.down.circle") }
                 .disabled(byCS.laeuft)
                 .help("Klassen übernehmen, in die dich eine Klassenleitung eingeladen hat")
-            Button { bearbeiten = Klasse(name: "") } label: { Label("Klasse hinzufügen", systemImage: "plus") }
+            Menu {
+                Button("Aus ByCS-Klassengruppe …", systemImage: "person.3.sequence") { ausByCS = true; bearbeiten = Klasse(name: "") }
+                Button("Leere Klasse", systemImage: "plus") { ausByCS = false; bearbeiten = Klasse(name: "") }
+            } label: { Label("Klasse hinzufügen", systemImage: "plus") }
         }
         .safeAreaInset(edge: .bottom) {
             if let m = byCS.meldung {
@@ -68,7 +72,7 @@ struct KlassenView: View {
             }
         }
         .sheet(item: $bearbeiten) { k in
-            KlasseBearbeitenView(klasse: k) { store.speichere($0, in: \.klassen) }
+            KlasseBearbeitenView(klasse: k, byCSStart: ausByCS) { store.speichere($0, in: \.klassen) }
         }
         .sheet(item: $byCSKlasse) { k in KlasseByCSView(klasseID: k.id) }
     }
@@ -77,7 +81,9 @@ struct KlassenView: View {
 struct KlasseBearbeitenView: View {
     @Environment(\.dismiss) private var dismiss
     @State var klasse: Klasse
+    var byCSStart = false
     let fertig: (Klasse) -> Void
+    @State private var byCSImport = false
     @State private var vorname = ""
     @State private var nachname = ""
     @State private var einfuegen = false
@@ -88,25 +94,22 @@ struct KlasseBearbeitenView: View {
     @State private var schuelerBearbeiten: Schueler?
     @State private var vorschau: ImportDaten?
 
-    struct ImportDaten: Identifiable { let id = UUID(); let ergebnis: SchuelerImport.Ergebnis }
+    struct ImportDaten: Identifiable {
+        let id = UUID()
+        let ergebnis: SchuelerImport.Ergebnis
+        var dateien = 1
+        var hinweise: [String] = []
+    }
 
-    /// Fügt Namen hinzu und überspringt Personen, die schon in der Klasse sind.
+    /// Fügt Namen hinzu; Personen, die schon in der Klasse sind (auch bei abweichender Schreibweise),
+    /// bekommen nur fehlende Angaben ergänzt.
     private func uebernehmen(_ neu: [Schueler]) -> Int {
         var liste = klasse.schueler ?? []
         var n = 0
         for s in neu {
-            if let i = liste.firstIndex(where: { $0.vorname == s.vorname && $0.nachname == s.nachname }) {
-                // Schon vorhanden: nur fehlende Angaben ergänzen, nichts überschreiben.
+            if let i = liste.firstIndex(where: { s.bycs != nil && $0.bycs == s.bycs }) ?? SchuelerImport.passend(s, in: liste) {
                 var a = liste[i]
-                func leer(_ x: String?) -> Bool { (x ?? "").trimmingCharacters(in: .whitespaces).isEmpty }
-                if a.geburtsdatum == nil { a.geburtsdatum = s.geburtsdatum }
-                if leer(a.geschlecht) { a.geschlecht = s.geschlecht }
-                for (g, f) in s.faecherWahl ?? [:] where a.faecherWahl?[g] == nil { a.faecherWahl = (a.faecherWahl ?? [:]).merging([g: f]) { x, _ in x } }
-                if leer(a.telefon1) { a.telefon1 = s.telefon1 }
-                if leer(a.telefon2) { a.telefon2 = s.telefon2 }
-                if leer(a.strasse) && leer(a.plz) && leer(a.ort) {
-                    a.strasse = s.strasse; a.hausnummer = s.hausnummer; a.plz = s.plz; a.ort = s.ort
-                }
+                SchuelerImport.ergaenze(&a, mit: s)
                 if a != liste[i] { liste[i] = a; n += 1 }
             } else {
                 liste.append(s); n += 1
@@ -116,13 +119,24 @@ struct KlasseBearbeitenView: View {
         return n
     }
 
-    private func einlesen(_ url: URL) {
-        let zugriff = url.startAccessingSecurityScopedResource()
-        defer { if zugriff { url.stopAccessingSecurityScopedResource() } }
-        let text: String
-        do { text = try DateiLeser.text(aus: url) } catch { meldung = error.localizedDescription; return }
-        let e = SchuelerImport.lesen(text)
-        if e.schueler.isEmpty { meldung = "In der Datei wurden keine Namen gefunden." } else { vorschau = ImportDaten(ergebnis: e) }
+    /// Liest eine oder mehrere Dateien und zeigt alles zusammen in einer Vorschau.
+    private func einlesen(_ urls: [URL]) {
+        var ergebnisse: [SchuelerImport.Ergebnis] = [], hinweise: [String] = []
+        for url in urls {
+            let zugriff = url.startAccessingSecurityScopedResource()
+            defer { if zugriff { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let e = SchuelerImport.lesen(try DateiLeser.text(aus: url))
+                if e.schueler.isEmpty { hinweise.append("\(url.lastPathComponent): keine Namen gefunden") } else { ergebnisse.append(e) }
+            } catch {
+                hinweise.append("\(url.lastPathComponent): \(error.localizedDescription)")
+            }
+        }
+        guard !ergebnisse.isEmpty else {
+            meldung = hinweise.isEmpty ? "In der Datei wurden keine Namen gefunden." : hinweise.joined(separator: "\n")
+            return
+        }
+        vorschau = ImportDaten(ergebnis: SchuelerImport.zusammenfuehren(ergebnisse), dateien: ergebnisse.count, hinweise: hinweise)
     }
 
     private func hinzufuegen() {
@@ -202,8 +216,9 @@ struct KlasseBearbeitenView: View {
                         }
                         .disabled(text.isEmpty)
                     } else {
+                        Button("Aus ByCS-Klassengruppe übernehmen …") { byCSImport = true }
                         Button("Liste einfügen …") { einfuegen = true }
-                        Button("Aus Datei einlesen …") { dateiWaehlen = true }
+                        Button("Aus Dateien einlesen …") { dateiWaehlen = true }
                     }
                     if let meldung { Text(meldung).font(.callout).foregroundStyle(.secondary) }
                     if !(klasse.schueler ?? []).isEmpty {
@@ -214,12 +229,13 @@ struct KlasseBearbeitenView: View {
                 } footer: {
                     Text(einfuegen
                          ? "Eine Person pro Zeile oder eine Tabelle mit Kopfzeile (z. B. Nachname, Vorname, Geschlecht, Geburtsdatum, Straße, PLZ, Ort, Telefon) aus Excel kopieren."
-                         : "Einzeln eintragen, eine Liste einfügen oder eine Datei einlesen (Excel, PDF oder CSV; die Spalten werden an der Kopfzeile erkannt, du siehst vorher eine Vorschau). Tippe auf einen Namen für Geburtsdatum, Kontakt, Adresse und Besonderheiten. Alles liegt verschlüsselt in deiner Sync-Datei.")
+                         : "Namen aus einer ByCS-Klassengruppe übernehmen, einzeln eintragen oder eine Liste einfügen. Danach eine oder mehrere Dateien einlesen (Excel, PDF oder CSV): Die Spalten werden an der Kopfzeile erkannt und die Angaben den Namen in der Klasse zugeordnet, du siehst vorher eine Vorschau. Tippe auf einen Namen für Geburtsdatum, Kontakt, Adresse und Besonderheiten. Alles liegt verschlüsselt in deiner Sync-Datei.")
                 }
             }
             .formStyle(.grouped)
             .sheet(item: $vorschau) { v in
-                SchuelerImportVorschau(ergebnis: v.ergebnis, vorhanden: klasse.schueler ?? []) { neu in
+                SchuelerImportVorschau(ergebnis: v.ergebnis, vorhanden: klasse.schueler ?? [], dateien: v.dateien,
+                                       hinweise: v.hinweise) { neu in
                     let n = uebernehmen(neu)
                     meldung = "\(n) Schüler übernommen oder ergänzt."
                     text = ""; einfuegen = false
@@ -238,8 +254,20 @@ struct KlasseBearbeitenView: View {
             } message: {
                 Text("Mit „Abbrechen“ oben links kannst du das noch rückgängig machen, solange du nicht auf „Fertig“ tippst.")
             }
-            .fileImporter(isPresented: $dateiWaehlen, allowedContentTypes: DateiLeser.typen) { r in
-                if case .success(let url) = r { einlesen(url) }
+            .fileImporter(isPresented: $dateiWaehlen, allowedContentTypes: DateiLeser.typen, allowsMultipleSelection: true) { r in
+                if case .success(let urls) = r, !urls.isEmpty { einlesen(urls) }
+            }
+            .sheet(isPresented: $byCSImport) {
+                ByCSKlassenImport { name, neu in
+                    if klasse.name.trimmingCharacters(in: .whitespaces).isEmpty { klasse.name = name }
+                    let n = uebernehmen(neu)
+                    meldung = "\(n) Schüler aus ByCS übernommen. Weitere Angaben jetzt mit „Aus Dateien einlesen …“ ergänzen."
+                }
+            }
+            .task {
+                guard byCSStart else { return }
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                byCSImport = true
             }
             .navigationTitle(klasse.name.isEmpty ? "Neue Klasse" : klasse.name)
             .toolbar {

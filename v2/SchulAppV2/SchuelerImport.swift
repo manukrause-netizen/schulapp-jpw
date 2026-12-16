@@ -240,6 +240,67 @@ enum SchuelerImport {
         return Ergebnis(schueler: sortiert(liste), erkannteSpalten: erkannt)
     }
 
+    // MARK: Namen zuordnen und mehrere Dateien zusammenführen
+
+    /// Namensteile ohne Groß-/Kleinschreibung, Akzente und Satzzeichen („Müller-Lüdenscheidt“ → „muller“, „ludenscheidt“).
+    static func teile(_ s: String) -> [String] {
+        s.lowercased().replacingOccurrences(of: "ß", with: "ss")
+            .folding(options: .diacriticInsensitive, locale: Locale(identifier: "de_DE"))
+            .components(separatedBy: CharacterSet.letters.inverted).filter { !$0.isEmpty }
+    }
+
+    /// Index der passenden Person in `liste` oder nil. Erkennt auch fehlende zweite Vornamen, Bindestrich-Namen und
+    /// vertauschte Vor-/Nachnamen. Mehrdeutige Treffer (z. B. Geschwister mit gleichem ersten Vornamen) zählen nicht.
+    static func passend(_ s: Schueler, in liste: [Schueler]) -> Int? {
+        let v = teile(s.vorname), n = teile(s.nachname)
+        guard !(v.isEmpty && n.isEmpty) else { return nil }
+        // 1. Genau gleich (normalisiert)
+        let gleich = liste.indices.filter { teile(liste[$0].vorname) == v && teile(liste[$0].nachname) == n }
+        if gleich.count == 1 { return gleich[0] }
+        if gleich.count > 1 { return nil }
+        // 2. Gleicher Nachname, gleicher erster Vorname
+        let ersterV = liste.indices.filter { i in
+            teile(liste[i].nachname) == n && !v.isEmpty && teile(liste[i].vorname).first == v.first
+        }
+        if ersterV.count == 1 { return ersterV[0] }
+        if ersterV.count > 1 { return nil }
+        // 3. Alle Namensteile der kürzeren Schreibweise kommen in der längeren vor (mindestens zwei Teile)
+        let alle = Set(v + n)
+        let teilmenge = liste.indices.filter { i in
+            let a = Set(teile(liste[i].vorname) + teile(liste[i].nachname))
+            return min(a.count, alle.count) >= 2 && (a.isSubset(of: alle) || alle.isSubset(of: a))
+        }
+        return teilmenge.count == 1 ? teilmenge[0] : nil
+    }
+
+    /// Ergänzt fehlende Angaben von `a` aus `s`; vorhandene Angaben werden nie überschrieben.
+    static func ergaenze(_ a: inout Schueler, mit s: Schueler) {
+        func leer(_ x: String?) -> Bool { (x ?? "").trimmingCharacters(in: .whitespaces).isEmpty }
+        if a.geburtsdatum == nil { a.geburtsdatum = s.geburtsdatum }
+        if leer(a.geschlecht) { a.geschlecht = s.geschlecht }
+        for (g, f) in s.faecherWahl ?? [:] where a.faecherWahl?[g] == nil {
+            a.faecherWahl = (a.faecherWahl ?? [:]).merging([g: f]) { x, _ in x }
+        }
+        if leer(a.telefon1) { a.telefon1 = s.telefon1; if leer(a.telefon2) { a.telefon2 = s.telefon2 } }
+        else if leer(a.telefon2), let t = s.telefon1, t != a.telefon1 { a.telefon2 = t }
+        if leer(a.strasse) && leer(a.plz) && leer(a.ort) {
+            a.strasse = s.strasse; a.hausnummer = s.hausnummer; a.plz = s.plz; a.ort = s.ort
+        }
+        if leer(a.bycs) { a.bycs = s.bycs }
+    }
+
+    /// Ergebnisse mehrerer Dateien zu einer Liste zusammenführen (gleiche Person → Angaben ergänzen).
+    static func zusammenfuehren(_ ergebnisse: [Ergebnis]) -> Ergebnis {
+        var liste: [Schueler] = [], spalten: [String] = []
+        for e in ergebnisse {
+            for s in e.schueler {
+                if let i = passend(s, in: liste) { ergaenze(&liste[i], mit: s) } else { liste.append(s) }
+            }
+            for sp in e.erkannteSpalten where !spalten.contains(sp) { spalten.append(sp) }
+        }
+        return Ergebnis(schueler: sortiert(liste), erkannteSpalten: spalten)
+    }
+
     static func sortiert(_ l: [Schueler]) -> [Schueler] {
         l.sorted {
             let n = $0.nachname.localizedStandardCompare($1.nachname)
@@ -249,15 +310,20 @@ enum SchuelerImport {
 }
 
 /// Vorschau vor dem Import: alle erkannten Schüler mit allen Daten, sortiert, einzeln abwählbar.
+/// Personen, die schon in der Klasse sind, werden ergänzt; Namen, die nicht in der Klasse sind, sind bei einer
+/// vorhandenen Klassenliste zunächst abgewählt.
 struct SchuelerImportVorschau: View {
     @Environment(\.dismiss) private var dismiss
     let ergebnis: SchuelerImport.Ergebnis
     let vorhanden: [Schueler]
+    var dateien = 1
+    var hinweise: [String] = []
     let uebernehmen: ([Schueler]) -> Void
     @State private var aus: Set<UUID> = []
+    @State private var vorbelegt = false
 
-    private func doppelt(_ s: Schueler) -> Bool {
-        vorhanden.contains { $0.vorname == s.vorname && $0.nachname == s.nachname }
+    private func treffer(_ s: Schueler) -> Schueler? {
+        SchuelerImport.passend(s, in: vorhanden).map { vorhanden[$0] }
     }
 
     private func details(_ s: Schueler) -> String {
@@ -268,35 +334,69 @@ struct SchuelerImportVorschau: View {
             .filter { !$0.isEmpty }.joined(separator: ", ")
         if !adr.isEmpty { t.append(adr) }
         t += [s.telefon1, s.telefon2].compactMap { $0 }.map { "Tel. " + $0 }
+        if !s.faecherKurz.isEmpty { t.append(s.faecherKurz) }
         return t.joined(separator: " · ")
+    }
+
+    private func zeile(_ s: Schueler) -> some View {
+        Toggle(isOn: Binding(get: { !aus.contains(s.id) },
+                             set: { if $0 { aus.remove(s.id) } else { aus.insert(s.id) } })) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(s.name).fontWeight(.semibold)
+                let d = details(s)
+                if !d.isEmpty { Text(d).font(.caption).foregroundStyle(.secondary) }
+                if let t = treffer(s) {
+                    Text(t.name == s.name ? "Schon in der Klasse: fehlende Angaben werden ergänzt"
+                                          : "Wird „\(t.name)“ zugeordnet: fehlende Angaben werden ergänzt")
+                        .font(.caption).foregroundStyle(Palette.kupfer)
+                }
+            }
+        }
     }
 
     var body: some View {
         let neu = ergebnis.schueler.filter { !aus.contains($0.id) }
+        let zugeordnet = ergebnis.schueler.filter { treffer($0) != nil }
+        let fremd = ergebnis.schueler.filter { treffer($0) == nil }
         NavigationStack {
             List {
                 Section {
+                    if dateien > 1 { Text("\(dateien) Dateien eingelesen").font(.callout) }
                     Text("Erkannte Spalten: " + ergebnis.erkannteSpalten.joined(separator: ", "))
                         .font(.callout).foregroundStyle(.secondary)
+                    ForEach(hinweise, id: \.self) { Text($0).font(.callout).foregroundStyle(Palette.terrakotta) }
                 }
-                Section {
-                    ForEach(ergebnis.schueler) { s in
-                        let schon = doppelt(s)
-                        Toggle(isOn: Binding(get: { !aus.contains(s.id) },
-                                             set: { if $0 { aus.remove(s.id) } else { aus.insert(s.id) } })) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(s.name).fontWeight(.semibold)
-                                let d = details(s)
-                                if !d.isEmpty { Text(d).font(.caption).foregroundStyle(.secondary) }
-                                if schon { Text("Schon in der Klasse: fehlende Angaben (z. B. Geburtsdatum) werden ergänzt").font(.caption).foregroundStyle(Palette.kupfer) }
-                            }
+                if vorhanden.isEmpty {
+                    Section {
+                        ForEach(ergebnis.schueler) { zeile($0) }
+                    } header: {
+                        Text("\(ergebnis.schueler.count) Personen gefunden, \(neu.count) werden übernommen")
+                    }
+                } else {
+                    if !zugeordnet.isEmpty {
+                        Section {
+                            ForEach(zugeordnet) { zeile($0) }
+                        } header: {
+                            Text("In der Klasse gefunden (\(zugeordnet.count) von \(vorhanden.count))")
                         }
                     }
-                } header: {
-                    Text("\(ergebnis.schueler.count) Personen gefunden, \(neu.count) werden übernommen oder ergänzt")
+                    if !fremd.isEmpty {
+                        Section {
+                            ForEach(fremd) { zeile($0) }
+                        } header: {
+                            Text("Nicht in der Klasse (\(fremd.count))")
+                        } footer: {
+                            Text("Diese Namen passen zu niemandem in der Klasse. Einschalten, um sie neu anzulegen.")
+                        }
+                    }
                 }
             }
             .navigationTitle("Import prüfen")
+            .onAppear {
+                guard !vorbelegt else { return }
+                vorbelegt = true
+                if !vorhanden.isEmpty { aus = Set(fremd.map(\.id)) }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
