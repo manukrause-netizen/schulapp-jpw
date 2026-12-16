@@ -13,7 +13,15 @@ struct HeuteView: View {
     @State private var neuesTodo = ""
     /// Gerade abgehakte To-dos bleiben kurz sichtbar und verschwinden dann.
     @State private var geradeErledigt: Set<UUID> = []
-    @State private var jetzt = Date()
+    @State private var jetzt: Date = {
+        #if DEBUG
+        // Für Screenshots: Uhrzeit per Startargument „-demo.uhrzeit 10:05“.
+        if let u = UserDefaults.standard.string(forKey: "demo.uhrzeit"), let h = Int(u.prefix(2)), let m = Int(u.suffix(2)) {
+            return Calendar.current.date(bySettingHour: h, minute: m, second: 0, of: Date()) ?? Date()
+        }
+        #endif
+        return Date()
+    }()
     /// Bearbeitungsmodus: Kacheln ziehen zum Sortieren, ⊖ zum Ausblenden, unten wieder einblenden.
     @State private var bearbeiten = false
     /// Jahrgangsstufe aus dem Modul Probentermine (0 = alle abonnierten).
@@ -181,12 +189,13 @@ struct HeuteView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
             kopfzeile
+            if Stil.aktuell == .fokus && !bearbeiten { jetztKarte }
             KachelRaster {
                 ForEach(karten, id: \.self) { k in
                     karte(k)
                         .layoutValue(key: KachelSpalten.self, value: spalten(k))
                         .environment(\.kachelGroesse, groesse(k))
-                        .environment(\.kachelFarbe, k.farbe)
+                        .environment(\.kachelFarbe, Stil.aktuell == .fokus ? Color.secondary : k.farbe)
                         .modifier(KachelBearbeiten(aktiv: bearbeiten, id: k.rawValue,
                                                    ausblenden: { ausblenden(k) },
                                                    ablegen: { verschiebe($0, vor: k) }))
@@ -369,6 +378,63 @@ struct HeuteView: View {
             if !g.istBreit { Divider().padding(.vertical, 4) }
             Label("Für heute ist der Unterricht vorbei.", systemImage: "checkmark.circle").foregroundStyle(.secondary)
         }
+    }
+
+    /// Fokus-Design: große Karte „Jetzt“ – laufende bzw. nächste Stunde mit den Handgriffen, die man dafür braucht.
+    @ViewBuilder private var jetztKarte: some View {
+        let weiss = Color.white
+        if let n = jetztOderNaechste {
+            let s = n.stunde
+            let z = Schuljahr.stunden[s.stunde]
+            let danach = store.unterricht(am: heute).filter { !$0.ausgefallen && $0.stunde > s.stunde }.sorted { $0.stunde < $1.stunde }
+            HStack(alignment: .top, spacing: 28) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(n.titel).font(.footnote.weight(.semibold)).tracking(0.4).foregroundStyle(weiss.opacity(0.75))
+                    Text("\(store.klassenNamen(s.alleKlassen)) · \(s.fachText)")
+                        .font(.system(size: 40, weight: .bold)).foregroundStyle(weiss)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                    Text("\(s.stunde + 1). Stunde · \(Schuljahr.zeit(z.beginn))–\(Schuljahr.zeit(z.ende))\(s.raum.isEmpty ? "" : " · " + s.raum)\(s.thema.isEmpty ? "" : " · " + s.thema)")
+                        .font(.title3).foregroundStyle(weiss.opacity(0.85))
+                    HStack(spacing: 10) {
+                        jetztAktion("HA kontrollieren", "checklist", .hausaufgaben)
+                        jetztAktion("Note eintragen", "plus.circle", .noten)
+                        jetztAktion("Tafel", "rectangle.and.pencil.and.ellipsis", .tafel)
+                    }
+                    .padding(.top, 14)
+                }
+                Spacer(minLength: 0)
+                if !danach.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("DANACH").font(.footnote.weight(.semibold)).tracking(0.4).foregroundStyle(weiss.opacity(0.75))
+                        ForEach(danach.prefix(4)) { d in
+                            let dz = Schuljahr.stunden[d.stunde]
+                            HStack(spacing: 10) {
+                                Text(Schuljahr.zeit(dz.beginn)).font(.callout.monospacedDigit()).foregroundStyle(weiss.opacity(0.7))
+                                    .frame(width: 48, alignment: .leading)
+                                Text("\(store.klassenNamen(d.alleKlassen)) · \(d.fachText)").font(.callout.weight(.medium))
+                                    .foregroundStyle(weiss).lineLimit(1)
+                            }
+                        }
+                    }
+                    .frame(width: 280, alignment: .leading)
+                    .padding(.leading, 24)
+                    .overlay(alignment: .leading) { Rectangle().fill(weiss.opacity(0.25)).frame(width: 1) }
+                }
+            }
+            .padding(28)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color(hex: 0x1F5C57)))
+        }
+    }
+
+    private func jetztAktion(_ titel: String, _ symbol: String, _ modul: RootView.Item) -> some View {
+        Button { modulOeffnen(modul) } label: {
+            Label(titel, systemImage: symbol).font(.callout.weight(.semibold))
+                .padding(.horizontal, 16).frame(height: 40)
+                .background(Capsule().fill(Color.white.opacity(0.18)))
+                .foregroundStyle(.white)
+        }
+        .buttonStyle(.plain)
     }
 
     /// Laufende oder nächste Stunde heute (ohne ausgefallene).
@@ -616,9 +682,9 @@ struct Karte<Inhalt: View>: View {
         .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: Stil.aktuell == .fokus ? 24 : 20, style: .continuous)
                 .fill(Palette.kachel)
-                .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
+                .shadow(color: .black.opacity(Stil.aktuell == .fokus ? 0 : 0.06), radius: 3, y: 1)
         )
     }
 }

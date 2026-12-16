@@ -5,7 +5,7 @@ import UIKit
 
 /// Design der App (Eigenschaften → Design). Ändert Farben, Akzentfarbe und Schrift, nicht den Aufbau.
 enum Stil: String, CaseIterable, Identifiable {
-    case pult, zirkus, retro, candlelight
+    case pult, fokus, zirkus, retro, candlelight
     static let schluessel = "v2.stil"
     var id: String { rawValue }
 
@@ -16,6 +16,7 @@ enum Stil: String, CaseIterable, Identifiable {
     var name: String {
         switch self {
         case .pult: return "Pult"
+        case .fokus: return "Fokus"
         case .zirkus: return "Zirkus"
         case .retro: return "Retro"
         case .candlelight: return "Candlelight"
@@ -25,6 +26,7 @@ enum Stil: String, CaseIterable, Identifiable {
     var beschreibung: String {
         switch self {
         case .pult: return "Gedeckte Farben, dunkles Petrol – das bisherige Design."
+        case .fokus: return "Eine Farbe, ein Fokus: ruhige Module, oben auf „Heute“ immer das, was jetzt dran ist."
         case .zirkus: return "Mehr und kräftigere Farben – Apples Systemfarben."
         case .retro: return "Schwarz, Weiß und Grau – sehr minimalistisch, Überschriften in Schreibmaschinenschrift."
         case .candlelight: return "Beige Töne, verschnörkelte Überschriften, Serifenschrift New York."
@@ -35,6 +37,7 @@ enum Stil: String, CaseIterable, Identifiable {
     var tint: Color? {
         switch self {
         case .pult: return nil
+        case .fokus: return Color(hell: 0x1F5C57, dunkel: 0x6FC2BA)
         case .zirkus: return Color(hell: 0xFF2D55, dunkel: 0xFF375F)
         case .retro: return Color(hell: 0x000000, dunkel: 0xFFFFFF)
         case .candlelight: return Color(hell: 0xAC7F5E, dunkel: 0xB78A66)
@@ -43,7 +46,7 @@ enum Stil: String, CaseIterable, Identifiable {
 
     var schrift: Font.Design {
         switch self {
-        case .pult, .zirkus, .retro: return .default   // SF Pro wie in Apples Vorlage
+        case .pult, .fokus, .zirkus, .retro: return .default   // SF Pro wie in Apples Vorlage
         case .candlelight: return .serif                // New York
         }
     }
@@ -53,7 +56,7 @@ enum Stil: String, CaseIterable, Identifiable {
         switch self {
         case .candlelight: return .custom("SnellRoundhand-Bold", size: groesse * 1.15)
         case .retro: return .system(size: groesse, weight: .bold, design: .monospaced)
-        case .pult, .zirkus: return .system(size: groesse, weight: .bold)
+        case .pult, .fokus, .zirkus: return .system(size: groesse, weight: .bold)
         }
     }
 
@@ -72,6 +75,13 @@ enum Stil: String, CaseIterable, Identifiable {
                           indigo: (0x45466A, 0xA0A2CC), altrosa: (0x7A4F58, 0xCC9DA7), terrakotta: (0x8A4A43, 0xD69A90),
                           senf: (0x7A6A33, 0xC9B776), blau: (0x2F4A66, 0x86A6C6), himmel: (0x3B6178, 0x8DB5CC),
                           kupfer: (0x80592E, 0xCFA172), grau: (0x5F6366, 0xA3A6A9))
+        case .fokus:
+            // Eine Farbe: alle Module im selben Petrol, Rot nur für Warnungen, Kupfer nur für Förderkürzel.
+            let p: (UInt32, UInt32) = (0x1F5C57, 0x6FC2BA)
+            return Farben(grund: (0xF2F2F7, 0x000000), kachel: (0xFFFFFF, 0x1C1C1E),
+                          ocker: p, graublau: p, petrol: p, salbei: p, gruen: p, flieder: p, indigo: p, altrosa: p,
+                          terrakotta: (0xC4382F, 0xFF6B60), senf: p, blau: p, himmel: p,
+                          kupfer: (0x8A6A3E, 0xC9A877), grau: (0x8E8E93, 0x8E8E93))
         case .zirkus:
             // Apples Systemfarben aus der Vorlage „iOS and iPadOS 27“ (Figma), hell / dunkel, satt als Flächen.
             return Farben(grund: (0xF2F2F7, 0x000000), kachel: (0xFFFFFF, 0x1C1C1E),
@@ -110,7 +120,7 @@ enum Stil: String, CaseIterable, Identifiable {
         case .retro:
             nav.largeTitleTextAttributes = [.font: UIFont.monospacedSystemFont(ofSize: 32, weight: .bold)]
             nav.titleTextAttributes = [.font: UIFont.monospacedSystemFont(ofSize: 17, weight: .semibold)]
-        case .pult, .zirkus:
+        case .pult, .fokus, .zirkus:
             nav.largeTitleTextAttributes = nil
             nav.titleTextAttributes = nil
         }

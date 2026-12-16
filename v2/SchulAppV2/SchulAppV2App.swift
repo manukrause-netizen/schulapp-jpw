@@ -459,6 +459,12 @@ struct DockKnopf: View {
     @ViewBuilder private var symbolBild: some View {
         if appIcon {
             AppSymbol(groesse: symbolGroesse)
+        } else if Stil.aktuell == .fokus {
+            // Fokus: Liniensymbol ohne Farbfläche, das aktive Modul in der Hauptfarbe.
+            Image(systemName: symbol)
+                .font(.system(size: symbolGroesse * 0.52, weight: aktiv ? .semibold : .regular))
+                .foregroundStyle(aktiv ? Color.accentColor : Color.secondary)
+                .frame(width: symbolGroesse, height: symbolGroesse)
         } else {
             RoundedRectangle(cornerRadius: symbolGroesse / 4, style: .continuous)
                 .fill(farbe)
