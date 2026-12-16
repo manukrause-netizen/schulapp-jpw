@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Motivierende Sprüche für die Übersicht. Überwiegend eigene Formulierungen,
-/// dazu gemeinfreie Klassiker (Autoren lange verstorben).
+/// Sprüche von Sportlerinnen und Sportlern für die Übersicht – motivierend oder lustig, mit Quelle.
+/// Nur bekannte, gut belegte Zitate (englische in deutscher Übersetzung). Im Zweifel lieber weglassen.
 enum Zitate {
     struct Zitat: Hashable {
         let text: String
@@ -9,121 +9,33 @@ enum Zitate {
     }
 
     static let alle: [Zitat] = [
-        // Eigene Sprüche
-        .init(text: "Jeder Profi hat mal als Anfänger angefangen.", von: nil),
-        .init(text: "Fehler sind Beweise dafür, dass du es versuchst.", von: nil),
-        .init(text: "Kleine Schritte bringen dich auch ans Ziel.", von: nil),
-        .init(text: "Du musst nicht perfekt sein. Du musst nur anfangen.", von: nil),
-        .init(text: "Heute ein bisschen besser als gestern – das reicht.", von: nil),
-        .init(text: "Wer fragt, lernt mehr als der, der schweigt.", von: nil),
-        .init(text: "Üben macht nicht perfekt, aber jeden Tag besser.", von: nil),
-        .init(text: "Dein Kopf ist ein Muskel. Jede Aufgabe trainiert ihn.", von: nil),
-        .init(text: "Erst die Hausaufgabe, dann die Freizeit – dann genießt du sie doppelt.", von: nil),
-        .init(text: "Aufgeben ist leicht. Dranbleiben macht dich stark.", von: nil),
-        .init(text: "Was du heute lernst, kann dir keiner mehr nehmen.", von: nil),
-        .init(text: "Schwierig heißt nicht unmöglich.", von: nil),
-        .init(text: "Du schaffst mehr, als du denkst.", von: nil),
-        .init(text: "Mut ist, es trotzdem zu probieren.", von: nil),
-        .init(text: "Ein Plan macht aus einem Berg viele kleine Hügel.", von: nil),
-        .init(text: "Konzentration ist eine Superkraft. Handy weg, los geht's!", von: nil),
-        .init(text: "Nicht vergleichen – nur mit dir selbst von gestern.", von: nil),
-        .init(text: "Jede Note ist nur ein Zwischenstand.", von: nil),
-        .init(text: "Gute Ideen kommen beim Tun, nicht beim Warten.", von: nil),
-        .init(text: "Ein „Noch nicht“ ist kein „Nie“.", von: nil),
-        .init(text: "Zusammen lernt es sich leichter. Frag deine Klasse!", von: nil),
-        .init(text: "Pausen gehören zum Lernen dazu.", von: nil),
-        .init(text: "Wer früh anfängt, hat am Ende mehr Zeit.", von: nil),
-        .init(text: "Stolpern ist erlaubt. Liegenbleiben nicht.", von: nil),
-        .init(text: "Du bist mehr als deine schlechteste Note.", von: nil),
-        .init(text: "Jede erledigte Aufgabe ist ein kleiner Sieg.", von: nil),
-        .init(text: "Ordnung im Heft ist Ordnung im Kopf.", von: nil),
-        .init(text: "Lieber eine Frage zu viel als eine zu wenig.", von: nil),
-        .init(text: "Talent hilft. Fleiß gewinnt.", von: nil),
-        .init(text: "Probier es aus – du kannst nur dazulernen.", von: nil),
-        .init(text: "Heute ist ein guter Tag, um etwas Neues zu lernen.", von: nil),
-        .init(text: "Wer liest, reist in andere Welten.", von: nil),
-        .init(text: "Deine Zukunft beginnt mit dem, was du heute tust.", von: nil),
-        .init(text: "Sei freundlich – zu anderen und zu dir selbst.", von: nil),
-        .init(text: "Vokabeln sind wie Bausteine: Jeden Tag ein paar, und bald steht ein Haus.", von: nil),
-        .init(text: "Lernen heißt, Neugier zu füttern.", von: nil),
-        .init(text: "Wenn es schwer wird, bist du kurz davor, etwas zu lernen.", von: nil),
-        .init(text: "Du musst den ganzen Weg nicht sehen. Nur den nächsten Schritt.", von: nil),
-        .init(text: "Ein Lächeln am Morgen macht den Schultag leichter.", von: nil),
-        .init(text: "Hilf anderen – dabei lernst du selbst am meisten.", von: nil),
-        .init(text: "Ziele aufschreiben macht sie greifbar.", von: nil),
-        .init(text: "Wiederholen ist das Geheimnis guter Noten.", von: nil),
-        .init(text: "Nicht schneller lernen, sondern regelmäßiger.", von: nil),
-        .init(text: "Deine Ideen sind wichtig. Trau dich, sie zu sagen.", von: nil),
-        .init(text: "Ausreden bringen dich nicht weiter. Anfangen schon.", von: nil),
-        .init(text: "Jeder Tag hat eine neue Chance.", von: nil),
-        .init(text: "Wer übt, wird sicher. Wer sicher ist, hat weniger Angst.", von: nil),
-        .init(text: "Ein voller Kopf braucht frische Luft. Geh mal raus!", von: nil),
-        .init(text: "Kein Meister ist vom Himmel gefallen.", von: "Sprichwort"),
-        .init(text: "Übung macht den Meister.", von: "Sprichwort"),
-        .init(text: "Steter Tropfen höhlt den Stein.", von: "Sprichwort"),
-        .init(text: "Aller Anfang ist schwer.", von: "Sprichwort"),
-        .init(text: "Was Hänschen nicht lernt, lernt Hans nimmermehr – aber Hans kann es trotzdem versuchen.", von: nil),
-        .init(text: "Morgenstund hat Gold im Mund.", von: "Sprichwort"),
-        .init(text: "Gemeinsam sind wir stark.", von: "Sprichwort"),
-        .init(text: "Wo ein Wille ist, ist auch ein Weg.", von: "Sprichwort"),
-        .init(text: "Rom wurde auch nicht an einem Tag erbaut.", von: "Sprichwort"),
-        .init(text: "Ohne Fleiß kein Preis.", von: "Sprichwort"),
-        .init(text: "Durch Fragen wird man klug.", von: "Sprichwort"),
-        .init(text: "Wer rastet, der rostet.", von: "Sprichwort"),
-        .init(text: "Schritt für Schritt kommt man auch ans Ziel.", von: "Sprichwort"),
-        .init(text: "Die Übung ist der beste Lehrmeister.", von: "Sprichwort"),
-        .init(text: "Hinfallen ist keine Schande. Liegenbleiben schon.", von: "Sprichwort"),
-        .init(text: "Ein jeder Weg beginnt mit dem ersten Schritt.", von: "Sprichwort"),
-        .init(text: "Geduld bringt Rosen.", von: "Sprichwort"),
-        .init(text: "Es ist noch kein Gelehrter vom Himmel gefallen.", von: "Sprichwort"),
-        .init(text: "Wer A sagt, kann auch B lernen.", von: nil),
-        .init(text: "Lesen ist Kino im Kopf.", von: nil),
-        .init(text: "Mathe ist wie ein Rätsel. Jede Lösung macht Spaß.", von: nil),
-        .init(text: "Englisch öffnet Türen in die ganze Welt.", von: nil),
-        .init(text: "Neugier ist der Anfang von allem Wissen.", von: nil),
-        .init(text: "Gib nicht auf, bevor du es dreimal probiert hast.", von: nil),
-        .init(text: "Gut geschlafen ist halb gelernt.", von: nil),
-        .init(text: "Ein Ziel ohne Plan ist nur ein Wunsch.", von: nil),
-        .init(text: "Sei stolz auf das, was du schon kannst.", von: nil),
-        .init(text: "Hausaufgaben von heute sind die Sicherheit für die Probe von morgen.", von: nil),
-        .init(text: "Lernen geht leichter, wenn man weiß, wofür.", von: nil),
-        .init(text: "Lass dich nicht entmutigen. Jeder lernt in seinem Tempo.", von: nil),
-        .init(text: "Bleib neugierig!", von: nil),
-        .init(text: "Ein guter Tag beginnt mit einem gepackten Schulranzen.", von: nil),
-        .init(text: "Wer zuhört, versteht mehr.", von: nil),
-        .init(text: "Zehn Minuten üben jeden Tag sind besser als zwei Stunden am Sonntag.", von: nil),
-        .init(text: "Sei die Person, die anderen Mut macht.", von: nil),
-        .init(text: "Auch Superhelden mussten erst trainieren.", von: nil),
-        .init(text: "Du kannst nicht alles auf einmal. Aber du kannst jetzt etwas.", von: nil),
-        .init(text: "Die beste Zeit zu lernen ist jetzt.", von: nil),
-
-        // Gemeinfreie Klassiker
-        .init(text: "Es ist nicht genug zu wissen, man muss auch anwenden; es ist nicht genug zu wollen, man muss auch tun.", von: "Johann Wolfgang von Goethe"),
-        .init(text: "Auch aus Steinen, die einem in den Weg gelegt werden, kann man Schönes bauen.", von: "Johann Wolfgang von Goethe"),
-        .init(text: "Man sieht nur, was man weiß.", von: "Johann Wolfgang von Goethe"),
-        .init(text: "Eine Reise von tausend Meilen beginnt mit dem ersten Schritt.", von: "Laotse"),
-        .init(text: "Lernen ist wie Rudern gegen den Strom. Hört man damit auf, treibt man zurück.", von: "Laozi zugeschrieben"),
-        .init(text: "Es ist egal, wie langsam du gehst, solange du nicht stehen bleibst.", von: "Konfuzius"),
-        .init(text: "Lernen, ohne zu denken, ist eitel; denken, ohne zu lernen, ist gefährlich.", von: "Konfuzius"),
-        .init(text: "Sage es mir, und ich vergesse es; zeige es mir, und ich erinnere mich; lass es mich tun, und ich behalte es.", von: "Konfuzius zugeschrieben"),
-        .init(text: "Nicht weil es schwer ist, wagen wir es nicht, sondern weil wir es nicht wagen, ist es schwer.", von: "Seneca"),
-        .init(text: "Nicht für die Schule, sondern für das Leben lernen wir.", von: "nach Seneca"),
-        .init(text: "Solange du lebst, lerne, wie man lebt.", von: "Seneca"),
-        .init(text: "Wir sind, was wir wiederholt tun.", von: "nach Aristoteles"),
-        .init(text: "Der Anfang ist die Hälfte des Ganzen.", von: "Aristoteles"),
-        .init(text: "Ich weiß, dass ich nichts weiß.", von: "Sokrates"),
-        .init(text: "Wer nichts weiß, muss alles glauben.", von: "Marie von Ebner-Eschenbach"),
-        .init(text: "Wer immer tut, was er schon kann, bleibt immer das, was er schon ist.", von: "Henry Ford zugeschrieben"),
-        .init(text: "Phantasie ist wichtiger als Wissen, denn Wissen ist begrenzt.", von: "Albert Einstein"),
-        .init(text: "Ich habe keine besondere Begabung, sondern bin nur leidenschaftlich neugierig.", von: "Albert Einstein"),
-        .init(text: "Das Leben ist wie Fahrradfahren. Um die Balance zu halten, musst du in Bewegung bleiben.", von: "Albert Einstein"),
-        .init(text: "Genie ist ein Prozent Inspiration und neunundneunzig Prozent Transpiration.", von: "Thomas Edison"),
-        .init(text: "Ich bin nicht gescheitert. Ich habe nur 10.000 Wege gefunden, die nicht funktionieren.", von: "Thomas Edison zugeschrieben"),
-        .init(text: "Was wir wissen, ist ein Tropfen; was wir nicht wissen, ein Ozean.", von: "Isaac Newton"),
-        .init(text: "Ernst ist das Leben, heiter ist die Kunst.", von: "Friedrich Schiller"),
-        .init(text: "Wer gar zu viel bedenkt, wird wenig leisten.", von: "Friedrich Schiller"),
-        .init(text: "Der Weg ist das Ziel.", von: "nach Konfuzius"),
-        .init(text: "Wissen ist Macht.", von: "Francis Bacon"),
+        .init(text: "Ich habe in meiner Karriere mehr als 9000 Würfe verfehlt und fast 300 Spiele verloren. 26-mal sollte ich den entscheidenden Wurf machen – und habe daneben geworfen. Ich bin immer wieder gescheitert. Und genau deshalb habe ich Erfolg.", von: "Michael Jordan, Basketball (Nike-Werbespot, 1997)"),
+        .init(text: "Talent gewinnt Spiele, aber Teamwork und Köpfchen gewinnen Meisterschaften.", von: "Michael Jordan, Basketball"),
+        .init(text: "Du verfehlst hundert Prozent der Schüsse, die du nicht abgibst.", von: "Wayne Gretzky, Eishockey"),
+        .init(text: "Schwebe wie ein Schmetterling, stich wie eine Biene.", von: "Muhammad Ali, Boxen (1964)"),
+        .init(text: "Ich habe jede Minute des Trainings gehasst. Aber ich sagte mir: Gib nicht auf. Leide jetzt und lebe den Rest deines Lebens als Champion.", von: "Muhammad Ali, Boxen"),
+        .init(text: "Unmöglich ist nur ein großes Wort, mit dem kleine Leute um sich werfen.", von: "Muhammad Ali, Boxen"),
+        .init(text: "Erfolg ist kein Zufall. Er ist harte Arbeit, Ausdauer, Lernen und vor allem Liebe zu dem, was du tust.", von: "Pelé, Fußball"),
+        .init(text: "Talent ohne harte Arbeit ist nichts.", von: "Cristiano Ronaldo, Fußball"),
+        .init(text: "Man muss kämpfen, um seinen Traum zu erreichen. Man muss Opfer bringen und hart arbeiten.", von: "Lionel Messi, Fußball"),
+        .init(text: "Lass dich von der Angst, auszuscheiden, nie davon abhalten, mitzuspielen.", von: "Babe Ruth, Baseball"),
+        .init(text: "Wir alle haben Träume. Aber damit sie wahr werden, braucht es Entschlossenheit, Selbstdisziplin und Anstrengung.", von: "Jesse Owens, Leichtathletik"),
+        .init(text: "Sei Wasser, mein Freund.", von: "Bruce Lee, Kampfkunst (1971)"),
+        .init(text: "Stärke kommt nicht vom Gewinnen. Deine Kämpfe machen dich stark.", von: "Arnold Schwarzenegger, Bodybuilding"),
+        .init(text: "Weiter, immer weiter!", von: "Oliver Kahn, Fußball"),
+        .init(text: "Geht's raus und spielt's Fußball!", von: "Franz Beckenbauer, Fußball (WM 1990)"),
+        .init(text: "Schau'n mer mal.", von: "Franz Beckenbauer, Fußball"),
+        .init(text: "Der Ball ist rund, und ein Spiel dauert 90 Minuten.", von: "Sepp Herberger, Fußball"),
+        .init(text: "Nach dem Spiel ist vor dem Spiel.", von: "Sepp Herberger, Fußball"),
+        .init(text: "Fußball ist ein einfaches Spiel: 22 Männer jagen 90 Minuten einem Ball nach, und am Ende gewinnen immer die Deutschen.", von: "Gary Lineker, Fußball (1990)"),
+        .init(text: "Fußball ist wie Schach – nur ohne Würfel.", von: "Lukas Podolski, Fußball"),
+        .init(text: "Erst hatten wir kein Glück, und dann kam auch noch Pech dazu.", von: "Jürgen Wegmann, Fußball"),
+        .init(text: "Mailand oder Madrid – Hauptsache Italien!", von: "Andreas Möller, Fußball"),
+        .init(text: "Jede Seite hat zwei Medaillen.", von: "Mario Basler, Fußball"),
+        .init(text: "Wir dürfen jetzt nur nicht den Sand in den Kopf stecken.", von: "Lothar Matthäus, Fußball"),
+        .init(text: "Manni Bananenflanke, ich Kopf – Tor!", von: "Horst Hrubesch, Fußball"),
+        .init(text: "In der Schule gab's für mich Höhen und Tiefen. Die Höhen waren der Fußball.", von: "Thomas Häßler, Fußball"),
+        .init(text: "Ich habe fertig!", von: "Giovanni Trapattoni, Fußballtrainer (1998)"),
     ]
 
     /// Zitat für einen Zeitpunkt: wechselt alle `sekunden`, in fester, gemischter Reihenfolge.
@@ -150,13 +62,13 @@ struct ZitatKachel: View {
             let z = Zitate.alle[((i % Zitate.alle.count) + Zitate.alle.count) % Zitate.alle.count]
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
-                    Image(systemName: "quote.opening")
+                    Image(systemName: "figure.run")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Palette.symbolWeiss)
                         .frame(width: 28, height: 28)
                         .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Palette.altrosa)
                             .environment(\.colorScheme, .light))
-                    Text("Spruch").font(.headline)
+                    Text("Sportlerspruch").font(.headline)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
