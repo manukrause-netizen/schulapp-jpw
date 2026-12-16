@@ -552,9 +552,12 @@ struct TafelFlaeche: View {
                 // damit Eingabefelder und Knöpfe in Editor und Präsentation gleich sitzen.
                 inhalt(sx: sx, sy: sy)
                     .coordinateSpace(name: "tafelAussen")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: modus == .praesentieren ? .center : .top)
+                    .frame(width: geo.size.width, height: geo.size.height,
+                           alignment: modus == .praesentieren ? .topLeading : .top)
             }
-            .aspectRatio(modus == .bearbeiten ? B / H : nil, contentMode: .fit)
+            // Nur im Editor ein festes Seitenverhältnis. In der Präsentation füllt die Tafel das ganze Fenster
+            // (aspectRatio mit nil verschob die Fläche sonst um eine halbe Breite nach rechts).
+            .modifier(TafelSeitenverhaeltnis(an: modus == .bearbeiten, verhaeltnis: B / H))
         }
     }
 
@@ -583,6 +586,18 @@ struct TafelFlaeche: View {
         .frame(width: B * sx, height: H * sy, alignment: .topLeading)
         .environment(\.tafelStatisch, modus == .export)
         .environment(\.tafelSkala, min(sx, sy))
+    }
+}
+
+private struct TafelSeitenverhaeltnis: ViewModifier {
+    let an: Bool
+    let verhaeltnis: CGFloat
+    func body(content: Content) -> some View {
+        if an {
+            content.aspectRatio(verhaeltnis, contentMode: .fit)
+        } else {
+            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
     }
 }
 
@@ -784,7 +799,9 @@ struct TafelPraesentation: View {
         ZStack(alignment: .topTrailing) {
             Color(red: 0.97, green: 0.97, blue: 0.96).ignoresSafeArea()
             if s.bild != nil {
-                TafelFlaeche(modus: .praesentieren).ignoresSafeArea()
+                TafelFlaeche(modus: .praesentieren)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .ignoresSafeArea()
             } else {
                 Text("Kein Tafelbild gewählt").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
