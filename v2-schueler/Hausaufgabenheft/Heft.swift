@@ -252,18 +252,18 @@ enum Faecher {
 
     static func farbe(_ f: String) -> Color {
         switch f {
-        case "Deutsch": return Color(red: 0.80, green: 0.27, blue: 0.24)
-        case "Mathematik": return Color(red: 0.18, green: 0.45, blue: 0.75)
-        case "Englisch": return Color(red: 0.55, green: 0.35, blue: 0.75)
-        case "Geschichte/Politik/Geographie": return Color(red: 0.72, green: 0.52, blue: 0.20)
-        case "Natur und Technik": return Color(red: 0.20, green: 0.60, blue: 0.35)
-        case "Wirtschaft und Beruf", "Wirtschaft und Kommunikation": return Color(red: 0.25, green: 0.55, blue: 0.60)
-        case "Technik", "Informatik": return Color(red: 0.40, green: 0.45, blue: 0.55)
-        case "Ernährung und Soziales": return Color(red: 0.90, green: 0.50, blue: 0.15)
+        case "Deutsch": return Palette.terrakotta
+        case "Mathematik": return Palette.blau
+        case "Englisch": return Palette.flieder
+        case "Geschichte/Politik/Geographie": return Palette.ocker
+        case "Natur und Technik": return Palette.salbei
+        case "Wirtschaft und Beruf", "Wirtschaft und Kommunikation": return Palette.petrol
+        case "Technik", "Informatik": return Palette.graublau
+        case "Ernährung und Soziales": return Palette.kupfer
         case "Katholische Religionslehre", "Evangelische Religionslehre", "Islamischer Unterricht", "Ethik":
-            return Color(red: 0.60, green: 0.40, blue: 0.30)
-        case "Sport": return Color(red: 0.15, green: 0.65, blue: 0.60)
-        case "Musik", "Kunst": return Color(red: 0.80, green: 0.35, blue: 0.55)
+            return Palette.braun
+        case "Sport": return Palette.gruen
+        case "Musik", "Kunst": return Palette.altrosa
         default: return .accentColor
         }
     }

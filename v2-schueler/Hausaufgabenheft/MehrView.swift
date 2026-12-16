@@ -15,7 +15,8 @@ struct MehrView: View {
         Form {
             Section {
                 HStack(spacing: 14) {
-                    Image("SchulAppLogo").resizable().scaledToFit().frame(width: 56, height: 56)
+                    Image("AppLogo").resizable().frame(width: 56, height: 56)
+                        .clipShape(RoundedRectangle(cornerRadius: 12.6, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Schülerheft").font(.headline)
                         Text(schule ?? "Mein Hausaufgabenheft").font(.subheadline).foregroundStyle(.secondary)
@@ -28,8 +29,8 @@ struct MehrView: View {
                 LabeledContent("Klasse", value: heft.daten.klasse ?? "noch unbekannt")
                 LabeledContent("ByCS-Konto") {
                     switch drive.zustand {
-                    case .angemeldet: Text("angemeldet").foregroundStyle(.green)
-                    case .abgemeldet: Text("nicht angemeldet").foregroundStyle(.red)
+                    case .angemeldet: Text("angemeldet").foregroundStyle(Palette.salbei)
+                    case .abgemeldet: Text("nicht angemeldet").foregroundStyle(Palette.terrakotta)
                     default: Text("wird geprüft …").foregroundStyle(.secondary)
                     }
                 }
@@ -64,8 +65,12 @@ struct MehrView: View {
                     LabeledContent(f.name, value: f.von == f.bis ? Tag.kurz(f.von) : "\(Tag.kurz(f.von)) – \(Tag.kurz(f.bis))")
                 }
             }
+
+            Section {} footer: {
+                Text("© Schülerheft · M. Krause").frame(maxWidth: .infinity).padding(.top, 24)
+            }
         }
-        .navigationTitle("Mehr")
+        .navigationTitle("Einstellungen")
         .confirmationDialog("Vom ByCS-Konto abmelden?", isPresented: $abmeldenFragen, titleVisibility: .visible) {
             Button("Abmelden", role: .destructive) { Task { await drive.abmelden() } }
         } message: {

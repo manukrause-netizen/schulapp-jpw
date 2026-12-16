@@ -241,7 +241,7 @@ enum PDFSchreiber {
         var box = CGRect(x: 0, y: 0, width: breite, height: hoehe)
         guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else { return nil }
         for seite in seiten {
-            let r = ImageRenderer(content: seite.frame(width: breite, height: hoehe))
+            let r = ImageRenderer(content: seite.frame(width: breite, height: hoehe).mitCopyright())
             r.render { _, zeichne in
                 ctx.beginPDFPage(nil)
                 zeichne(ctx)

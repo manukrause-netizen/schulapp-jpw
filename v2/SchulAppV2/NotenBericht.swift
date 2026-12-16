@@ -47,7 +47,7 @@ enum NotenBericht {
             for (i, teil) in seiten.enumerated() {
                 let seite = NotenBerichtSeite(klasse: klasse.name, schueler: s, alle: f, faecher: teil,
                                               ersteSeite: i == 0, seite: i + 1, von: seiten.count)
-                let r = ImageRenderer(content: seite.frame(width: breite, height: hoehe))
+                let r = ImageRenderer(content: seite.frame(width: breite, height: hoehe).mitCopyright())
                 r.render { _, zeichne in
                     ctx.beginPDFPage(nil)
                     zeichne(ctx)

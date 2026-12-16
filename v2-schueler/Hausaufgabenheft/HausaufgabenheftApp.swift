@@ -27,25 +27,28 @@ struct HauptView: View {
 
     @EnvironmentObject private var heft: Heft
     @EnvironmentObject private var drive: DriveZugang
-    @AppStorage("reiter") private var reiter: Reiter = .heute
+    @State private var pfad: [Reiter] = []
     @State private var meldung: String?
     @State private var letzterVersuch = Date.distantPast
+    /// Anmeldung abgebrochen: das Fenster nicht von selbst wieder öffnen (erst über Einstellungen).
+    @State private var anmeldungAbgebrochen = false
 
     var body: some View {
-        TabView(selection: $reiter) {
-            NavigationStack { HeuteView() }
-                .tabItem { Label("Heute", systemImage: "sun.max") }.tag(Reiter.heute)
-            NavigationStack { HausaufgabenView() }
-                .tabItem { Label("Hausaufgaben", systemImage: "book") }
-                .badge(heft.offeneHA.filter { Tag.tage(bis: $0.faellig) <= 1 }.count)
-                .tag(Reiter.hausaufgaben)
-            NavigationStack { ProbenView() }
-                .tabItem { Label("Proben", systemImage: "doc.text") }.tag(Reiter.proben)
-            NavigationStack { ToDoView() }
-                .tabItem { Label("To-do", systemImage: "checklist") }.tag(Reiter.todo)
-            NavigationStack { MehrView() }
-                .tabItem { Label("Mehr", systemImage: "ellipsis.circle") }.tag(Reiter.mehr)
+        // Keine Reiterleiste: Die Übersicht besteht aus großen Kacheln, jede öffnet ihren Bereich.
+        NavigationStack(path: $pfad) {
+            HeuteView()
+                .navigationDestination(for: Reiter.self) { r in
+                    switch r {
+                    case .hausaufgaben: HausaufgabenView()
+                    case .proben: ProbenView()
+                    case .todo: ToDoView()
+                    case .mehr: MehrView()
+                    case .heute: HeuteView()
+                    }
+                }
         }
+        .environment(\.oeffnen) { r in if pfad.last != r { pfad = r == .heute ? [] : [r] } }
+        .mitStartBild()
         .overlay(alignment: .top) {
             if let meldung {
                 Text(meldung)
@@ -56,7 +59,9 @@ struct HauptView: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
-        .sheet(isPresented: $drive.anmeldungZeigen, onDismiss: { Task { await abrufen(still: true) } }) {
+        .sheet(isPresented: $drive.anmeldungZeigen, onDismiss: {
+            if drive.zustand == .angemeldet { Task { await abrufen(still: true) } } else { anmeldungAbgebrochen = true }
+        }) {
             AnmeldungView()
         }
         .task {
@@ -86,7 +91,7 @@ struct HauptView: View {
             else if !still { zeige("Alles aktuell") }
         } catch DriveZugang.AbrufFehler.nichtAngemeldet {
             // Beim ersten Start oder wenn die Anmeldung abgelaufen ist: Anmeldefenster öffnen.
-            if !still || heft.daten.letzterAbruf == nil { drive.anmeldungZeigen = true }
+            if !still || (heft.daten.letzterAbruf == nil && !anmeldungAbgebrochen) { drive.anmeldungZeigen = true }
         } catch {
             if !still { zeige(error.localizedDescription) }
         }
@@ -98,6 +103,18 @@ struct HauptView: View {
             try? await Task.sleep(nanoseconds: 2_500_000_000)
             withAnimation { if meldung == text { meldung = nil } }
         }
+    }
+}
+
+/// Bereich aus einer Kachel der Übersicht öffnen.
+struct OeffnenKey: EnvironmentKey {
+    static let defaultValue: (HauptView.Reiter) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+    var oeffnen: (HauptView.Reiter) -> Void {
+        get { self[OeffnenKey.self] }
+        set { self[OeffnenKey.self] = newValue }
     }
 }
 

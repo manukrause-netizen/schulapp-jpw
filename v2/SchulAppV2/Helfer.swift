@@ -82,7 +82,8 @@ enum FachFarbe {
     }
 
     static func standard(_ fach: String) -> Color {
-        let palette: [Color] = [.blue, .orange, .green, .purple, .pink, .teal, .indigo, .brown, .mint, .cyan, .red, .yellow]
+        let palette: [Color] = [Palette.blau, Palette.ocker, Palette.salbei, Palette.flieder, Palette.altrosa, Palette.petrol,
+                                Palette.indigo, Palette.kupfer, Palette.gruen, Palette.himmel, Palette.terrakotta, Palette.senf]
         let i = Faecher.alle.firstIndex(of: fach) ?? fach.unicodeScalars.reduce(0) { $0 + Int($1.value) }
         return palette[i % palette.count]
     }

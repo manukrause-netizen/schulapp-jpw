@@ -15,6 +15,7 @@ struct SchulAppV2App: App {
                 case .bereit: RootView()
                 }
             }
+            .mitStartBild()
             .schriftgroesse()
             .environmentObject(store)
             .environmentObject(abo)
@@ -261,21 +262,40 @@ struct ModulDock: View {
     @Binding var selection: RootView.Item?
     let ungelesen: Int
 
+    /// Verfügbare Höhe des Docks (gemessen), daraus ergibt sich die Größe der Symbole.
+    @State private var verfuegbar: CGFloat = 700
+
+    /// Knopfhöhe so groß wie möglich, aber so, dass alle Module ohne Scrollen hineinpassen.
+    private var hoehe: CGFloat {
+        let anzahl = CGFloat(module.count + 1)
+        // abziehen: Rand oben/unten 20, Trennlinie 9, Sync-Anzeige samt Rand 44, Abstände zwischen den Knöpfen
+        let frei = verfuegbar - 20 - 9 - 44 - 2 * (anzahl - 1)
+        return min(116, max(36, (frei / anzahl).rounded(.down)))
+    }
+    private var breite: CGFloat { max(84, DockKnopf.groesseFuer(hoehe) + 36) }
+
     var body: some View {
         VStack(spacing: 0) {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 2) {
-                    ForEach(module) { knopf($0) }
+                    ForEach(module) { knopf($0, hoehe: hoehe) }
                     Rectangle().fill(.quaternary).frame(width: 40, height: 1).padding(.vertical, 4)
-                    knopf(.einstellungen)
+                    knopf(.einstellungen, hoehe: hoehe)
                 }
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity)
             }
+            .scrollBounceBehavior(.basedOnSize)
             SyncStatusLeiste(kompakt: true)
                 .padding(.top, 4).padding(.bottom, 8)
         }
-        .frame(width: 84)
+        .frame(maxHeight: .infinity)
+        .background(GeometryReader { g in
+            Color.clear
+                .onAppear { verfuegbar = g.size.height }
+                .onChange(of: g.size.height) { _, h in verfuegbar = h }
+        })
+        .frame(width: breite)
         .background(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(.regularMaterial)
@@ -286,7 +306,7 @@ struct ModulDock: View {
         .padding(.leading, 8)
     }
 
-    private func knopf(_ m: RootView.Item) -> some View {
+    private func knopf(_ m: RootView.Item, hoehe: CGFloat) -> some View {
         let aktiv: Bool
         if m == .einstellungen {
             aktiv = selection.map { [RootView.Item.einstellungen, .klassen, .schule, .sync].contains($0) } ?? false
@@ -294,7 +314,7 @@ struct ModulDock: View {
             aktiv = selection == m
         }
         return DockKnopf(titel: m.rawValue, symbol: m.symbol, farbe: m.farbe, aktiv: aktiv,
-                         badge: m == .mail ? ungelesen : 0) { selection = m }
+                         badge: m == .mail ? ungelesen : 0, hoehe: hoehe, appIcon: m == .heute) { selection = m }
     }
 }
 
@@ -304,19 +324,41 @@ struct DockKnopf: View {
     let farbe: Color
     let aktiv: Bool
     let badge: Int
+    /// Gesamthöhe des Knopfs; Symbol und Schrift werden danach skaliert (Standard 56).
+    var hoehe: CGFloat = 56
+    /// Statt des Symbols das App-Icon zeigen (Modul „Heute“).
+    var appIcon = false
     let aktion: () -> Void
+
+    /// Symbolgröße zur Knopfhöhe: Höhe minus Beschriftung und Abstände, höchstens 80 pt.
+    /// Höhe minus Beschriftung (Zeilenhöhe ≈ 1,25 × Schrift) und 6 pt Abstände, höchstens 80 pt.
+    static func groesseFuer(_ hoehe: CGFloat) -> CGFloat {
+        min(80, max(18, hoehe - (schrift(hoehe) * 1.25).rounded(.up) - 6))
+    }
+    static func schrift(_ hoehe: CGFloat) -> CGFloat { hoehe < 60 ? 9 : hoehe < 85 ? 10 : hoehe < 105 ? 11 : 12 }
+    private var symbolGroesse: CGFloat { Self.groesseFuer(hoehe) }
+
+    @ViewBuilder private var symbolBild: some View {
+        if appIcon {
+            AppSymbol(groesse: symbolGroesse)
+        } else {
+            RoundedRectangle(cornerRadius: symbolGroesse / 4, style: .continuous)
+                .fill(farbe)
+                .frame(width: symbolGroesse, height: symbolGroesse)
+                .overlay {
+                    Image(systemName: symbol)
+                        .font(.system(size: symbolGroesse * 0.47, weight: .semibold))
+                        .foregroundStyle(Palette.symbolWeiss)
+                }
+                // Fläche immer im dunklen Ton wie das App-Icon, auch im Dunkelmodus.
+                .environment(\.colorScheme, .light)
+        }
+    }
 
     var body: some View {
         Button(action: aktion) {
-            VStack(spacing: 3) {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(farbe)
-                    .frame(width: 32, height: 32)
-                    .overlay {
-                        Image(systemName: symbol)
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(.white)
-                    }
+            VStack(spacing: 2) {
+                symbolBild
                     .overlay(alignment: .topTrailing) {
                         if badge > 0 {
                             Text("\(badge)")
@@ -329,14 +371,14 @@ struct DockKnopf: View {
                         }
                     }
                 Text(titel)
-                    .font(.system(size: 10, weight: aktiv ? .semibold : .medium))
+                    .font(.system(size: Self.schrift(hoehe), weight: aktiv ? .semibold : .medium))
                     .tracking(-0.2)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                     .foregroundStyle(aktiv ? Color.primary : Color.secondary)
             }
-            .frame(width: 78)
-            .padding(.top, 4).padding(.bottom, 3)
+            .frame(width: max(78, symbolGroesse + 30))
+            .frame(height: hoehe)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(aktiv ? Color.primary.opacity(0.08) : Color.clear))
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -361,6 +403,9 @@ struct EinstellungenUebersicht: View {
             NavigationLink { SchulEinstellungenView() } label: { Label("Schule", systemImage: "building.columns") }
             NavigationLink { SyncEinstellungenView() } label: { Label("Sync", systemImage: "arrow.triangle.2.circlepath.icloud") }
             Button(action: eigenschaften) { Label("Eigenschaften", systemImage: "slider.horizontal.3") }
+            Section {} footer: {
+                Text(Copyright.text).frame(maxWidth: .infinity).padding(.top, 24)
+            }
         }
         .navigationTitle("Einstellungen")
     }

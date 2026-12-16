@@ -4,11 +4,11 @@ Native SwiftUI-App für iPad und iPhone der Schülerinnen und Schüler. Gegenst�
 
 ## Funktionen
 
-- **Heute:** offene Hausaufgaben bis zum nächsten Schultag mit Fortschritt, nächste Probe, Ferien-Countdown in **Schultagen** (heute mitgezählt, Wochenenden und Ferien nicht, wie `schultageBis()` in Version 1), offene To-dos. In den Ferien ein Ferien-Gruß mit den Tagen bis zur Schule.
+- **Übersicht (Startseite):** keine Reiterleiste, sondern große antippbare Kacheln (Hausaufgaben, Nächste Probe, To-do, Ferien, Spruch des Moments mit über 100 wechselnden motivierenden Sprüchen in Zitate.swift); Einstellungen über den kleinen „…“-Knopf oben rechts; ein Tipp öffnet den Bereich, „‹ Übersicht“ führt zurück. In der Hausaufgaben-Kachel lässt sich direkt abhaken. Inhalt: offene Hausaufgaben bis zum nächsten Schultag mit Fortschritt, nächste Probe, Ferien-Countdown in **Schultagen** (heute mitgezählt, Wochenenden und Ferien nicht, wie `schultageBis()` in Version 1), offene To-dos. In den Ferien ein Ferien-Gruß mit den Tagen bis zur Schule.
 - **Hausaufgaben:** von den Lehrkräften übertragen und eigene, abhaken, „Offen | Erledigt“.
 - **Proben:** Probentermine der Klasse (Klassenarbeiten aus dem Schulmanager-Kalender der Lehrkräfte) und eigene Einträge.
 - **To-do:** eigene Liste, optional mit Datum.
-- **Mehr:** Klasse, ByCS-Anmeldung, „Jetzt laden“, Ferienübersicht.
+- **Einstellungen:** Klasse, ByCS-Anmeldung, „Jetzt laden“, Ferienübersicht.
 
 ## Wie die Hausaufgaben ankommen
 
