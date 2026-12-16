@@ -327,13 +327,12 @@ extension View {
         #if os(macOS)
         self.toolbar { ToolbarItem(placement: .principal) { picker().fixedSize() } }
         #else
+        // Unter dem großen Titel, linksbündig, ohne eigene Leiste und Trennlinie.
         self.safeAreaInset(edge: .top, spacing: 0) {
-            VStack(spacing: 0) {
-                picker().frame(maxWidth: 560).padding(.horizontal).padding(.vertical, 8)
-                Divider()
-            }
-            .frame(maxWidth: .infinity)
-            .background(.bar)
+            picker().frame(maxWidth: 520)
+                .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.background)
         }
         #endif
     }

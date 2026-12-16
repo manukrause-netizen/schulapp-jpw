@@ -140,6 +140,8 @@ struct RootView: View {
     @State private var anpassen = false
     /// Modulleiste eingeblendet (nur iPad und Mac, über das App-Symbol oben links).
     @State private var leisteOffen = false
+    /// Einstellung: Modulleiste immer zeigen (true) oder nur über das App-Symbol einblenden (false).
+    @AppStorage(ModulleisteWahl.schluessel) private var leisteImmer = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Module in der gewählten Reihenfolge, ohne ausgeblendete.
@@ -175,7 +177,7 @@ struct RootView: View {
                                 eintraege: Item.module.map { .init(id: $0.rawValue, name: $0.rawValue, symbol: $0.symbol) },
                                 reihenfolge: ReihenfolgeAnpassen.ordnen(Item.module.map(\.rawValue), gespeichert: e.modulReihenfolge),
                                 aus: Set(e.moduleAus ?? []),
-                                zusatz: AnyView(SchriftgroesseWahl())) { r, a in
+                                zusatz: AnyView(Group { ModulleisteWahl(); SchriftgroesseWahl() })) { r, a in
                 store.aendern { d in
                     d.einstellungen.modulReihenfolge = r
                     d.einstellungen.moduleAus = a
@@ -187,7 +189,20 @@ struct RootView: View {
 
     /// iPad und Mac: Module im Vollbild. Die Modulleiste schwebt erst ein, wenn man oben links
     /// auf das Lehrerpult-Symbol tippt, und verschwindet nach der Auswahl wieder.
-    private var dockLayout: some View {
+    @ViewBuilder private var dockLayout: some View {
+        if leisteImmer {
+            // Wie bisher: Modulleiste fest am linken Rand.
+            HStack(spacing: 0) {
+                ModulDock(module: module, selection: $selection, ungelesen: mail.ungelesen ?? 0)
+                detail(vollbild: true)
+            }
+            .background(Palette.grund.ignoresSafeArea())
+        } else {
+            flexiblesLayout
+        }
+    }
+
+    private var flexiblesLayout: some View {
         ZStack(alignment: .leading) {
             detail(vollbild: true)
                 .environment(\.modulleisteZeigen) { leisteOffen.toggle() }
@@ -275,7 +290,7 @@ struct RootView: View {
             }
             .environment(\.modulOeffnen) { selection = $0 }
             .toolbar {
-                if vollbild {
+                if vollbild && !leisteImmer {
                     // Lehrerpult-Symbol oben links: blendet die Modulleiste ein.
                     ToolbarItem(placement: .navigation) { ModulleisteKnopf() }
                 }
@@ -284,6 +299,27 @@ struct RootView: View {
             // Großer Titel wie in Apples Apps; Tafel, Drive und Mail behalten die kleine Leiste.
             .navigationBarTitleDisplayMode(vollbild && !kleineTitelleiste ? .large : (vollbild ? .inline : .automatic))
             #endif
+        }
+    }
+}
+
+/// Eigenschaften: Modulleiste fest zeigen oder flexibel über das App-Symbol einblenden.
+struct ModulleisteWahl: View {
+    static let schluessel = "v2.modulleisteImmer"
+    @AppStorage(schluessel) private var immer = false
+
+    var body: some View {
+        Section {
+            Picker("Modulleiste", selection: $immer) {
+                Text("Flexibel").tag(false)
+                Text("Immer zeigen").tag(true)
+            }
+            .pickerStyle(.segmented)
+        } header: {
+            Text("Modulleiste")
+        } footer: {
+            Text(immer ? "Die Modulleiste steht immer am linken Rand."
+                 : "Module starten im Vollbild. Die Modulleiste erscheint über das Lehrerpult-Symbol oben links (Mac: ⌘0).")
         }
     }
 }

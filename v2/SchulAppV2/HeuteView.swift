@@ -9,6 +9,7 @@ struct HeuteView: View {
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
+    @AppStorage(ModulleisteWahl.schluessel) private var leisteImmer = false
     @State private var neuesTodo = ""
     /// Gerade abgehakte To-dos bleiben kurz sichtbar und verschwinden dann.
     @State private var geradeErledigt: Set<UUID> = []
@@ -256,7 +257,7 @@ struct HeuteView: View {
             VStack(alignment: .leading, spacing: 2) {
                 #if os(iOS)
                 // Titelleiste ist auf „Heute“ ausgeblendet: Lehrerpult-Symbol für die Modulleiste hier oben.
-                if sizeClass == .regular {
+                if sizeClass == .regular && !leisteImmer {
                     ModulleisteKnopf(groesse: 40).padding(.bottom, 12)
                 }
                 #endif

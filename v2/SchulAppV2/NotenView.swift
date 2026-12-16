@@ -47,14 +47,11 @@ struct NotenModulView: View {
 struct ErklaerLeiste: View {
     let text: String
     var body: some View {
-        VStack(spacing: 0) {
-            Divider()
-            Label(text, systemImage: "info.circle")
-                .font(.caption).foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal).padding(.vertical, 8)
-        }
-        .background(.bar)
+        Text(text)
+            .font(.footnote).foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20).padding(.vertical, 10)
+            .background(.background)
     }
 }
 
@@ -353,8 +350,7 @@ struct NotenVerwaltungView: View {
             let f = fach(k)
             let t = NotenTabelle(store: store, klasse: k, fach: f)
             VStack(alignment: .leading, spacing: 0) {
-                kopfzeile(k, f)
-                Divider()
+                kopfzeile(k, f, t)
                 if f == Self.uebersicht {
                     uebersichtTabelle(NotenUebersicht(store: store, klasse: k))
                 } else if f.isEmpty {
@@ -384,16 +380,30 @@ struct NotenVerwaltungView: View {
         }
     }
 
-    private func kopfzeile(_ k: Klasse, _ f: String) -> some View {
+    /// Graue Kontextzeile: was gerade zu sehen ist.
+    private func kontext(_ k: Klasse, _ f: String, _ t: NotenTabelle) -> String {
+        if f == Self.uebersicht { return "Klasse \(k.name) · alle Fächer" }
+        if f.isEmpty { return "Klasse \(k.name)" }
+        let n = t.nachweise.count
+        return "Klasse \(k.name) · \(f) · \(n == 1 ? "1 Leistungsnachweis" : "\(n) Leistungsnachweise")"
+    }
+
+    private func kopfzeile(_ k: Klasse, _ f: String, _ t: NotenTabelle) -> some View {
         let unterrichtet = store.notenFaecher(klasse: k.id)
-        return VStack(alignment: .leading, spacing: 8) {
+        return HStack(alignment: .center, spacing: 12) {
+            Text(kontext(k, f, t))
+                .font(.subheadline).foregroundStyle(.secondary)
+                .lineLimit(1)
+            Spacer(minLength: 8)
             // Bricht bei wenig Platz um (iPad hochkant), statt dass Auswahl und Knopf übereinander laufen.
-            FlussLayout(abstand: 12) {
+            FlussLayout(abstand: 10) {
                 Picker("Klasse", selection: Binding(get: { k.id.uuidString },
                                                     set: { klasseID = $0; fachWahl = "" })) {
                     ForEach(klassen) { Text($0.name).tag($0.id.uuidString) }
                 }
                 .pickerStyle(.menu).fixedSize()
+                .padding(.horizontal, 4)
+                .background(Capsule().fill(Color.primary.opacity(0.06)))
                 Picker("Fach", selection: Binding(get: { f }, set: { fachWahl = $0 })) {
                     if f.isEmpty { Text("Bitte wählen").tag("") }
                     Text(Self.uebersicht).tag(Self.uebersicht)
@@ -405,15 +415,19 @@ struct NotenVerwaltungView: View {
                     }
                 }
                 .pickerStyle(.menu).fixedSize()
+                .padding(.horizontal, 4)
+                .background(Capsule().fill(Color.primary.opacity(0.06)))
                 Button {
                     istNeu = true
                     bearbeiten = Leistungsnachweis(klasse: k.id, fach: f, art: .probe, datum: Tag.start(Date()))
                 } label: { Label("Leistungsnachweis", systemImage: "plus") }
                     .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
                     .disabled(f.isEmpty || f == Self.uebersicht || (k.schueler ?? []).isEmpty)
             }
+            .fixedSize()
         }
-        .padding(.horizontal).padding(.vertical, 10)
+        .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 12)
     }
 
     private func menue(_ t: NotenTabelle) -> some View {
@@ -474,7 +488,7 @@ struct NotenVerwaltungView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Grid(alignment: .center, horizontalSpacing: 0, verticalSpacing: 0) {
                         GridRow {
-                            Text("Name").font(.caption.weight(.semibold)).frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
+                            Text("Name").font(.caption.weight(.semibold)).foregroundStyle(.secondary).foregroundStyle(.secondary).frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
                             ForEach(u.faecher, id: \.self) { f in
                                 Button { fachWahl = f } label: {
                                     VStack(spacing: 2) {
@@ -512,8 +526,8 @@ struct NotenVerwaltungView: View {
                                     .foregroundStyle((g ?? 0) > 4.5 ? Palette.terrakotta : Color.primary)
                                     .frame(width: 64)
                             }
-                            .padding(.vertical, 3)
-                            .background(i % 2 == 1 ? Color.secondary.opacity(0.06) : Color.clear)
+                            .padding(.vertical, 5)
+                            .overlay(alignment: .bottom) { Rectangle().fill(Color.primary.opacity(0.05)).frame(height: 1) }
                         }
                         Divider().gridCellUnsizedAxes(.horizontal)
                         GridRow {
@@ -558,21 +572,21 @@ struct NotenVerwaltungView: View {
         Grid(alignment: .center, horizontalSpacing: 0, verticalSpacing: 0) {
             // Kopf
             GridRow {
-                Text("Name").font(.caption.weight(.semibold)).frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
-                Text("Einzeln").font(.caption.weight(.semibold)).frame(width: 90)
+                Text("Name").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: nameBreite, alignment: .leading).padding(.leading, 12)
+                Text("Einzeln").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 90)
                 ForEach(t.nachweise) { nw in
                     Button { istNeu = false; bearbeiten = nw } label: {
                         VStack(spacing: 1) {
                             Text(nw.art.kurz + " ×" + NotenTabelle.faktorText(nw.gewicht ?? nw.art.gewicht(probe: t.probe))).font(.caption.weight(.bold))
-                            Text(NotenTabelle.datum(nw.datum)).font(.caption2.monospacedDigit())
+                            Text(NotenTabelle.datum(nw.datum)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
                             if !nw.thema.isEmpty {
-                                Text(nw.thema).font(.caption2).lineLimit(2).multilineTextAlignment(.center)
+                                Text(nw.thema).font(.caption2).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.center)
                                     .minimumScaleFactor(0.8)
                             }
                         }
                         .padding(.horizontal, 3)
                         .frame(width: zelle - 4, height: 58)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(nw.art == .probe ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.12)))
+                        .foregroundStyle(nw.art == .probe ? Color.primary : Color.secondary)
                         .overlay(alignment: .topTrailing) {
                             if nw.von != nil { Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 8)).padding(3).foregroundStyle(.secondary) }
                         }
@@ -588,10 +602,12 @@ struct NotenVerwaltungView: View {
             Divider().gridCellUnsizedAxes(.horizontal)
             ForEach(Array(t.schueler.enumerated()), id: \.element.id) { i, s in
                 GridRow {
-                    VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 6) {
                         Text("\(s.nachname), \(s.vorname)").lineLimit(1)
                         if !s.kuerzel.isEmpty {
                             Text(s.kuerzel.joined(separator: " · ")).font(.caption2.weight(.semibold)).foregroundStyle(Palette.kupfer)
+                                .padding(.horizontal, 5).padding(.vertical, 1)
+                                .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Palette.kupfer.opacity(0.12)))
                                 .help(Schueler.kuerzelLegende)
                         }
                     }
@@ -616,8 +632,8 @@ struct NotenVerwaltungView: View {
                         .foregroundStyle((sn ?? 0) > 4.5 ? Palette.terrakotta : Color.primary)
                         .frame(width: 60)
                 }
-                .padding(.vertical, 3)
-                .background(i % 2 == 1 ? Color.secondary.opacity(0.06) : Color.clear)
+                .padding(.vertical, 5)
+                .overlay(alignment: .bottom) { Rectangle().fill(Color.primary.opacity(0.05)).frame(height: 1) }
             }
             Divider().gridCellUnsizedAxes(.horizontal)
             GridRow {
