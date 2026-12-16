@@ -5,6 +5,7 @@ struct MehrView: View {
     @EnvironmentObject private var drive: DriveZugang
     @Environment(\.abrufen) private var abrufen
     @State private var abmeldenFragen = false
+    @AppStorage(SpruchArt.schluessel) private var spruchArt: SpruchArt = .sport
 
     /// Name der Schule, wie ihn die Lehrkräfte in Lehrerpult eingetragen haben (aus den Klassen-Dateien).
     private var schule: String? {
@@ -58,6 +59,16 @@ struct MehrView: View {
                 Text("Hausaufgaben der Lehrkräfte")
             } footer: {
                 Text("Deine Lehrkräfte legen Hausaufgaben und Probentermine im ByCS-Drive in den Ordner „Hausaufgaben \(heft.daten.klasse ?? "…")“. Die App liest sie mit deinem ByCS-Konto. Deine Häkchen, eigenen Einträge und To-dos bleiben nur auf diesem iPad.")
+            }
+
+            Section {
+                Picker("Spruch des Tages", selection: $spruchArt) {
+                    ForEach(SpruchArt.allCases) { a in Label(a.titel, systemImage: a.symbol).tag(a) }
+                }
+            } header: {
+                Text("Startseite")
+            } footer: {
+                Text("Jeden Tag erscheint ein neuer Sportlerspruch oder Witz.")
             }
 
             Section("Ferien") {
