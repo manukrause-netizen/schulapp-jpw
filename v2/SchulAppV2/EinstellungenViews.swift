@@ -62,7 +62,7 @@ struct KlassenView: View {
                 .disabled(byCS.laeuft)
                 .help("Klassen übernehmen, in die dich eine Klassenleitung eingeladen hat")
             Menu {
-                Button("Aus ByCS-Klassengruppe …", systemImage: "person.3.sequence") { ausByCS = true; bearbeiten = Klasse(name: "") }
+                Button("Aus ByCS …", systemImage: "person.3.sequence") { ausByCS = true; bearbeiten = Klasse(name: "") }
                 Button("Leere Klasse", systemImage: "plus") { ausByCS = false; bearbeiten = Klasse(name: "") }
             } label: { Label("Klasse hinzufügen", systemImage: "plus") }
         }
@@ -216,7 +216,7 @@ struct KlasseBearbeitenView: View {
                         }
                         .disabled(text.isEmpty)
                     } else {
-                        Button("Aus ByCS-Klassengruppe übernehmen …") { byCSImport = true }
+                        Button("Aus ByCS übernehmen (Klassengruppe oder einzeln) …") { byCSImport = true }
                         Button("Liste einfügen …") { einfuegen = true }
                         Button("Aus Dateien einlesen …") { dateiWaehlen = true }
                     }
@@ -229,7 +229,7 @@ struct KlasseBearbeitenView: View {
                 } footer: {
                     Text(einfuegen
                          ? "Eine Person pro Zeile oder eine Tabelle mit Kopfzeile (z. B. Nachname, Vorname, Geschlecht, Geburtsdatum, Straße, PLZ, Ort, Telefon) aus Excel kopieren."
-                         : "Namen aus einer ByCS-Klassengruppe übernehmen, einzeln eintragen oder eine Liste einfügen. Danach eine oder mehrere Dateien einlesen (Excel, PDF oder CSV): Die Spalten werden an der Kopfzeile erkannt und die Angaben den Namen in der Klasse zugeordnet, du siehst vorher eine Vorschau. Tippe auf einen Namen für Geburtsdatum, Kontakt, Adresse und Besonderheiten. Alles liegt verschlüsselt in deiner Sync-Datei.")
+                         : "Namen aus ByCS übernehmen (Klassengruppe oder einzeln gesucht), von Hand eintragen oder eine Liste einfügen. Danach eine oder mehrere Dateien einlesen (Excel, PDF oder CSV): Die Spalten werden an der Kopfzeile erkannt und die Angaben den Namen in der Klasse zugeordnet, du siehst vorher eine Vorschau. Tippe auf einen Namen für Geburtsdatum, Kontakt, Adresse und Besonderheiten. Alles liegt verschlüsselt in deiner Sync-Datei.")
                 }
             }
             .formStyle(.grouped)

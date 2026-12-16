@@ -11,6 +11,9 @@ struct ByCSKlassenImport: View {
 
     @State private var suche = ""
     @State private var gruppen: [DrivePerson] = []
+    /// Ohne Klassengruppe: einzeln gesuchte Schüler (Klassenname von Hand).
+    @State private var einzeln: [Schueler] = []
+    @State private var einzelKlasse = ""
     @State private var sucht = false
     @State private var fehler: String?
     @State private var gruppe: DrivePerson?
@@ -42,6 +45,14 @@ struct ByCSKlassenImport: View {
             .navigationTitle(gruppe?.name ?? "Klasse aus ByCS")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                if gruppe == nil && !einzeln.isEmpty {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("\(einzeln.count) übernehmen") {
+                            uebernehmen(einzelKlasse.trimmingCharacters(in: .whitespaces), einzeln)
+                            dismiss()
+                        }
+                    }
+                }
                 if let gruppe {
                     ToolbarItem(placement: .confirmationAction) {
                         let n = mitglieder.filter { !aus.contains($0.id) }
@@ -65,7 +76,7 @@ struct ByCSKlassenImport: View {
         Section {
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Klassengruppe, z. B. 7a", text: $suche)
+                TextField("Klassengruppe oder Name", text: $suche)
                     .autocorrectionDisabled()
                 if sucht { ProgressView().controlSize(.small) }
             }
@@ -73,7 +84,19 @@ struct ByCSKlassenImport: View {
             else if !suche.trimmingCharacters(in: .whitespaces).isEmpty && !sucht && gruppen.isEmpty {
                 Text("Keine Gruppe gefunden.").foregroundStyle(.secondary)
             }
-            ForEach(gruppen) { g in
+            ForEach(gruppen.filter { !$0.gruppe }) { p in
+                HStack {
+                    Image(systemName: "person.fill").foregroundStyle(.secondary)
+                    Text(p.name)
+                    Spacer()
+                    if einzeln.contains(where: { $0.bycs == p.id }) {
+                        Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
+                    } else {
+                        Button("Hinzufügen") { einzeln.append(Schueler.ausByCS(p.name, id: p.id)) }.buttonStyle(.borderless)
+                    }
+                }
+            }
+            ForEach(gruppen.filter(\.gruppe)) { g in
                 Button { Task { await laden(g) } } label: {
                     HStack {
                         Image(systemName: "person.3.fill").foregroundStyle(.secondary)
@@ -88,9 +111,23 @@ struct ByCSKlassenImport: View {
                 .disabled(laedt)
             }
         } header: {
-            Text("Klassengruppe suchen")
+            Text("In ByCS suchen")
         } footer: {
-            Text("Die App liest die Mitglieder der Gruppe aus dem ByCS-Verzeichnis (Anmeldung wie im Modul ByCS-Drive). Übernommen werden nur die Namen. Geburtsdatum, Adresse, Religion usw. liest du danach mit „Aus Dateien einlesen …“ ein.")
+            Text("Gibt es eine Klassengruppe, übernimmst du alle Mitglieder auf einmal. Sonst Schüler einzeln nach Namen suchen und hinzufügen. Übernommen werden nur die Namen (Anmeldung wie im Modul ByCS-Drive). Geburtsdatum, Adresse, Religion usw. liest du danach mit „Aus Dateien einlesen …“ ein.")
+        }
+        if !einzeln.isEmpty {
+            Section("Ausgewählt (\(einzeln.count))") {
+                TextField("Name der Klasse, z. B. 7a", text: $einzelKlasse)
+                ForEach(SchuelerImport.sortiert(einzeln)) { s in
+                    HStack(spacing: 10) {
+                        Button { einzeln.removeAll { $0.id == s.id } } label: {
+                            Image(systemName: "minus.circle.fill").foregroundStyle(Palette.terrakotta)
+                        }
+                        .buttonStyle(.borderless)
+                        Text(s.name)
+                    }
+                }
+            }
         }
     }
 
@@ -120,7 +157,7 @@ struct ByCSKlassenImport: View {
         sucht = true
         defer { sucht = false }
         do {
-            let r = try await DriveAPI.suche(t).filter(\.gruppe)
+            let r = try await DriveAPI.suche(t)
             guard !Task.isCancelled else { return }
             gruppen = r
             fehler = nil
