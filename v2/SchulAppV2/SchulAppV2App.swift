@@ -138,6 +138,9 @@ struct RootView: View {
     @ObservedObject private var mail = MailBrowser.shared
     @State private var selection: Item? = .heute
     @State private var anpassen = false
+    /// Modulleiste eingeblendet (nur iPad und Mac, über das App-Symbol oben links).
+    @State private var leisteOffen = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Module in der gewählten Reihenfolge, ohne ausgeblendete.
     private var module: [Item] {
@@ -182,12 +185,30 @@ struct RootView: View {
         }
     }
 
-    /// Schwebendes Dock links (iPad und Mac).
+    /// iPad und Mac: Module im Vollbild. Die Modulleiste schwebt erst ein, wenn man oben links
+    /// auf das Lehrerpult-Symbol tippt, und verschwindet nach der Auswahl wieder.
     private var dockLayout: some View {
-        HStack(spacing: 0) {
-            ModulDock(module: module, selection: $selection, ungelesen: mail.ungelesen ?? 0)
-            detail(inline: true)
+        ZStack(alignment: .leading) {
+            detail(vollbild: true)
+                .environment(\.modulleisteZeigen) { leisteOffen.toggle() }
+            if leisteOffen {
+                Color.black.opacity(0.16)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { leisteOffen = false }
+                    .accessibilityLabel("Modulleiste schließen")
+                    .accessibilityAddTraits(.isButton)
+                    .transition(.opacity)
+                ModulDock(module: module,
+                          selection: Binding(get: { selection }, set: { selection = $0; leisteOffen = false }),
+                          ungelesen: mail.ungelesen ?? 0)
+                    .shadow(color: .black.opacity(0.14), radius: 24, x: 4, y: 8)
+                    .transition(reduceMotion ? .opacity : .move(edge: .leading).combined(with: .opacity))
+                    // Esc schließt die Leiste wieder.
+                    .background { Button("") { leisteOffen = false }.keyboardShortcut(.cancelAction).opacity(0) }
+            }
         }
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.3), value: leisteOffen)
         .background(Palette.grund.ignoresSafeArea())
     }
 
@@ -218,11 +239,16 @@ struct RootView: View {
                     .overlay(alignment: .top) { Divider() }
             }
         } detail: {
-            detail(inline: false)
+            detail(vollbild: false)
         }
     }
 
-    private func detail(inline: Bool) -> some View {
+    /// Module mit eigener Vollbild-Oberfläche (Web, Tafel) behalten die kleine Titelleiste.
+    private var kleineTitelleiste: Bool {
+        [.tafel, .drive, .mail].contains(selection ?? .heute)
+    }
+
+    private func detail(vollbild: Bool) -> some View {
         NavigationStack {
             Group {
             switch selection ?? .heute {
@@ -248,11 +274,44 @@ struct RootView: View {
             }
             }
             .environment(\.modulOeffnen) { selection = $0 }
+            .toolbar {
+                if vollbild {
+                    // Lehrerpult-Symbol oben links: blendet die Modulleiste ein.
+                    ToolbarItem(placement: .navigation) { ModulleisteKnopf() }
+                }
+            }
             #if os(iOS)
-            // Kleine Titelleiste statt großer: weniger Leerraum oben.
-            .navigationBarTitleDisplayMode(inline ? .inline : .automatic)
+            // Großer Titel wie in Apples Apps; Tafel, Drive und Mail behalten die kleine Leiste.
+            .navigationBarTitleDisplayMode(vollbild && !kleineTitelleiste ? .large : (vollbild ? .inline : .automatic))
             #endif
         }
+    }
+}
+
+/// Lehrerpult-Symbol oben links in jedem Modul: öffnet die Modulleiste.
+/// Ein Punkt am Symbol zeigt ungelesene Dienstmails.
+struct ModulleisteKnopf: View {
+    var groesse: CGFloat = 30
+    @Environment(\.modulleisteZeigen) private var zeigen
+    @ObservedObject private var mail = MailBrowser.shared
+
+    var body: some View {
+        Button(action: zeigen) {
+            AppSymbol(groesse: groesse)
+                .overlay(alignment: .topTrailing) {
+                    if (mail.ungelesen ?? 0) > 0 {
+                        Circle().fill(Palette.terrakotta)
+                            .frame(width: 10, height: 10)
+                            .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+                            .offset(x: 3, y: -3)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut("0", modifiers: .command)
+        .help("Module zeigen (⌘0)")
+        .accessibilityLabel("Module zeigen")
     }
 }
 
@@ -471,7 +530,16 @@ struct ModulOeffnenKey: EnvironmentKey {
     static let defaultValue: (RootView.Item) -> Void = { _ in }
 }
 
+/// Blendet die Modulleiste ein bzw. aus (iPad und Mac).
+struct ModulleisteZeigenKey: EnvironmentKey {
+    static let defaultValue: () -> Void = {}
+}
+
 extension EnvironmentValues {
+    var modulleisteZeigen: () -> Void {
+        get { self[ModulleisteZeigenKey.self] }
+        set { self[ModulleisteZeigenKey.self] = newValue }
+    }
     var modulOeffnen: (RootView.Item) -> Void {
         get { self[ModulOeffnenKey.self] }
         set { self[ModulOeffnenKey.self] = newValue }

@@ -59,9 +59,12 @@ struct HeuteView: View {
 
     /// Große Begrüßung statt Leiste oben.
     private var kopf: some View {
-        HStack(alignment: .center, spacing: 14) {
-            AppSymbol(groesse: 56)
-            kopfText
+        // Klare Ordnung wie in Apples Apps: Symbol oben, darunter großer Titel und eine graue Zeile.
+        HStack(alignment: .top, spacing: 14) {
+            VStack(alignment: .leading, spacing: 14) {
+                AppSymbol(groesse: 44)
+                kopfText
+            }
             Spacer(minLength: 8)
             // Einstellungen nur als kleiner Knopf, keine eigene Kachel.
             Button { oeffnen(.mehr) } label: {
@@ -76,12 +79,11 @@ struct HeuteView: View {
 
     private var kopfText: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(begruessung).font(.system(size: 38, weight: .heavy))
+            Text(begruessung).font(.largeTitle.bold())
             Text([Date().formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "de_DE"))),
                   heft.daten.klasse.map { "Klasse \($0)" }].compactMap { $0 }.joined(separator: " · "))
-                .font(.title3).foregroundStyle(.secondary)
+                .font(.subheadline).foregroundStyle(.secondary)
         }
-        .padding(.top, 8)
     }
 
     private var begruessung: String {
@@ -101,14 +103,19 @@ struct HeuteView: View {
             HStack(alignment: .center) {
                 GrosseZahl(wert: "\(offen)", einheit: "offen bis \(Tag.relativ(naechsterSchultag))")
                 Spacer(minLength: 8)
-                if !alle.isEmpty { Ring(anteil: Double(fertig) / Double(alle.count), text: "\(fertig)/\(alle.count)") }
+                if !alle.isEmpty {
+                    Text("\(fertig) von \(alle.count) erledigt")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(Capsule().fill(Color.accentColor.opacity(0.12)))
+                }
             }
             if alle.isEmpty {
                 Text("Nichts auf 🎉").foregroundStyle(.secondary)
             } else {
                 VStack(spacing: 0) {
                     ForEach(alle) { z in
-                        Divider()
                         HStack(spacing: 8) {
                             Haken(an: z.erledigt) { withAnimation { heft.umschalten(z) } }
                             FachMarke(fach: z.fach)
@@ -117,21 +124,24 @@ struct HeuteView: View {
                                 .foregroundStyle(z.erledigt ? .secondary : .primary)
                                 .lineLimit(2)
                             Spacer(minLength: 0)
+                            Text(Tag.relativ(z.faellig)).font(.caption).foregroundStyle(.secondary)
                         }
+                        .padding(.vertical, 6)
                     }
                 }
             }
             if !danach.isEmpty {
                 Text(danach.count == 1 ? "danach noch 1 Hausaufgabe" : "danach noch \(danach.count) Hausaufgaben")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(.secondary)
             }
+            Spacer(minLength: 0)
             HStack {
-                Spacer()
                 Button { neueHA = EigeneHausaufgabe(fach: "Deutsch", text: "", faellig: naechsterSchultag) } label: {
                     Label("Eigene Hausaufgabe", systemImage: "plus").font(.callout.weight(.semibold))
                 }
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.capsule)
+                Spacer()
             }
         }
     }
@@ -144,9 +154,10 @@ struct HeuteView: View {
                 GrosseZahl(wert: n == 0 ? "Heute" : "\(n)", einheit: n == 0 ? "" : (n == 1 ? "Tag" : "Tage"))
                 Text([p.fach, p.thema].filter { !$0.isEmpty }.joined(separator: ": "))
                     .font(.headline).lineLimit(2)
-                Text(Tag.lang(p.datum)).font(.callout).foregroundStyle(.secondary)
+                Text(Tag.lang(p.datum)).font(.subheadline).foregroundStyle(.secondary)
                 if let q = heft.kommendeProben.dropFirst().first {
-                    Text("danach: \(q.fach) · \(Tag.kurz(q.datum))").font(.callout).foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    Text("danach: \(q.fach) · \(Tag.kurz(q.datum))").font(.footnote).foregroundStyle(.secondary)
                 }
             } else {
                 GrosseZahl(wert: "–", einheit: "")
@@ -226,24 +237,24 @@ struct Kachel<Inhalt: View>: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 Image(systemName: symbol)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Palette.symbolWeiss)
-                    .frame(width: 34, height: 34)
-                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(farbe)
+                    .frame(width: 28, height: 28)
+                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(farbe)
                         .environment(\.colorScheme, .light))
-                Text(titel).font(.title3.weight(.bold))
+                Text(titel).font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 if ziel != nil {
-                    Image(systemName: "chevron.right").font(.headline).foregroundStyle(.tertiary)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                 }
             }
             inhalt
         }
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
-        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .onTapGesture { if let ziel { oeffnen(ziel) } }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(ziel != nil ? .isButton : [])
@@ -256,9 +267,9 @@ struct GrosseZahl: View {
     let einheit: String
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(wert).font(.system(size: 52, weight: .heavy, design: .rounded))
+            Text(wert).font(.system(size: 34, weight: .bold, design: .rounded))
                 .lineLimit(1).minimumScaleFactor(0.6)
-            if !einheit.isEmpty { Text(einheit).font(.title3).foregroundStyle(.secondary) }
+            if !einheit.isEmpty { Text(einheit).font(.subheadline).foregroundStyle(.secondary) }
         }
     }
 }

@@ -14,9 +14,32 @@ struct HausaufgabenView: View {
             : heft.hausaufgaben.filter { !$0.erledigt && $0.faellig >= heute }
     }
 
-    private var gruppen: [(tag: Date, eintraege: [HAZeile])] {
-        let g = Dictionary(grouping: liste) { $0.faellig }.map { ($0.key, $0.value) }
-        return erledigteZeigen ? g.sorted { $0.0 > $1.0 } : g.sorted { $0.0 < $1.0 }
+    /// Offen: diese Woche je Tag („Heute“, „Morgen“, „Freitag, 18. Dezember“), danach je Woche.
+    /// Erledigt: je Tag, neueste zuerst.
+    private var gruppen: [(titel: String, sortierung: Date, mitDatum: Bool, eintraege: [HAZeile])] {
+        let heute = Tag.start(Date())
+        let wochenEnde = Tag.plus(heute, 7 - Tag.wochentag(heute))   // Sonntag dieser Woche
+        func gruppe(_ z: HAZeile) -> (String, Date, Bool) {
+            let d = z.faellig
+            if erledigteZeigen || d <= wochenEnde { return (Self.tagTitel(d), d, false) }
+            let woche = (Tag.tage(bis: d) - Tag.tage(bis: wochenEnde) - 1) / 7
+            let beginn = Tag.plus(wochenEnde, 1 + 7 * woche)
+            return (woche == 0 ? "Nächste Woche" : woche == 1 ? "Übernächste Woche" : "Später", woche >= 2 ? Tag.plus(wochenEnde, 15) : beginn, true)
+        }
+        var reihen: [String: (Date, Bool, [HAZeile])] = [:]
+        for z in liste {
+            let (t, s, m) = gruppe(z)
+            reihen[t, default: (s, m, [])].2.append(z)
+        }
+        let g = reihen.map { (titel: $0.key, sortierung: $0.value.0, mitDatum: $0.value.1,
+                              eintraege: $0.value.2.sorted { $0.faellig < $1.faellig }) }
+        return erledigteZeigen ? g.sorted { $0.sortierung > $1.sortierung } : g.sorted { $0.sortierung < $1.sortierung }
+    }
+
+    static func tagTitel(_ d: Date) -> String {
+        let r = Tag.relativ(d)
+        if r == "heute" || r == "morgen" || r == "gestern" { return r.prefix(1).uppercased() + r.dropFirst() }
+        return d.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "de_DE")))
     }
 
     var body: some View {
@@ -36,10 +59,10 @@ struct HausaufgabenView: View {
                                                          : "Deine Lehrkräfte tragen Hausaufgaben ein. Eigene trägst du mit + ein."))
                     .listRowBackground(Color.clear)
             }
-            ForEach(gruppen, id: \.tag) { g in
-                Section(ueberschrift(g.tag)) {
+            ForEach(gruppen, id: \.titel) { g in
+                Section {
                     ForEach(g.eintraege) { z in
-                        HAZeileView(z: z)
+                        HAZeileView(z: z, mitDatum: g.mitDatum)
                             .listRowInsets(EdgeInsets())
                             .contentShape(Rectangle())
                             .onTapGesture { if let h = heft.eigeneHA(z) { bearbeiten = h } }
@@ -49,10 +72,18 @@ struct HausaufgabenView: View {
                                 }
                             }
                     }
+                } header: {
+                    // Abschnittstitel als klare zweite Ebene unter dem großen Titel.
+                    Text(g.titel)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .textCase(nil)
+                        .padding(.leading, -4)
                 }
             }
         }
         .listStyle(.insetGrouped)
+        .modifier(Untertitel(text: untertitel))
         .refreshable { await abrufen() }
         .navigationTitle("Hausaufgaben")
         .toolbar {
@@ -67,9 +98,10 @@ struct HausaufgabenView: View {
         }
     }
 
-    private func ueberschrift(_ d: Date) -> String {
-        let r = Tag.relativ(d)
-        return r == Tag.kurz(d) ? "fällig \(Tag.lang(d))" : "fällig \(r), \(Tag.kurz(d))"
+    private var untertitel: String {
+        let offen = heft.hausaufgaben.filter { !$0.erledigt && $0.faellig >= Tag.start(Date()) }
+        guard let n = offen.map(\.faellig).min() else { return "nichts offen" }
+        return "\(offen.count) offen · nächste \(Tag.relativ(n))"
     }
 }
 
@@ -84,9 +116,6 @@ struct HAZeileView: View {
             Haken(an: z.erledigt) { withAnimation { heft.umschalten(z) } }
             FachMarke(fach: z.fach).padding(.top, 8)
             VStack(alignment: .leading, spacing: 3) {
-                if mitDatum {
-                    Text("bis \(Tag.relativ(z.faellig))").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                }
                 Text(z.text)
                     .strikethrough(z.erledigt)
                     .foregroundStyle(z.erledigt ? .secondary : .primary)
@@ -96,6 +125,7 @@ struct HAZeileView: View {
                 }
                 HStack(spacing: 6) {
                     Text(z.fach)
+                    if mitDatum { Text("· \(Tag.kurz(z.faellig))") }
                     if z.eigen { Text("· eigene") }
                     else if !z.lehrkraft.isEmpty { Text("· \(z.lehrkraft)") }
                 }
@@ -148,5 +178,17 @@ struct EigeneHABearbeiten: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+/// Graue Kontextzeile unter dem großen Titel (ab iOS 26), sonst nichts.
+struct Untertitel: ViewModifier {
+    let text: String
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.navigationSubtitle(text)
+        } else {
+            content
+        }
     }
 }

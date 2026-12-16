@@ -6,23 +6,54 @@ struct ProbenView: View {
     @State private var bearbeiten: EigeneProbe?
     @State private var neu = false
 
+    /// Gruppen wie im Kalender: diese Woche, nächste Woche, später, nach den Ferien.
+    private var gruppen: [(titel: String, proben: [ProbenZeile])] {
+        let heute = Tag.start(Date())
+        let wochenEnde = Tag.plus(heute, 7 - Tag.wochentag(heute))
+        let ferien = Schuljahr.naechsteFerien(ab: heute)
+        func titel(_ p: ProbenZeile) -> String {
+            if p.datum <= wochenEnde { return "Diese Woche" }
+            if let f = ferien, f.von > heute, p.datum > f.bis { return "Nach den \(f.name)" }
+            if p.datum <= Tag.plus(wochenEnde, 7) { return "Nächste Woche" }
+            return "Später"
+        }
+        var ergebnis: [(titel: String, proben: [ProbenZeile])] = []
+        for p in heft.kommendeProben.sorted(by: { $0.datum < $1.datum }) {
+            let t = titel(p)
+            if let i = ergebnis.firstIndex(where: { $0.titel == t }) { ergebnis[i].proben.append(p) }
+            else { ergebnis.append((t, [p])) }
+        }
+        return ergebnis
+    }
+
+    private var untertitel: String {
+        guard let n = heft.kommendeProben.map(\.datum).min() else { return "keine angekündigt" }
+        return "\(heft.kommendeProben.count) angekündigt · nächste \(Tag.relativ(n))"
+    }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                if heft.kommendeProben.isEmpty {
-                    ContentUnavailableView("Keine Proben angekündigt", systemImage: "doc.text",
-                                           description: Text("Probentermine deiner Klasse erscheinen hier automatisch. Eigene trägst du mit + ein."))
-                        .padding(.top, 40)
-                }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 12)], spacing: 12) {
-                    ForEach(heft.kommendeProben) { p in kachel(p) }
+        List {
+            if heft.kommendeProben.isEmpty {
+                ContentUnavailableView("Keine Proben angekündigt", systemImage: "doc.text",
+                                       description: Text("Probentermine deiner Klasse erscheinen hier automatisch. Eigene trägst du mit + ein."))
+                    .listRowBackground(Color.clear)
+            }
+            ForEach(gruppen, id: \.titel) { g in
+                Section {
+                    ForEach(g.proben) { p in zeile(p) }
+                } header: {
+                    Text(g.titel)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .textCase(nil)
+                        .padding(.leading, -4)
                 }
             }
-            .padding()
         }
-        .background(Color(.systemGroupedBackground))
+        .listStyle(.insetGrouped)
         .refreshable { await abrufen() }
         .navigationTitle("Proben")
+        .modifier(Untertitel(text: untertitel))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { neu = true } label: { Label("Eigener Probentermin", systemImage: "plus") }
@@ -35,30 +66,34 @@ struct ProbenView: View {
         }
     }
 
-    private func kachel(_ p: ProbenZeile) -> some View {
+    /// Eine Zeile: Datumsfeld in Fachfarbe, „Fach · Thema“, Hinweis grau, rechts der Abstand in Tagen.
+    private func zeile(_ p: ProbenZeile) -> some View {
         let n = Tag.tage(bis: p.datum)
-        return HStack(alignment: .top, spacing: 12) {
+        return HStack(spacing: 12) {
             VStack(spacing: 0) {
-                Text(p.datum.formatted(.dateTime.day())).font(.title2.bold())
-                Text(p.datum.formatted(.dateTime.month(.abbreviated).locale(Locale(identifier: "de_DE")))).font(.caption)
+                Text(p.datum.formatted(.dateTime.day())).font(.headline)
+                Text(p.datum.formatted(.dateTime.month(.abbreviated).locale(Locale(identifier: "de_DE"))).uppercased())
+                    .font(.system(size: 9, weight: .semibold))
             }
             .foregroundStyle(.white)
-            .frame(width: 56, height: 56)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Faecher.farbe(p.fach)))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(p.fach).font(.headline)
-                if !p.thema.isEmpty { Text(p.thema).fixedSize(horizontal: false, vertical: true) }
-                if !p.hinweis.isEmpty { Text(p.hinweis).font(.callout).foregroundStyle(.secondary) }
-                Text(n == 0 ? "heute" : n == 1 ? "morgen" : "in \(n) Tagen · \(Tag.kurz(p.datum))")
-                    .font(.caption.weight(n <= 3 ? .semibold : .regular))
-                    .foregroundStyle(n <= 3 ? Palette.ocker : Color.secondary)
-                if p.eigen { Text("eigener Eintrag").font(.caption).foregroundStyle(.secondary) }
+            .frame(width: 44, height: 44)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Faecher.farbe(p.fach)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text([p.fach, p.thema].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.body.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                let zusatz = [p.hinweis, p.eigen ? "eigener Eintrag" : ""].filter { !$0.isEmpty }.joined(separator: " · ")
+                if !zusatz.isEmpty { Text(zusatz).font(.footnote).foregroundStyle(.secondary) }
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: 8)
+            Text(n == 0 ? "heute" : n == 1 ? "morgen" : "in \(n) Tagen")
+                .font(.subheadline.weight(n <= 3 ? .semibold : .regular))
+                .foregroundStyle(n <= 3 ? Palette.ocker : Color.secondary)
+            if p.eigen {
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+        .padding(.vertical, 4)
         .contentShape(Rectangle())
         .onTapGesture { if let e = heft.eigeneProbe(p) { bearbeiten = e } }
     }

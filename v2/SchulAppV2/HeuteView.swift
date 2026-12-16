@@ -6,6 +6,9 @@ struct HeuteView: View {
     @EnvironmentObject private var store: SyncStore
     @EnvironmentObject private var abo: KalenderAbo
     @Environment(\.modulOeffnen) private var modulOeffnen
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
     @State private var neuesTodo = ""
     /// Gerade abgehakte To-dos bleiben kurz sichtbar und verschwinden dann.
     @State private var geradeErledigt: Set<UUID> = []
@@ -251,6 +254,12 @@ struct HeuteView: View {
     private var kopfzeile: some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 2) {
+                #if os(iOS)
+                // Titelleiste ist auf „Heute“ ausgeblendet: Lehrerpult-Symbol für die Modulleiste hier oben.
+                if sizeClass == .regular {
+                    ModulleisteKnopf(groesse: 40).padding(.bottom, 12)
+                }
+                #endif
                 Text(jetzt.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Self.de)).uppercased())
                     .font(.subheadline.weight(.semibold))
                     .tracking(0.3)
@@ -598,7 +607,7 @@ struct Karte<Inhalt: View>: View {
         .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(Palette.kachel)
                 .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
         )

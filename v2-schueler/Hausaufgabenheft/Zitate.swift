@@ -151,21 +151,21 @@ struct ZitatKachel: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     Image(systemName: "quote.opening")
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Palette.symbolWeiss)
-                        .frame(width: 34, height: 34)
-                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Palette.altrosa)
+                        .frame(width: 28, height: 28)
+                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Palette.altrosa)
                             .environment(\.colorScheme, .light))
-                    Text("Spruch des Moments").font(.title3.weight(.bold))
+                    Text("Spruch").font(.headline)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     Text("„\(z.text)“")
-                        .font(.title3.weight(.semibold))
+                        .font(.body.weight(.semibold))
                         .fixedSize(horizontal: false, vertical: true)
                     if let von = z.von {
-                        Text("– \(von)").font(.callout).foregroundStyle(.secondary)
+                        Text(von).font(.footnote).foregroundStyle(.secondary)
                     }
                 }
                 .id(z)
@@ -175,8 +175,8 @@ struct ZitatKachel: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
-        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .onTapGesture { versatz += 1 }
         .accessibilityHint("Tippen zeigt den nächsten Spruch")
     }
