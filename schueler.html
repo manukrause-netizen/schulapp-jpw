@@ -308,7 +308,8 @@ function renderMehr(){
   return `${topBar()}<h1>Mehr</h1>
   <section class="card" style="text-align:center;margin-top:14px"><div style="font-size:19px;font-weight:600;margin-bottom:6px">Klassen-Feed einrichten</div>
     <div class="s" style="font-size:16px;margin-bottom:14px">Scanne den QR-Code deiner Klassenlehrkraft.</div>
-    <button class="btn primary wide" data-act="scan"><svg><use href="#i-qr"/></svg>QR-Code scannen</button></section>`}
+    <button class="btn primary wide" data-act="scan"><svg><use href="#i-qr"/></svg>QR-Code scannen</button></section>
+  <p style="text-align:center;margin:22px 0 0;font-size:14px"><a href="impressum.html" target="_blank" rel="noopener" style="color:inherit;opacity:.6;display:inline-block;padding:10px">Impressum &amp; Datenschutz</a></p>`}
 
 function render(){if(!S.klasse){renderWelcome();return}
   document.getElementById('tabbar').classList.remove('hide');

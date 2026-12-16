@@ -49,9 +49,13 @@ Datenmodell: `Model.swift` (`SyncDocument`, `Klasse`, `Hausaufgabe`, `Probe`). N
 
 ## Bauen
 
-`v2/SchulAppV2.xcodeproj` in Xcode 16 oder neuer öffnen, Team unter *Signing & Capabilities* wählen, Ziel „My Mac“ oder ein iPad wählen und starten. Die App heißt „SchulApp 2“ (Bundle-ID `de.jpwtheres.schulapp.v2`) und lässt sich neben Version 1 installieren.
+`v2/SchulAppV2.xcodeproj` in Xcode 16 oder neuer öffnen, Team unter *Signing & Capabilities* wählen, Ziel „My Mac“ oder ein iPad wählen und starten. Die App heißt „Lehrerpult“ (Bundle-ID `de.jpwtheres.schulapp.v2`) und lässt sich neben Version 1 installieren. Die Team-ID nur lokal eintragen, nie committen.
 
 Das Projekt nutzt synchronisierte Ordner: Neue Swift-Dateien im Ordner `SchulAppV2/` gehören automatisch zur App, ein Generator-Skript ist nicht nötig.
+
+## Impressum und Datenschutz
+
+`Impressum.swift`: Einstellungen → **Impressum & Datenschutz** (Anbieter, Kontakt, Haftungs- und Datenschutzhinweis). Gleicher Inhalt wie `impressum.html` im Hauptordner und `v2-schueler/Hausaufgabenheft/Impressum.swift`; bei Änderungen alle drei anpassen. Copyright auf Exporten: `Copyright.swift`.
 
 ## Verschlüsselung
 

@@ -4034,7 +4034,8 @@ function openSheet(mode,type){
       <div class="field"><label>Austeiltool</label><button class="xpbtn" data-act="austeilen"><span class="xpk">${window.SCHULAPP_NATIVE?'in der App eingebaut':window.AUST&&AUST.done()?'eingerichtet':'nicht eingerichtet'}</span><span>Lesezeichen für ByCS-Drive einrichten</span><svg><use href="#i-right"/></svg></button></div>
       <div class="field"><label>Module</label><button class="xpbtn" data-act="mods"><span class="xpk">${MODULES.filter(modOn).length}/${MODULES.length}</span><span>Module anordnen</span><svg><use href="#i-right"/></svg></button></div>
       <button class="link" data-act="reset" style="color:var(--red);padding-left:0">Alle Daten auf diesem Gerät löschen</button>
-      <button class="eggver" data-act="egg-ver" aria-label="Versionsnummer">SchulApp JPW · Version 2026.12</button>`;
+      <button class="eggver" data-act="egg-ver" aria-label="Versionsnummer">SchulApp JPW · Version 2026.12</button>
+      <a class="eggver" style="cursor:pointer;margin-top:0;width:max-content;text-decoration:none" target="_blank" rel="noopener" href="${/^https?:$/.test(location.protocol)?'impressum.html':'https://manukrause-netizen.github.io/schulapp-jpw/impressum.html'}">Impressum &amp; Datenschutz</a>`;
     document.getElementById('sheetSave').textContent='Fertig';
   }
   document.getElementById('scrim').classList.add('open');

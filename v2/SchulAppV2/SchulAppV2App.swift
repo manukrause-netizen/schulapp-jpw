@@ -511,7 +511,9 @@ struct EinstellungenUebersicht: View {
             NavigationLink { SchulEinstellungenView() } label: { Label("Schule", systemImage: "building.columns") }
             NavigationLink { SyncEinstellungenView() } label: { Label("Sync", systemImage: "arrow.triangle.2.circlepath.icloud") }
             Button(action: eigenschaften) { Label("Eigenschaften", systemImage: "slider.horizontal.3") }
-            Section {} footer: {
+            Section {
+                NavigationLink { ImpressumView() } label: { Label("Impressum & Datenschutz", systemImage: "info.circle") }
+            } footer: {
                 Text(Copyright.text).frame(maxWidth: .infinity).padding(.top, 24)
             }
         }

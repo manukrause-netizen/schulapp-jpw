@@ -77,8 +77,10 @@ struct MehrView: View {
                 }
             }
 
-            Section {} footer: {
-                Text("© Schülerheft · M. Krause").frame(maxWidth: .infinity).padding(.top, 24)
+            Section {
+                NavigationLink { ImpressumView() } label: { Label("Impressum & Datenschutz", systemImage: "info.circle") }
+            } footer: {
+                Text(Impressum.copyright).frame(maxWidth: .infinity).padding(.top, 24)
             }
         }
         .navigationTitle("Einstellungen")
