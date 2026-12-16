@@ -472,7 +472,7 @@ struct NotenVerwaltungView: View {
     private let kopfH: CGFloat = 66
     private let zeileH: CGFloat = 56
     private let fussH: CGFloat = 40
-    private let balkenBreite: CGFloat = 300
+    private let balkenBreite: CGFloat = 240   // wie die Schülerliste der Zeugniserstellung (ListeMitDetail)
 
     /// Wie in der Zeugniserstellung: die Schüler links in einem eigenen Balken (weiße Liste auf grauem Grund),
     /// rechts daneben die Noten. Beide Seiten scrollen gemeinsam nach unten, die Noten zusätzlich zur Seite.
