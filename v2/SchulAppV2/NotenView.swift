@@ -33,7 +33,7 @@ struct NotenModulView: View {
             }
         }
         .navigationTitle("Noten")
-        .bereichsWahl {
+        .bereichsWahl(titel: "Noten") {
             Picker("Bereich", selection: $teil) {
                 ForEach(Teil.allCases) { Text($0.rawValue).tag($0) }
             }
@@ -351,6 +351,7 @@ struct NotenVerwaltungView: View {
             let t = NotenTabelle(store: store, klasse: k, fach: f)
             VStack(alignment: .leading, spacing: 0) {
                 kopfzeile(k, f, t)
+                Divider()
                 if f == Self.uebersicht {
                     uebersichtTabelle(NotenUebersicht(store: store, klasse: k))
                 } else if f.isEmpty {
@@ -365,7 +366,6 @@ struct NotenVerwaltungView: View {
                     tabelle(t)
                 }
             }
-            .toolbar { ToolbarItem { menue(t) } }
             .sheet(item: $bearbeiten) { nw in NachweisBearbeiten(nw: nw, istNeu: istNeu) }
             .sheet(item: $einzel) { s in EinzelnotenView(klasse: k.id, fach: f, schueler: s) }
             .quickLookPreview($vorschau)
@@ -380,30 +380,17 @@ struct NotenVerwaltungView: View {
         }
     }
 
-    /// Graue Kontextzeile: was gerade zu sehen ist.
-    private func kontext(_ k: Klasse, _ f: String, _ t: NotenTabelle) -> String {
-        if f == Self.uebersicht { return "Klasse \(k.name) · alle Fächer" }
-        if f.isEmpty { return "Klasse \(k.name)" }
-        let n = t.nachweise.count
-        return "Klasse \(k.name) · \(f) · \(n == 1 ? "1 Leistungsnachweis" : "\(n) Leistungsnachweise")"
-    }
-
     private func kopfzeile(_ k: Klasse, _ f: String, _ t: NotenTabelle) -> some View {
         let unterrichtet = store.notenFaecher(klasse: k.id)
+        // Aufbau wie bei der Zeugniserstellung: Auswahl links, „Mehr“ rechts.
         return HStack(alignment: .center, spacing: 12) {
-            Text(kontext(k, f, t))
-                .font(.subheadline).foregroundStyle(.secondary)
-                .lineLimit(1)
-            Spacer(minLength: 8)
             // Bricht bei wenig Platz um (iPad hochkant), statt dass Auswahl und Knopf übereinander laufen.
-            FlussLayout(abstand: 10) {
+            FlussLayout(abstand: 12) {
                 Picker("Klasse", selection: Binding(get: { k.id.uuidString },
                                                     set: { klasseID = $0; fachWahl = "" })) {
                     ForEach(klassen) { Text($0.name).tag($0.id.uuidString) }
                 }
                 .pickerStyle(.menu).fixedSize()
-                .padding(.horizontal, 4)
-                .background(Capsule().fill(Color.primary.opacity(0.06)))
                 Picker("Fach", selection: Binding(get: { f }, set: { fachWahl = $0 })) {
                     if f.isEmpty { Text("Bitte wählen").tag("") }
                     Text(Self.uebersicht).tag(Self.uebersicht)
@@ -415,19 +402,16 @@ struct NotenVerwaltungView: View {
                     }
                 }
                 .pickerStyle(.menu).fixedSize()
-                .padding(.horizontal, 4)
-                .background(Capsule().fill(Color.primary.opacity(0.06)))
                 Button {
                     istNeu = true
                     bearbeiten = Leistungsnachweis(klasse: k.id, fach: f, art: .probe, datum: Tag.start(Date()))
                 } label: { Label("Leistungsnachweis", systemImage: "plus") }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
                     .disabled(f.isEmpty || f == Self.uebersicht || (k.schueler ?? []).isEmpty)
             }
-            .fixedSize()
+            Spacer(minLength: 8)
+            menue(t).fixedSize()
         }
-        .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 12)
+        .padding(.horizontal).padding(.vertical, 10)
     }
 
     private func menue(_ t: NotenTabelle) -> some View {
@@ -527,7 +511,7 @@ struct NotenVerwaltungView: View {
                                     .frame(width: 64)
                             }
                             .padding(.vertical, 5)
-                            .overlay(alignment: .bottom) { Rectangle().fill(Color.primary.opacity(0.05)).frame(height: 1) }
+                            .background(i % 2 == 1 ? Color.secondary.opacity(0.05) : Color.clear)
                         }
                         Divider().gridCellUnsizedAxes(.horizontal)
                         GridRow {
@@ -633,7 +617,7 @@ struct NotenVerwaltungView: View {
                         .frame(width: 60)
                 }
                 .padding(.vertical, 5)
-                .overlay(alignment: .bottom) { Rectangle().fill(Color.primary.opacity(0.05)).frame(height: 1) }
+                .background(i % 2 == 1 ? Color.secondary.opacity(0.05) : Color.clear)
             }
             Divider().gridCellUnsizedAxes(.horizontal)
             GridRow {

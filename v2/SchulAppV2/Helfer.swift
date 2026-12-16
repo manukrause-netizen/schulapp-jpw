@@ -323,17 +323,24 @@ struct SeitlichVerschiebbar<Inhalt: View>: View {
 extension View {
     /// Bereichswahl als Segment: am Mac in der Titelleiste, am iPad als eigene Leiste unter der Navigationsleiste,
     /// damit sie sich nicht mit Titel und Knöpfen überlagert.
-    @ViewBuilder func bereichsWahl<P: View>(@ViewBuilder _ picker: () -> P) -> some View {
+    /// `titel`: am iPad als großer Titel direkt über dem Segment (die Navigationsleiste zeigt dann keinen eigenen Titel,
+    /// sonst bliebe über dem Segment eine leere Fläche).
+    @ViewBuilder func bereichsWahl<P: View>(titel: String? = nil, @ViewBuilder _ picker: () -> P) -> some View {
         #if os(macOS)
         self.toolbar { ToolbarItem(placement: .principal) { picker().fixedSize() } }
         #else
-        // Unter dem großen Titel, linksbündig, ohne eigene Leiste und Trennlinie.
-        self.safeAreaInset(edge: .top, spacing: 0) {
-            picker().frame(maxWidth: 520)
+        self
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { if titel != nil { ToolbarItem(placement: .principal) { Text("") } } }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: 10) {
+                    if let titel { Text(titel).font(.largeTitle.bold()) }
+                    picker().frame(maxWidth: 520)
+                }
                 .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(.background)
-        }
+            }
         #endif
     }
 }
