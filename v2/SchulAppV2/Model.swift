@@ -418,6 +418,26 @@ struct PlanStunde: SyncRecord {
     var alleFaecher: [String] { [fach] + (weitereFaecher ?? []) }
 }
 
+/// Eine Stunde im Klassenstundenplan (Stundenplan der Schüler einer Klasse, alle Fächer und Lehrkräfte).
+/// Wird über die Klassendatei im ByCS-Drive an das Schülerheft übertragen. Keine Schülerdaten.
+struct KlassenStunde: SyncRecord {
+    var id = UUID()
+    var klasse: UUID
+    /// Mo = 1 … Fr = 5
+    var wochentag: Int
+    /// 0 = 1. Stunde
+    var stunde: Int
+    var fach: String
+    var weitereFaecher: [String]? = nil
+    /// Name der Lehrkraft, wie er im Schülerheft stehen soll (z. B. „Hr. Krause“).
+    var lehrkraft: String = ""
+    var raum: String = ""
+    var geaendert = Date()
+    var geloescht = false
+
+    var alleFaecher: [String] { [fach] + (weitereFaecher ?? []) }
+}
+
 /// Eigener Termin im Kalender. Nur in der eigenen SchulApp sichtbar, Termine für alle stehen im Schulmanager.
 struct Termin: SyncRecord {
     enum Wiederholung: String, Codable, CaseIterable {
@@ -668,11 +688,12 @@ struct SyncDocument: Codable, Equatable {
     var zeugnisBausteine: [ZeugnisBaustein] = []
     var quali: [QualiEintrag] = []
     var tafeln: [Tafelbild] = []
+    var klassenStunden: [KlassenStunde] = []
     var einstellungen = Einstellungen()
 
     init() {}
 
-    enum CodingKeys: String, CodingKey { case format, version, klassen, hausaufgaben, proben, planStunden, termine, aufgaben, listen, lernbereiche, planungen, taetigkeiten, noten, nachweise, belehrungen, belehrungsEintraege, schuelerEintraege, aufsichten, zeugnisse, zeugnisBausteine, quali, tafeln, einstellungen }
+    enum CodingKeys: String, CodingKey { case format, version, klassen, hausaufgaben, proben, planStunden, termine, aufgaben, listen, lernbereiche, planungen, taetigkeiten, noten, nachweise, belehrungen, belehrungsEintraege, schuelerEintraege, aufsichten, zeugnisse, zeugnisBausteine, quali, tafeln, klassenStunden, einstellungen }
 
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -698,6 +719,7 @@ struct SyncDocument: Codable, Equatable {
         zeugnisBausteine = try c.decodeIfPresent([ZeugnisBaustein].self, forKey: .zeugnisBausteine) ?? []
         quali = try c.decodeIfPresent([QualiEintrag].self, forKey: .quali) ?? []
         tafeln = try c.decodeIfPresent([Tafelbild].self, forKey: .tafeln) ?? []
+        klassenStunden = (try? c.decodeIfPresent([KlassenStunde].self, forKey: .klassenStunden)) ?? []
         einstellungen = try c.decodeIfPresent(Einstellungen.self, forKey: .einstellungen) ?? Einstellungen()
     }
 
@@ -725,6 +747,7 @@ struct SyncDocument: Codable, Equatable {
         m.zeugnisBausteine = mergeRecords(a.zeugnisBausteine, b.zeugnisBausteine)
         m.quali = mergeRecords(a.quali, b.quali)
         m.tafeln = mergeRecords(a.tafeln, b.tafeln)
+        m.klassenStunden = mergeRecords(a.klassenStunden, b.klassenStunden)
         m.einstellungen = b.einstellungen.geaendert > a.einstellungen.geaendert ? b.einstellungen : a.einstellungen
         return m
     }

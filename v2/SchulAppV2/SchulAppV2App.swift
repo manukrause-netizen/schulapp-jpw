@@ -23,6 +23,7 @@ struct SchulAppV2App: App {
             // Schüler-App: Hausaufgaben nach Änderungen in die Klassenordner im ByCS-Drive schreiben.
             .onChange(of: store.doc.hausaufgaben) { KlassenOrdner.shared.planen(store, abo) }
             .onChange(of: store.doc.proben) { KlassenOrdner.shared.planen(store, abo) }
+            .onChange(of: store.doc.klassenStunden) { KlassenOrdner.shared.planen(store, abo) }
             .onChange(of: abo.ereignisse) { KlassenOrdner.shared.planen(store, abo) }
             .onChange(of: store.zustand) { _, z in if z == .bereit { KlassenOrdner.shared.planen(store, abo) } }
             .onChange(of: store.doc.klassen) { KlassenByCS.shared.planen(store) }

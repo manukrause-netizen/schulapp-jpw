@@ -271,6 +271,13 @@ final class KlassenByCS: ObservableObject {
             .sorted { $0.probe.datum < $1.probe.datum }
     }
 
+    /// Neuester Klassenstundenplan, den eine andere Lehrkraft für diese Klasse ins Schülerheft schickt.
+    func fremderStundenplan(_ k: Klasse) -> (feed: Klassenfeed, plan: Klassenfeed.Stundenplan)? {
+        (fremde[k.name.trimmingCharacters(in: .whitespaces)] ?? [])
+            .compactMap { f in f.stundenplan.map { (feed: f, plan: $0) } }
+            .max { ($0.plan.standDatum ?? .distantPast) < ($1.plan.standDatum ?? .distantPast) }
+    }
+
     // MARK: Notenlisten
 
     /// Fachlehrkraft: Notenliste eines Fachs in das eigene ByCS-Drive legen und nur der Klassenleitung freigeben.

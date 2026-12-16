@@ -100,7 +100,29 @@ final class KlassenOrdner: ObservableObject {
         pr.sort { $0.datum < $1.datum }
         return Klassenfeed(klasse: k.name, lehrkraft: name.isEmpty ? nil : name,
                            schule: Schulprofil.name.isEmpty ? nil : Schulprofil.name, stand: Date(),
-                           hausaufgaben: ha, proben: pr)
+                           hausaufgaben: ha, proben: pr, stundenplan: stundenplan(klasse: k, store: store))
+    }
+
+    /// Klassenstundenplan für das Schülerheft, nil wenn diese Lehrkraft für die Klasse nie einen angelegt hat.
+    /// Gelöschte Stunden zählen für den Stand mit, damit auch ein geleerter Plan als neuester gilt.
+    static func stundenplan(klasse k: Klasse, store: SyncStore) -> Klassenfeed.Stundenplan? {
+        let alle = store.doc.klassenStunden.filter { $0.klasse == k.id }
+        guard let neuester = alle.map(\.geaendert).max() else { return nil }
+        let stunden = alle.aktiv
+            .sorted { ($0.wochentag, $0.stunde) < ($1.wochentag, $1.stunde) }
+            .map { s in
+                Klassenfeed.Stundenplan.Stunde(
+                    tag: s.wochentag, stunde: s.stunde, fach: s.fach,
+                    weitereFaecher: (s.weitereFaecher ?? []).isEmpty ? nil : s.weitereFaecher,
+                    lehrkraft: s.lehrkraft.trimmingCharacters(in: .whitespaces).isEmpty ? nil : s.lehrkraft.trimmingCharacters(in: .whitespaces),
+                    raum: s.raum.trimmingCharacters(in: .whitespaces).isEmpty ? nil : s.raum.trimmingCharacters(in: .whitespaces))
+            }
+        return Klassenfeed.Stundenplan(
+            stand: ISO8601DateFormatter().string(from: neuester),
+            zeiten: Schuljahr.stunden.map { Klassenfeed.Stundenplan.Zeit(beginn: $0.beginn, ende: $0.ende, name: nil) },
+            pausen: Schuljahr.pausen.sorted { $0.beginn < $1.beginn }
+                .map { Klassenfeed.Stundenplan.Zeit(beginn: $0.beginn, ende: $0.ende, name: $0.name) },
+            stunden: stunden)
     }
 
     /// Nennt der Titel einer Klassenarbeit andere Klassen (z. B. „7b Mathe“), gehört er nicht zu dieser Klasse.

@@ -30,9 +30,12 @@ struct HeuteView: View {
                         ferienJetzt(f)
                     }
                     if breite == .regular {
-                        // iPad: Hausaufgaben groß links, rechts vier Kacheln in zwei Reihen.
+                        // iPad: Hausaufgaben groß links (darunter der Stundenplan), rechts vier Kacheln in zwei Reihen.
                         HStack(alignment: .top, spacing: 18) {
-                            hausaufgabenKarte
+                            VStack(spacing: 18) {
+                                hausaufgabenKarte
+                                if heft.stundenplan != nil { StundenplanKachel() }
+                            }
                             VStack(spacing: 18) {
                                 HStack(alignment: .top, spacing: 18) { probeKarte; todoKarte }
                                 HStack(alignment: .top, spacing: 18) { ferienKarte; ZitatKachel() }
@@ -41,6 +44,7 @@ struct HeuteView: View {
                         .frame(maxHeight: .infinity)
                     } else {
                         hausaufgabenKarte
+                        if heft.stundenplan != nil { StundenplanKachel() }
                         HStack(alignment: .top, spacing: 14) { probeKarte; todoKarte }
                         HStack(alignment: .top, spacing: 14) { ferienKarte; ZitatKachel() }
                     }

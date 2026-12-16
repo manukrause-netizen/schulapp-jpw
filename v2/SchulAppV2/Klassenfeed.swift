@@ -29,6 +29,40 @@ struct Klassenfeed: Codable, Equatable {
         var datum: String
     }
 
+    /// Stundenplan der Klasse (Klassenstundenplan aus dem Modul Unterricht des Lehrerpults).
+    /// Nur in der Datei der Lehrkraft, die ihn pflegt. Liegen mehrere vor, gilt der mit dem neuesten `stand`.
+    struct Stundenplan: Codable, Equatable {
+        struct Stunde: Codable, Equatable, Hashable {
+            /// Mo = 1 … Fr = 5
+            var tag: Int
+            /// 0 = 1. Stunde
+            var stunde: Int
+            var fach: String
+            /// Parallele Fächer, z. B. Religion/Ethik oder Wahlpflichtfach.
+            var weitereFaecher: [String]?
+            var lehrkraft: String?
+            var raum: String?
+
+            var alleFaecher: [String] { [fach] + (weitereFaecher ?? []) }
+        }
+
+        /// Beginn/Ende in Minuten seit Mitternacht; `name` nur bei Pausen.
+        struct Zeit: Codable, Equatable, Hashable {
+            var beginn: Int
+            var ende: Int
+            var name: String?
+        }
+
+        /// ISO-8601-Zeitpunkt der letzten Änderung am Plan.
+        var stand: String
+        /// Unterrichtsstunden (Index = Stunde).
+        var zeiten: [Zeit]
+        var pausen: [Zeit]?
+        var stunden: [Stunde]
+
+        var standDatum: Date? { ISO8601DateFormatter().date(from: stand) }
+    }
+
     var typ = Klassenfeed.typWert
     var version = 2
     var klasse: String
@@ -40,16 +74,20 @@ struct Klassenfeed: Codable, Equatable {
     var stand: String
     var hausaufgaben: [Hausaufgabe]
     var proben: [Probe]
+    /// Klassenstundenplan; ältere Dateien und Lehrkräfte ohne Plan: nil.
+    var stundenplan: Stundenplan?
 
-    enum CodingKeys: String, CodingKey { case typ, version, klasse, lehrkraft, schule, stand, hausaufgaben, proben }
+    enum CodingKeys: String, CodingKey { case typ, version, klasse, lehrkraft, schule, stand, hausaufgaben, proben, stundenplan }
 
-    init(klasse: String, lehrkraft: String?, schule: String? = nil, stand: Date, hausaufgaben: [Hausaufgabe], proben: [Probe]) {
+    init(klasse: String, lehrkraft: String?, schule: String? = nil, stand: Date, hausaufgaben: [Hausaufgabe], proben: [Probe],
+         stundenplan: Stundenplan? = nil) {
         self.klasse = klasse
         self.lehrkraft = lehrkraft
         self.schule = schule
         self.stand = ISO8601DateFormatter().string(from: stand)
         self.hausaufgaben = hausaufgaben
         self.proben = proben
+        self.stundenplan = stundenplan
     }
 
     init(from d: Decoder) throws {
@@ -62,6 +100,7 @@ struct Klassenfeed: Codable, Equatable {
         stand = try c.decodeIfPresent(String.self, forKey: .stand) ?? ""
         hausaufgaben = (try? c.decodeIfPresent([Hausaufgabe].self, forKey: .hausaufgaben)) ?? []
         proben = (try? c.decodeIfPresent([Probe].self, forKey: .proben)) ?? []
+        stundenplan = try? c.decodeIfPresent(Stundenplan.self, forKey: .stundenplan)
     }
 
     var standDatum: Date? { ISO8601DateFormatter().date(from: stand) }

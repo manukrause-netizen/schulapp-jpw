@@ -14,6 +14,7 @@ struct UnterrichtView: View {
         case taetigkeit(Taetigkeit, neu: Bool)
         case nachweis
         case vorlage
+        case klassenplan
         case farben
         case pause(PausenAuswahl)
         var id: String {
@@ -22,6 +23,7 @@ struct UnterrichtView: View {
             case .taetigkeit(let t, _): return "t" + t.id.uuidString
             case .nachweis: return "nachweis"
             case .vorlage: return "vorlage"
+            case .klassenplan: return "klassenplan"
             case .farben: return "farben"
             case .pause(let p): return "p" + p.id
             }
@@ -58,6 +60,7 @@ struct UnterrichtView: View {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button("Stundenplan festlegen …", systemImage: "tablecells") { blatt = .vorlage }
+                    Button("Klassenstundenplan …", systemImage: "person.3.sequence") { blatt = .klassenplan }
                     Button("Fächerfarben …", systemImage: "paintpalette") { blatt = .farben }
                     Button("Lehrnachweis …", systemImage: "doc.richtext") { blatt = .nachweis }
                 } label: {
@@ -71,6 +74,7 @@ struct UnterrichtView: View {
             case .taetigkeit(let t, let neu): TaetigkeitBearbeiten(t: t, istNeu: neu)
             case .nachweis: LehrnachweisView()
             case .vorlage: StundenplanVorlageView()
+            case .klassenplan: KlassenStundenplanView()
             case .farben: FachFarbenView()
             case .pause(let p): AufsichtenBlatt(auswahl: p)
             }

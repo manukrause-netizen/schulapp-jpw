@@ -27,6 +27,10 @@ Die App merkt sich den Ordner als Lesezeichen und braucht kein Passwort fürs By
 
 Datenmodell: `Model.swift` (`SyncDocument`, `Klasse`, `Hausaufgabe`, `Probe`). Neue Felder immer optional lesen, damit ältere App-Versionen die Datei weiter öffnen können.
 
+## Klassenstundenplan (Modul Unterricht)
+
+`KlassenStundenplanView.swift`: Unterricht → „…“ → **Klassenstundenplan …**. Stundenplan der Schüler einer Klasse mit allen Fächern, Lehrkraft und Raum (`SyncDocument.klassenStunden`, Datensatz `KlassenStunde`). „Meine Stunden übernehmen“ trägt die eigenen Stunden der Klasse aus dem festen Stundenplan ein. Der Plan geht mit Stunden- und Pausenzeiten als Feld `stundenplan` in die Klassendatei (`Klassenfeed.swift`) und erscheint im Schülerheft. Schickt schon eine andere Lehrkraft einen neueren Plan für die Klasse, kann man ihn übernehmen; das Schülerheft zeigt immer den zuletzt geänderten.
+
 ## Modul Dienstmail
 
 `MailView.swift`: Outlook im Web (`mail.schule.bayern.de/owa`) in der App. Die App lädt die Dienstmail beim Start im Hintergrund und fragt jede Minute über die Outlook-Schnittstelle der angemeldeten Seite (`/owa/service.svc`, GetFolder/FindItem) die ungelesenen Mails im Posteingang ab; klappt das nicht, liest sie die Zahl aus der Ordnerliste. Zähler am Modulnamen, am Mac auch am Dock-Symbol, Heute-Kachel „Neue Mails“.
