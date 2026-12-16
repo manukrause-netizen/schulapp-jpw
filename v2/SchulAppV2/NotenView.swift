@@ -478,7 +478,8 @@ struct NotenVerwaltungView: View {
     /// rechts daneben die Noten. Beide Seiten scrollen gemeinsam nach unten, die Noten zusätzlich zur Seite.
     private func mitNamenBalken<R: View>(_ schueler: [Schueler], klasse: Klasse?,
                                          @ViewBuilder rechts: () -> R) -> some View {
-        GeometryReader { geo in
+        let inhalt = rechts()
+        return GeometryReader { geo in
             ScrollView(.vertical) {
                 HStack(alignment: .top, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
@@ -500,7 +501,7 @@ struct NotenVerwaltungView: View {
                     .background(NotenGrund())
                     Rectangle().fill(Color.primary.opacity(0.1)).frame(width: 0.5)
                     ScrollView(.horizontal) {
-                        rechts().padding(.horizontal, 12).padding(.bottom, 16)
+                        inhalt.padding(.horizontal, 12).padding(.bottom, 16)
                     }
                 }
                 .frame(minHeight: geo.size.height, alignment: .top)
