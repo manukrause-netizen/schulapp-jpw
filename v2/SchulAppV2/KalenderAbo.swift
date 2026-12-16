@@ -85,8 +85,17 @@ final class KalenderAbo: ObservableObject {
         }
     }
 
+    /// Termine an einem Tag – mehrtägige Termine erscheinen an jedem Tag, den sie umfassen.
     func ereignisse(am tag: Date) -> [Ereignis] {
-        ereignisse.filter { Tag.gleich($0.beginn, tag) }
+        let t = Tag.start(tag)
+        return ereignisse.filter { e in
+            let von = Tag.start(e.beginn)
+            if t == von { return true }
+            guard t > von, let ende = e.ende else { return false }
+            // DTEND ist exklusiv: ganztägig bis 27.12. heißt letzter Tag 26.12.; bei Uhrzeiten zählt der Tag des Endes mit.
+            let letzter = e.ganztags ? Tag.plus(Tag.start(ende), -1) : Tag.start(ende.addingTimeInterval(-1))
+            return t <= letzter
+        }
     }
 
     /// Klassenarbeiten aus dem Schulmanager, optional nur für den Jahrgang einer Klasse.

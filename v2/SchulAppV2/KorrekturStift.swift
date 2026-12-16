@@ -45,6 +45,8 @@ struct StiftKorrektur: UIViewRepresentable {
         context.coordinator.pdfView = v
         NotificationCenter.default.addObserver(context.coordinator, selector: #selector(Koordinator.seiteGewechselt),
                                                name: .PDFViewPageChanged, object: v)
+        NotificationCenter.default.addObserver(context.coordinator, selector: #selector(Koordinator.seiteGewechselt),
+                                               name: .PDFViewVisiblePagesChanged, object: v)
         return v
     }
 
@@ -99,14 +101,22 @@ struct StiftKorrektur: UIViewRepresentable {
             parent.geaendert()
         }
 
+        /// Neue Seite eingeblendet: ihre Leinwand übernimmt die Werkzeugpalette.
+        func pdfView(_ view: PDFView, willDisplayOverlayView overlayView: UIView, for page: PDFPage) {
+            DispatchQueue.main.async { [weak self] in self?.aktivieren() }
+        }
+
         @objc func seiteGewechselt() { aktivieren() }
 
-        /// Die Leinwand der sichtbaren Seite bekommt die Werkzeugpalette.
-        func aktivieren() {
+        /// Die Leinwand der sichtbaren Seite bekommt die Werkzeugpalette. Beim Blättern ist die neue Leinwand
+        /// oft noch nicht im Fenster – dann kurz warten und erneut versuchen, sonst verschwindet die Stiftwahl.
+        func aktivieren(versuch: Int = 0) {
             guard let v = pdfView, let doc = v.document, let p = v.currentPage,
                   let c = leinwaende[doc.index(for: p)] else { return }
             werkzeuge.setVisible(true, forFirstResponder: c)
-            c.becomeFirstResponder()
+            if c.window != nil, c.isFirstResponder || c.becomeFirstResponder() { return }
+            guard versuch < 15 else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.aktivieren(versuch: versuch + 1) }
         }
 
         func ausblenden() {

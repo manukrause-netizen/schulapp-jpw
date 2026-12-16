@@ -204,8 +204,9 @@ struct HeuteView: View {
             }
             .padding(.horizontal, 24)
             .padding(.top, 20)
-            .padding(.bottom, 24)
+            .padding(.bottom, 80)   // Platz für „Bearbeiten“ unten rechts
         }
+        .overlay(alignment: .bottomTrailing) { bearbeitenKnopf.padding(.trailing, 24).padding(.bottom, 20) }
         .background(Palette.grund.ignoresSafeArea())
         .navigationTitle("Heute")
         .modifier(OhneTitelleiste())
@@ -268,16 +269,23 @@ struct HeuteView: View {
                 Text("Heute").font(.largeTitle.bold())
             }
             Spacer()
-            Button { withAnimation { bearbeiten.toggle() } } label: {
-                Text(bearbeiten ? "Fertig" : "Bearbeiten")
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 16).padding(.vertical, 8)
-                    .background(Capsule().fill(Color.primary.opacity(0.08)))
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .help(bearbeiten ? "Bearbeiten beenden" : "Kacheln verschieben, aus- und einblenden")
         }
+    }
+
+    /// „Bearbeiten“ schwebt unten rechts über den Kacheln (Wunsch Manu), nicht mehr neben dem Titel.
+    private var bearbeitenKnopf: some View {
+        Button { withAnimation { bearbeiten.toggle() } } label: {
+            Text(bearbeiten ? "Fertig" : "Bearbeiten")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(bearbeiten ? Color.white : Color.primary)
+                .padding(.horizontal, 18).padding(.vertical, 10)
+                .background(Capsule().fill(bearbeiten ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.regularMaterial)))
+                .overlay(Capsule().strokeBorder(Color.primary.opacity(bearbeiten ? 0 : 0.08)))
+                .shadow(color: .black.opacity(0.10), radius: 8, y: 3)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(bearbeiten ? "Bearbeiten beenden" : "Kacheln verschieben, aus- und einblenden")
     }
 
     /// Datumskachel wie das Kalender-Widget: Wochentag, große Tageszahl, Countdown bis zu den Ferien.

@@ -142,6 +142,14 @@ struct RootView: View {
     @State private var leisteOffen = false
     /// Einstellung: Modulleiste immer zeigen (true) oder nur über das App-Symbol einblenden (false).
     @AppStorage(ModulleisteWahl.schluessel) private var leisteImmer = false
+    /// Mac: Modulleiste immer eingeblendet (Wunsch Manu). iPad: nach Einstellung.
+    private var leisteFest: Bool {
+        #if os(macOS)
+        true
+        #else
+        leisteImmer
+        #endif
+    }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Module in der gewählten Reihenfolge, ohne ausgeblendete.
@@ -177,7 +185,12 @@ struct RootView: View {
                                 eintraege: Item.module.map { .init(id: $0.rawValue, name: $0.rawValue, symbol: $0.symbol) },
                                 reihenfolge: ReihenfolgeAnpassen.ordnen(Item.module.map(\.rawValue), gespeichert: e.modulReihenfolge),
                                 aus: Set(e.moduleAus ?? []),
-                                zusatz: AnyView(Group { ModulleisteWahl(); SchriftgroesseWahl() })) { r, a in
+                                zusatz: AnyView(Group {
+                                    #if os(iOS)
+                                    ModulleisteWahl()
+                                    #endif
+                                    SchriftgroesseWahl()
+                                })) { r, a in
                 store.aendern { d in
                     d.einstellungen.modulReihenfolge = r
                     d.einstellungen.moduleAus = a
@@ -190,7 +203,7 @@ struct RootView: View {
     /// iPad und Mac: Module im Vollbild. Die Modulleiste schwebt erst ein, wenn man oben links
     /// auf das Lehrerpult-Symbol tippt, und verschwindet nach der Auswahl wieder.
     @ViewBuilder private var dockLayout: some View {
-        if leisteImmer {
+        if leisteFest {
             // Wie bisher: Modulleiste fest am linken Rand.
             HStack(spacing: 0) {
                 ModulDock(module: module, selection: $selection, ungelesen: mail.ungelesen ?? 0)
@@ -290,7 +303,7 @@ struct RootView: View {
             }
             .environment(\.modulOeffnen) { selection = $0 }
             .toolbar {
-                if vollbild && !leisteImmer {
+                if vollbild && !leisteFest {
                     // Lehrerpult-Symbol oben links: blendet die Modulleiste ein.
                     ToolbarItem(placement: .navigation) { ModulleisteKnopf() }
                 }
