@@ -334,7 +334,7 @@ extension View {
             .toolbar { if titel != nil { ToolbarItem(placement: .principal) { Text("") } } }
             .safeAreaInset(edge: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 10) {
-                    if let titel { Text(titel).font(.largeTitle.bold()) }
+                    if let titel { Text(titel).font(Stil.aktuell.titel()) }
                     picker().frame(maxWidth: 520)
                 }
                 .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 10)

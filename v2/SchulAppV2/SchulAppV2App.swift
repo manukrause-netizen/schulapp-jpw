@@ -4,6 +4,7 @@ import SwiftUI
 struct SchulAppV2App: App {
     @StateObject private var store = SyncStore()
     @StateObject private var abo = KalenderAbo()
+    @AppStorage(Stil.schluessel) private var stil: Stil = .pult
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
@@ -17,6 +18,7 @@ struct SchulAppV2App: App {
             }
             .mitStartBild()
             .schriftgroesse()
+            .mitStil(stil)
             .environmentObject(store)
             .environmentObject(abo)
             .task { await store.start() }
@@ -137,7 +139,13 @@ struct RootView: View {
 
     @EnvironmentObject private var store: SyncStore
     @ObservedObject private var mail = MailBrowser.shared
-    @State private var selection: Item? = .heute
+    @State private var selection: Item? = {
+        #if DEBUG
+        // Für Screenshots im Simulator: Startmodul per Startargument „-demo.modul Noten“.
+        if let m = UserDefaults.standard.string(forKey: "demo.modul"), let i = Item(rawValue: m) { return i }
+        #endif
+        return .heute
+    }()
     @State private var anpassen = false
     /// Modulleiste eingeblendet (nur iPad und Mac, über das App-Symbol oben links).
     @State private var leisteOffen = false
@@ -190,6 +198,7 @@ struct RootView: View {
                                     #if os(iOS)
                                     ModulleisteWahl()
                                     #endif
+                                    StilWahl()
                                     SchriftgroesseWahl()
                                 })) { r, a in
                 store.aendern { d in

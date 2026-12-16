@@ -46,11 +46,22 @@ final class SyncStore: ObservableObject {
     private var key: SyncCrypto.Key?
     private var ordner: URL?
     private var geplant: Task<Void, Never>?
+    /// Beispieldaten aktiv: nichts speichern, nichts abgleichen.
+    private var demo = false
 
     // MARK: Start
 
     func start() async {
         guard zustand == .startet else { return }
+        #if DEBUG
+        // Nur Simulator/Debug: erfundene Beispieldaten für Screenshots (Startargument „-demo YES“), kein Abgleich.
+        if UserDefaults.standard.bool(forKey: "demo") {
+            demo = true
+            doc = Demo.dokument()
+            zustand = .bereit
+            return
+        }
+        #endif
         Keychain.entfernen("webdav")   // Eintrag aus dem ersten WebDAV-Test entfernen
         passwort = Keychain.get(Self.passwortKey)
         guard !passwort.isEmpty, let url = Self.ordnerAusLesezeichen() else {
@@ -136,6 +147,7 @@ final class SyncStore: ObservableObject {
     // MARK: Abgleich
 
     func sync() async {
+        if demo { return }
         guard let ordner, !passwort.isEmpty, !syncLaeuft else { return }
         syncLaeuft = true
         defer { syncLaeuft = false }
@@ -305,6 +317,7 @@ final class SyncStore: ObservableObject {
     }
 
     private func lokalSpeichern() {
+        if demo { return }
         guard let key, let plain = try? SyncDocument.encoder().encode(doc),
               let enc = try? SyncCrypto.encrypt(plain, with: key) else { return }
         #if os(iOS)

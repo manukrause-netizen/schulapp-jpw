@@ -266,7 +266,7 @@ struct HeuteView: View {
                     .font(.subheadline.weight(.semibold))
                     .tracking(0.3)
                     .foregroundStyle(.secondary)
-                Text("Heute").font(.largeTitle.bold())
+                Text("Heute").font(Stil.aktuell.titel())
             }
             Spacer()
         }

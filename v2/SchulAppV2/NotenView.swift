@@ -1189,6 +1189,14 @@ struct ListenTrenner: View {
 /// Grauer Grund wie bei gruppierten Listen (Schülerliste der Zeugniserstellung).
 struct NotenGrund: View {
     var body: some View {
+        if Stil.aktuell != .pult {
+            Palette.grund.ignoresSafeArea()
+        } else {
+            systemGrund
+        }
+    }
+
+    @ViewBuilder private var systemGrund: some View {
         #if os(iOS)
         Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
         #else
