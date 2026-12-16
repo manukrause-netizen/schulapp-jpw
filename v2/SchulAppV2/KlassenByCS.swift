@@ -22,6 +22,8 @@ struct KlassenInfo: Codable, Equatable {
         var vorname: String
         var nachname: String
         var faecherWahl: [String: String]?
+        /// ByCS-Konto-ID des Kindes (falls bekannt, z. B. für Schüler-Spaces).
+        var bycs: String?
     }
 
     var typ = KlassenInfo.typWert
@@ -125,7 +127,7 @@ final class KlassenByCS: ObservableObject {
         let ich = try await meinKonto()
         let info = KlassenInfo(id: k.id, name: k.name, faecher: k.faecher, klassenleitung: ich.name, klassenleitungKonto: ich.id,
                                schueler: k.schuelerSortiert.map { .init(id: $0.id, vorname: $0.vorname, nachname: $0.nachname,
-                                                                        faecherWahl: $0.faecherWahl) },
+                                                                        faecherWahl: $0.faecherWahl, bycs: $0.bycs) },
                                lehrkraefte: k.lehrkraefte ?? [], stand: ISO8601DateFormatter().string(from: Date()))
         let e = JSONEncoder()
         e.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -230,8 +232,10 @@ final class KlassenByCS: ObservableObject {
                 liste[i].vorname = kind.vorname
                 liste[i].nachname = kind.nachname
                 if let w = kind.faecherWahl { liste[i].faecherWahl = w }
+                if let b = kind.bycs { liste[i].bycs = b }
             } else {
-                liste.append(Schueler(id: kind.id, vorname: kind.vorname, nachname: kind.nachname, faecherWahl: kind.faecherWahl))
+                liste.append(Schueler(id: kind.id, vorname: kind.vorname, nachname: kind.nachname, faecherWahl: kind.faecherWahl,
+                                      bycs: kind.bycs))
             }
         }
         k.schueler = liste
