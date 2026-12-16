@@ -23,7 +23,7 @@ extension Notification.Name {
 }
 
 struct HauptView: View {
-    enum Reiter: String { case heute, hausaufgaben, proben, todo, mehr }
+    enum Reiter: String { case heute, hausaufgaben, stundenplan, proben, todo, mehr }
 
     @EnvironmentObject private var heft: Heft
     @EnvironmentObject private var drive: DriveZugang
@@ -40,6 +40,7 @@ struct HauptView: View {
                 .navigationDestination(for: Reiter.self) { r in
                     switch r {
                     case .hausaufgaben: HausaufgabenView()
+                    case .stundenplan: StundenplanView()
                     case .proben: ProbenView()
                     case .todo: ToDoView()
                     case .mehr: MehrView()
