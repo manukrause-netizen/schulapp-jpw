@@ -268,8 +268,8 @@ struct ModulDock: View {
     /// Knopfhöhe so groß wie möglich, aber so, dass alle Module ohne Scrollen hineinpassen.
     private var hoehe: CGFloat {
         let anzahl = CGFloat(module.count + 1)
-        // abziehen: Rand oben/unten 20, Trennlinie 9, Sync-Anzeige 32, Abstände zwischen den Knöpfen
-        let frei = verfuegbar - 20 - 9 - 32 - 2 * (anzahl - 1)
+        // abziehen: Rand oben/unten 20, Trennlinie 9, Sync-Anzeige samt Rand 44, Abstände zwischen den Knöpfen
+        let frei = verfuegbar - 20 - 9 - 44 - 2 * (anzahl - 1)
         return min(116, max(36, (frei / anzahl).rounded(.down)))
     }
     private var breite: CGFloat { max(84, DockKnopf.groesseFuer(hoehe) + 36) }
