@@ -364,13 +364,21 @@ struct ZeugnisSprache {
                 ersteNennung = false
                 let form = Self.form(zaehler)
                 zaehler += 1
-                let nom = token == "N"
+                // Auch ein [N] steht im Dativ, wenn das Verb es verlangt („[N] gelingt es …“ → „Ihr gelingt es …“).
+                let nom = token == "N" && !Self.dativ(rest[r.upperBound...])
                 switch (form, g) {
                 case (1, .m): ersatz = nom ? "er" : "ihm"
                 case (1, .w): ersatz = nom ? "sie" : "ihr"
                 case (2, .m): ersatz = nom ? "der Schüler" : "dem Schüler"
                 case (2, .w): ersatz = nom ? "die Schülerin" : "der Schülerin"
                 default: ersatz = vorname
+                }
+                // Wortstellung: „beteiligt sich [N]“ → „beteiligt sie sich“ (nicht „beteiligt sich sie“).
+                if form == 1, g != .offen, out.hasSuffix(" sich ") {
+                    out.removeLast(5)
+                    out += ersatz + " sich"
+                    rest = rest[r.upperBound...]
+                    continue
                 }
             case "er": ersatz = g == .offen ? vorname : wahl("er", "sie")
             case "ihm": ersatz = g == .offen ? vorname : wahl("ihm", "ihr")
@@ -394,6 +402,23 @@ struct ZeugnisSprache {
         return out
     }
 
+    /// Verlangt das folgende Verb den Dativ für das Kind? („gelingt es“, „fällt es schwer“, „macht Spaß“, „fehlt es an“)
+    static func dativ(_ folgend: Substring) -> Bool {
+        let w = folgend.split(whereSeparator: { !$0.isLetter }).prefix(5).map { $0.lowercased() }
+        guard let v = w.first else { return false }
+        let danach = Set(w.dropFirst())
+        if ["gelingt", "gelang", "gelingen", "gelangen", "misslingt", "misslang", "gefällt", "gefiel",
+            "glückt", "glückte", "mangelt", "mangelte"].contains(v) { return true }
+        if ["fällt", "fiel"].contains(v) {
+            return !danach.isDisjoint(with: ["es", "das", "dies", "leicht", "schwer", "leichter", "schwerer"])
+        }
+        if ["macht", "machte", "bereitet", "bereitete"].contains(v), !danach.contains("sich") {
+            return !danach.isDisjoint(with: ["spaß", "freude", "mühe"])
+        }
+        if ["fehlt", "fehlte"].contains(v) { return danach.contains("es") }
+        return false
+    }
+
     /// Eigene Texte: Steht der Vorname mehrmals am Satzanfang, wechselt die Bezeichnung automatisch wie bei den
     /// Kommentaren (Vorname → er/sie → der Schüler/die Schülerin). Nur am Satzanfang (Nominativ, grammatisch sicher)
     /// und nur bei eingetragenem Geschlecht männlich/weiblich; die erste Nennung im Feld bleibt der Vorname.
@@ -412,10 +437,11 @@ struct ZeugnisSprache {
             ersteNennung = false
             let form = Self.form(zaehler)
             zaehler += 1
+            let nom = !Self.dativ(rest)
             let ersatz: String
             switch form {
-            case 1: ersatz = wahl("er", "sie")
-            case 2: ersatz = wahl("der Schüler", "die Schülerin")
+            case 1: ersatz = nom ? wahl("er", "sie") : wahl("ihm", "ihr")
+            case 2: ersatz = nom ? wahl("der Schüler", "die Schülerin") : wahl("dem Schüler", "der Schülerin")
             default: ersatz = vorname
             }
             out += ersatz.prefix(1).uppercased() + ersatz.dropFirst()
