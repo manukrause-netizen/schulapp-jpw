@@ -15,7 +15,7 @@ enum SyncCrypto {
             switch self {
             case .notASyncFile: return "Das ist keine Sync-Datei von Lehrerpult."
             case .unsupportedVersion: return "Die Sync-Datei stammt aus einer neueren App-Version. Bitte die App aktualisieren."
-            case .wrongPassword: return "Sync-Passwort falsch oder Datei beschädigt."
+            case .wrongPassword: return "Sync-Passwort falsch oder Datei beschädigt. Wurde das Sync-Passwort auf einem anderen Gerät geändert? Dann unter Sync „Anderen Ordner oder anderes Sync-Passwort …“ wählen und das neue eingeben."
             case .keyDerivation: return "Schlüssel konnte nicht erzeugt werden."
             }
         }
