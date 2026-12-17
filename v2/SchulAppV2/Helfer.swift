@@ -325,21 +325,40 @@ extension View {
     /// damit sie sich nicht mit Titel und Knöpfen überlagert.
     /// `titel`: am iPad als großer Titel direkt über dem Segment (die Navigationsleiste zeigt dann keinen eigenen Titel,
     /// sonst bliebe über dem Segment eine leere Fläche).
-    @ViewBuilder func bereichsWahl<P: View>(titel: String? = nil, @ViewBuilder _ picker: () -> P) -> some View {
+    func bereichsWahl<P: View>(titel: String? = nil, @ViewBuilder _ picker: () -> P) -> some View {
+        modifier(BereichsWahl(titel: titel, picker: picker()))
+    }
+}
+
+/// Auswahl der Bereiche eines Moduls oben. Im Ort (neue Struktur) steht der Titel schon im Kopf.
+private struct BereichsWahl<P: View>: ViewModifier {
+    let titel: String?
+    let picker: P
+    @Environment(\.imOrt) private var imOrt
+
+    func body(content: Content) -> some View {
         #if os(macOS)
-        self.toolbar { ToolbarItem(placement: .principal) { picker().fixedSize() } }
+        if imOrt {
+            content.safeAreaInset(edge: .top, spacing: 0) {
+                picker.fixedSize()
+                    .padding(.horizontal, 20).padding(.bottom, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else {
+            content.toolbar { ToolbarItem(placement: .principal) { picker.fixedSize() } }
+        }
         #else
-        self
+        content
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { if titel != nil { ToolbarItem(placement: .principal) { Text("") } } }
+            .toolbar { if titel != nil && !imOrt { ToolbarItem(placement: .principal) { Text("") } } }
             .safeAreaInset(edge: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 10) {
-                    if let titel { Text(titel).font(Stil.aktuell.titel()) }
-                    picker().frame(maxWidth: 520)
+                    if let titel, !imOrt { Text(titel).font(Stil.aktuell.titel()) }
+                    picker.frame(maxWidth: 520)
                 }
-                .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 10)
+                .padding(.horizontal, 20).padding(.top, imOrt ? 0 : 4).padding(.bottom, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.background)
+                .background(imOrt ? AnyShapeStyle(Palette.grund) : AnyShapeStyle(.background))
             }
         #endif
     }

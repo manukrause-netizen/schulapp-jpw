@@ -10,6 +10,7 @@ struct HausaufgabenView: View {
     private let ansicht = "kacheln"
     @AppStorage("v2.haUebersicht") private var uebersicht = false
     @AppStorage("v2.haKlasse") private var kachelKlasse = ""
+    @Environment(\.imOrt) private var imOrt
 
     private var klasseFuerKacheln: Klasse? {
         store.klassen.first { $0.id.uuidString == kachelKlasse } ?? filter.flatMap { store.klasse($0) } ?? store.klassen.first
@@ -86,7 +87,7 @@ struct HausaufgabenView: View {
         .navigationTitle("Hausaufgaben")
         .toolbar {
             if ansicht == "kacheln" {
-                if store.klassen.count > 1 {
+                if store.klassen.count > 1 && !imOrt {
                     ToolbarItem {
                         Picker("Klasse", selection: Binding(get: { klasseFuerKacheln?.id.uuidString ?? "" }, set: { kachelKlasse = $0 })) {
                             ForEach(store.klassen) { Text($0.name).tag($0.id.uuidString) }
@@ -291,7 +292,7 @@ struct HausaufgabenKacheln: View {
         let ids = Set(has.map(\.id))
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Kontrollieren").font(.headline)
+                Text("Kontrollieren · mehrere möglich").font(.headline)
                 Spacer()
                 if gewaehlt != nil {
                     Button("Zuletzt fällige") { withAnimation(.snappy) { gewaehlt = nil } }

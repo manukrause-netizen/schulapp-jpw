@@ -50,6 +50,16 @@ struct UnterrichtView: View {
                         // iPad hochkant mit Seitenleiste: Woche seitlich verschiebbar statt aus dem Bild zu laufen.
                         // Woche passt sich der Fensterbreite an; erst unter 560 pt seitlich verschiebbar.
                         SeitlichVerschiebbar(minBreite: 560) { raster }
+                        // Lehrnachweis unten rechts unter dem Wochenplan (Wunsch Manu).
+                        HStack {
+                            Spacer()
+                            Button { blatt = .nachweis } label: {
+                                Label("Lehrnachweis", systemImage: "doc.richtext")
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.large)
+                        }
+                        .padding(.top, 4)
                     }
                     .padding()
                 }

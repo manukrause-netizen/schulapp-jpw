@@ -323,6 +323,7 @@ struct CSVDatei: FileDocument {
 struct NotenVerwaltungView: View {
     @EnvironmentObject private var store: SyncStore
     @AppStorage("v2.notenKlasse") private var klasseID = ""
+    @Environment(\.imOrt) private var imOrt
     @AppStorage("v2.notenFach") private var fachWahl = ""
     @State private var bearbeiten: Leistungsnachweis?
     @State private var istNeu = false
@@ -390,11 +391,13 @@ struct NotenVerwaltungView: View {
         return HStack(alignment: .center, spacing: 12) {
             // Bricht bei wenig Platz um (iPad hochkant), statt dass Auswahl und Knopf übereinander laufen.
             FlussLayout(abstand: 12) {
-                Picker("Klasse", selection: Binding(get: { k.id.uuidString },
-                                                    set: { klasseID = $0; fachWahl = "" })) {
-                    ForEach(klassen) { Text($0.name).tag($0.id.uuidString) }
+                if !imOrt {
+                    Picker("Klasse", selection: Binding(get: { k.id.uuidString },
+                                                        set: { klasseID = $0; fachWahl = "" })) {
+                        ForEach(klassen) { Text($0.name).tag($0.id.uuidString) }
+                    }
+                    .pickerStyle(.menu).fixedSize()
                 }
-                .pickerStyle(.menu).fixedSize()
                 Picker("Fach", selection: Binding(get: { f }, set: { fachWahl = $0 })) {
                     if f.isEmpty { Text("Bitte wählen").tag("") }
                     Text(Self.uebersicht).tag(Self.uebersicht)

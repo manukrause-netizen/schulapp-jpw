@@ -4,7 +4,7 @@ import SwiftUI
 struct SchulAppV2App: App {
     @StateObject private var store = SyncStore()
     @StateObject private var abo = KalenderAbo()
-    @AppStorage(Stil.schluessel) private var stil: Stil = .pult
+    @AppStorage(Stil.schluessel) private var stil: Stil = .fokus
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
@@ -93,6 +93,7 @@ struct RootView: View {
         case heute = "Heute", unterricht = "Unterricht", schueler = "Schüler", noten = "Noten", hausaufgaben = "Hausaufgaben",
              proben = "Probentermine", listen = "Listen", tafel = "Tafel", kalender = "Kalender",
              belehrungen = "Belehrungen", drive = "ByCS-Drive", mail = "Dienstmail", klassen = "Klassen", schule = "Schule", sync = "Sync",
+             austeilen = "Austeilen", korrigieren = "Korrigieren", zeugnisse = "Zeugnisse",
              einstellungen = "Einstellungen"
         var id: String { rawValue }
         var symbol: String {
@@ -113,6 +114,9 @@ struct RootView: View {
             case .schule: return "building.columns"
             case .sync: return "arrow.triangle.2.circlepath.icloud"
             case .einstellungen: return "gearshape"
+            case .austeilen: return "square.and.arrow.up.on.square"
+            case .korrigieren: return "pencil.and.scribble"
+            case .zeugnisse: return "doc.text"
             }
         }
         /// Gedeckte Farbe des Symbols im iPad-Dock.
@@ -130,6 +134,8 @@ struct RootView: View {
             case .belehrungen: return Palette.senf
             case .drive: return Palette.blau
             case .mail: return Palette.himmel
+            case .austeilen, .korrigieren: return Palette.blau
+            case .zeugnisse: return Palette.gruen
             case .klassen, .schule, .sync, .einstellungen: return Palette.grau
             }
         }
@@ -147,6 +153,7 @@ struct RootView: View {
         return .heute
     }()
     @State private var anpassen = false
+    @State private var sucheOffen = false
     /// Modulleiste eingeblendet (nur iPad und Mac, über das App-Symbol oben links).
     @State private var leisteOffen = false
     /// Einstellung: Modulleiste immer zeigen (true) oder nur über das App-Symbol einblenden (false).
@@ -177,13 +184,13 @@ struct RootView: View {
         Group {
             #if os(iOS)
             if sizeClass == .regular {
-                // iPad: schmales Dock statt breiter Seitenleiste – mehr Platz für den Inhalt.
-                dockLayout
+                // iPad: vier Orte in einer schmalen Leiste, Inhalt im Vollbild.
+                ortLayout
             } else {
                 splitView
             }
             #else
-            dockLayout
+            ortLayout
             #endif
         }
         // Dienstmail im Hintergrund laden, damit der Zähler ungelesener Mails stimmt.
@@ -210,7 +217,18 @@ struct RootView: View {
         }
     }
 
-    /// iPad und Mac: Module im Vollbild. Die Modulleiste schwebt erst ein, wenn man oben links
+    /// iPad und Mac: Leiste mit den vier Orten (Jetzt, Unterricht, Klassen, Schreibtisch), Suche (⌘K) und Eigenschaften.
+    private var ortLayout: some View {
+        HStack(spacing: 0) {
+            OrtLeiste(selection: $selection, ungelesen: mail.ungelesen ?? 0) { sucheOffen = true }
+            detail(vollbild: true)
+                .environment(\.sucheOeffnen) { sucheOffen = true }
+        }
+        .background(Palette.grund.ignoresSafeArea())
+        .sheet(isPresented: $sucheOffen) { SucheBlatt { selection = $0 } }
+    }
+
+    /// Bisheriges Layout: Module im Vollbild. Die Modulleiste schwebt erst ein, wenn man oben links
     /// auf das Lehrerpult-Symbol tippt, und verschwindet nach der Auswahl wieder.
     @ViewBuilder private var dockLayout: some View {
         if leisteFest {
@@ -286,6 +304,8 @@ struct RootView: View {
         [.tafel, .drive, .mail].contains(selection ?? .heute)
     }
 
+    private var ort: Ort? { Ort.von(selection ?? .heute) }
+
     private func detail(vollbild: Bool) -> some View {
         NavigationStack {
             Group {
@@ -293,7 +313,10 @@ struct RootView: View {
             case .heute: HeuteView()
             case .unterricht: UnterrichtView()
             case .schueler: SchuelerModulView()
-            case .noten: NotenModulView()
+            case .noten: if vollbild { NotenVerwaltungView() } else { NotenModulView() }
+            case .zeugnisse: ZeugnisseTeil()
+            case .austeilen: AusteilenView()
+            case .korrigieren: KorrekturView()
             case .listen: ListenView()
             case .tafel: TafelView()
             case .hausaufgaben: HausaufgabenView()
@@ -312,15 +335,16 @@ struct RootView: View {
             }
             }
             .environment(\.modulOeffnen) { selection = $0 }
-            .toolbar {
-                if vollbild && !leisteFest {
-                    // Lehrerpult-Symbol oben links: blendet die Modulleiste ein.
-                    ToolbarItem(placement: .navigation) { ModulleisteKnopf() }
-                }
+            .environment(\.imOrt, vollbild && ort != nil)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if vollbild, let o = ort, o != .jetzt { OrtKopf(ort: o, selection: $selection) }
             }
             #if os(iOS)
-            // Großer Titel wie in Apples Apps; Tafel, Drive und Mail behalten die kleine Leiste.
-            .navigationBarTitleDisplayMode(vollbild && !kleineTitelleiste ? .large : (vollbild ? .inline : .automatic))
+            .toolbar {
+                // Im Ort steht der Titel groß im Kopf; die Leiste darüber trägt nur die Knöpfe.
+                if vollbild, let o = ort, o != .jetzt { ToolbarItem(placement: .principal) { Text("") } }
+            }
+            .navigationBarTitleDisplayMode(vollbild && (ort == nil || ort == .jetzt) && !kleineTitelleiste ? .large : (vollbild ? .inline : .automatic))
             #endif
         }
     }

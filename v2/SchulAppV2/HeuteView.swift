@@ -217,7 +217,7 @@ struct HeuteView: View {
         }
         .overlay(alignment: .bottomTrailing) { bearbeitenKnopf.padding(.trailing, 24).padding(.bottom, 20) }
         .background(Palette.grund.ignoresSafeArea())
-        .navigationTitle("Heute")
+        .navigationTitle("Jetzt")
         .modifier(OhneTitelleiste())
         .task(id: store.doc.einstellungen.aktiveAbos) { await abo.laden(store.doc.einstellungen.aktiveAbos) }
         .task {
@@ -265,17 +265,11 @@ struct HeuteView: View {
     private var kopfzeile: some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 2) {
-                #if os(iOS)
-                // Titelleiste ist auf „Heute“ ausgeblendet: Lehrerpult-Symbol für die Modulleiste hier oben.
-                if sizeClass == .regular && !leisteImmer {
-                    ModulleisteKnopf(groesse: 40).padding(.bottom, 12)
-                }
-                #endif
                 Text(jetzt.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Self.de)).uppercased())
                     .font(.subheadline.weight(.semibold))
                     .tracking(0.3)
                     .foregroundStyle(.secondary)
-                Text("Heute").font(Stil.aktuell.titel())
+                Text("Jetzt").font(Stil.aktuell.titel())
             }
             Spacer()
         }

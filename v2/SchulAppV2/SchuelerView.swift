@@ -140,6 +140,7 @@ struct SchuelerModulView: View {
 
     @EnvironmentObject private var store: SyncStore
     @AppStorage("v2.schuelerKlasse") private var klasseText = ""
+    @Environment(\.imOrt) private var imOrt
     @AppStorage("v2.schuelerTeil") private var teil: Teil = .liste
     @State private var auswahl: Schueler?
     /// Gewählte Hausaufgabe für die Kontrolle: Kachel antippen = vorgezeigt.
@@ -228,7 +229,7 @@ struct SchuelerModulView: View {
                     .help("Hausaufgabe wählen und dann die Kacheln der Schüler antippen, die sie vorgezeigt haben")
                 }
             }
-            if store.klassen.count > 1 {
+            if store.klassen.count > 1 && !imOrt {
                 ToolbarItem {
                     Picker("Klasse", selection: Binding(get: { klasse?.id.uuidString ?? "" }, set: { klasseText = $0 })) {
                         ForEach(store.klassen) { Text($0.name).tag($0.id.uuidString) }

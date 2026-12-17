@@ -10,7 +10,7 @@ enum Stil: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 
     static var aktuell: Stil {
-        Stil(rawValue: UserDefaults.standard.string(forKey: schluessel) ?? "") ?? .pult
+        Stil(rawValue: UserDefaults.standard.string(forKey: schluessel) ?? "") ?? .fokus
     }
 
     var name: String {
@@ -141,7 +141,7 @@ extension View {
 
 /// Eigenschaften: Design wählen.
 struct StilWahl: View {
-    @AppStorage(Stil.schluessel) private var stil: Stil = .pult
+    @AppStorage(Stil.schluessel) private var stil: Stil = .fokus
 
     var body: some View {
         Section {
