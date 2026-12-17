@@ -96,10 +96,27 @@ struct ZeugnisErstellungView: View {
                     let inhalte = k.schuelerSortiert.map { store.zeugnisInhalt(store.zeugnis(klasse: k.id, schueler: $0.id, art: a), klasse: k, schueler: $0) }
                     vorschau = ZeugnisPDF.pdf(inhalte, name: "\(a.rawValue) \(k.name)")
                 }
+                if a == .leg {
+                    Section("Ganze Klasse auf DIN A3 (mittig falten)") {
+                        Button("Selbsteinschätzungsbögen", systemImage: "pencil.and.list.clipboard") { boegen(k, ich: true) }
+                        if k.quelle == nil {
+                            Button("Rückmeldebögen für die Kinder", systemImage: "face.smiling") { boegen(k, ich: false) }
+                            Button("Protokolle", systemImage: "doc.on.doc") {
+                                let inhalte = k.schuelerSortiert.map { store.zeugnisInhalt(store.zeugnis(klasse: k.id, schueler: $0.id, art: .leg), klasse: k, schueler: $0) }
+                                vorschau = ZeugnisPDF.pdf(inhalte, name: "LEG-Protokolle \(k.name)").flatMap(A3Bogen.falten)
+                            }
+                        }
+                    }
+                }
             } label: { Label("Mehr", systemImage: "ellipsis.circle") }
                 .fixedSize()
         }
         .padding(.horizontal).padding(.vertical, 10)
+    }
+
+    private func boegen(_ k: Klasse, ich: Bool) {
+        let b = k.schuelerSortiert.map { store.legBogen(store.zeugnis(klasse: k.id, schueler: $0.id, art: .leg), klasse: k, schueler: $0, ich: ich) }
+        vorschau = LEGBogenPDF.pdf(b, name: (ich ? "LEG-Selbsteinschätzung " : "LEG-Rückmeldung ") + k.name).flatMap(A3Bogen.falten)
     }
 
     private func beitragSenden(_ k: Klasse) {
@@ -287,6 +304,24 @@ struct ZeugnisFormular: View {
                                               name: "\(art.rawValue) \(schueler.nachname) \(schueler.vorname)")
                 }
                 Button("Ganzen Text kopieren", systemImage: "doc.on.doc") { Zwischenablage.kopiere(inhalt.gesamttext) }
+                if leg {
+                    Section("Druck auf DIN A3 (mittig falten)") {
+                        Button("Protokoll", systemImage: "doc.on.doc") {
+                            store.speichere(e, in: \.zeugnisse); geladen = e
+                            vorschau = ZeugnisPDF.pdf([store.zeugnisInhalt(e, klasse: klasse, schueler: schueler)],
+                                                      name: "LEG-Protokoll \(schueler.nachname) \(schueler.vorname)").flatMap(A3Bogen.falten)
+                        }
+                        Button("Rückmeldebogen für das Kind", systemImage: "face.smiling") {
+                            store.speichere(e, in: \.zeugnisse); geladen = e
+                            vorschau = LEGBogenPDF.pdf([store.legBogen(e, klasse: klasse, schueler: schueler, ich: false)],
+                                                       name: "LEG-Rückmeldung \(schueler.nachname) \(schueler.vorname)").flatMap(A3Bogen.falten)
+                        }
+                        Button("Selbsteinschätzungsbogen", systemImage: "pencil.and.list.clipboard") {
+                            vorschau = LEGBogenPDF.pdf([store.legBogen(e, klasse: klasse, schueler: schueler, ich: true)],
+                                                       name: "LEG-Selbsteinschätzung \(schueler.nachname) \(schueler.vorname)").flatMap(A3Bogen.falten)
+                        }
+                    }
+                }
             } label: { Label("PDF", systemImage: "square.and.arrow.up") }
                 .fixedSize()
         }
@@ -677,7 +712,7 @@ struct StufenZeile: View {
     @State private var offen = false
 
     private var stufen: [(String, String)] {
-        leg ? [("1", "fast immer"), ("2", "oft"), ("3", "teilweise"), ("5a", "zu wenig")]
+        leg ? LEGZuarbeit.stufenWahl
             : Bausteine.stufen.map { ($0, $0) }
     }
 
@@ -700,7 +735,7 @@ struct StufenZeile: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     if let st = auswahl {
                         Text(name(st)).monospacedDigit().foregroundStyle(.secondary)
-                            .frame(minWidth: leg ? 64 : 22, alignment: .leading)
+                            .frame(minWidth: leg ? 96 : 22, alignment: .leading)
                         Text(aktiv.map { sprache.platzhalter($0.text(praesens)) } ?? "–")
                             .lineLimit(2).multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -747,7 +782,7 @@ struct StufenZeile: View {
                             } label: {
                                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                                     Text(stName).monospacedDigit().foregroundStyle(.secondary)
-                                        .frame(width: leg ? 64 : 22, alignment: .leading)
+                                        .frame(width: leg ? 96 : 22, alignment: .leading)
                                     Text(sprache.platzhalter(k.text(praesens)))
                                         .multilineTextAlignment(.leading)
                                         .frame(maxWidth: .infinity, alignment: .leading)
