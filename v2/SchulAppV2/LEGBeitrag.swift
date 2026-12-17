@@ -45,13 +45,8 @@ struct LEGZuarbeit: Codable, Equatable, Hashable {
 
     static func istVerhalten(_ tb: String) -> Bool { tb.hasPrefix("sv.") || tb.hasPrefix("lav.") }
 
-    /// Smileys statt Wertungswörtern (Wunsch Manu 17.12.).
-    static let smileys = ["😄", "🙂", "😐", "🙁"]
-    static let stufenWahl: [(String, String)] = [("1", "😄 fast immer"), ("2", "🙂 oft"), ("3", "😐 teilweise"), ("5a", "🙁 zu wenig")]
-    static func stufenName(_ st: String) -> String {
-        let i = Bausteine.legendeIndex(st)
-        return smileys[i] + " " + Bausteine.legendeStufen[i]
-    }
+    static let stufenWahl: [(String, String)] = [("1", "fast immer"), ("2", "oft"), ("3", "teilweise"), ("5a", "zu wenig")]
+    static func stufenName(_ st: String) -> String { Bausteine.legendeStufen[Bausteine.legendeIndex(st)] }
 }
 
 /// Datei „LEG <Klasse> <Lehrkraft>.json“ im ByCS-Drive der Fachlehrkraft, nur für die Klassenleitung freigegeben.
