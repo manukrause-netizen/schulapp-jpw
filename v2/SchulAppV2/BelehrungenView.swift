@@ -242,7 +242,7 @@ struct BelehrungenView: View {
                         Picker("Klasse", selection: Binding(get: { k.id.uuidString }, set: { klasseID = $0 })) {
                             ForEach(klassen) { Text($0.name).tag($0.id.uuidString) }
                         }
-                        .pickerStyle(.menu).fixedSize()
+                        .dropDown(k.name, titel: "Klasse")
                     } else {
                         Text("Klasse \(k.name)").font(.headline)
                     }

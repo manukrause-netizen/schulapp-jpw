@@ -411,3 +411,47 @@ struct ListeMitDetail<Liste: View, Detail: View>: View {
         }
     }
 }
+
+/// Einheitliches Auswahlmenü (Wunsch Manu): Wert fett in einer hellen Kapsel mit Pfeil nach unten.
+/// Statt `.pickerStyle(.menu)` an frei stehenden Pickern (nicht in Formularen) verwenden:
+/// `Picker(…) { … }.dropDown(wertText)`. `titel` steht klein davor (z. B. „Fach“).
+struct DropDown<P: View>: View {
+    let picker: P
+    let wert: String
+    var titel: String? = nil
+
+    var body: some View {
+        Menu {
+            picker.pickerStyle(.inline).labelsHidden()
+        } label: {
+            HStack(spacing: 6) {
+                if let titel {
+                    Text(titel).foregroundStyle(.secondary)
+                }
+                Text(wert.isEmpty ? "Bitte wählen" : wert)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Color.accentColor)
+            }
+            .font(.subheadline)
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(Palette.kachel, in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08)))
+            .contentShape(Capsule())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityValue(wert)
+    }
+}
+
+extension View {
+    /// Siehe `DropDown`. Nur an einem Picker ohne eigenen `.pickerStyle` verwenden.
+    func dropDown(_ wert: String, titel: String? = nil) -> some View {
+        DropDown(picker: self, wert: wert, titel: titel)
+    }
+}

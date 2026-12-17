@@ -396,7 +396,7 @@ struct NotenVerwaltungView: View {
                                                         set: { klasseID = $0; fachWahl = "" })) {
                         ForEach(klassen) { Text($0.name).tag($0.id.uuidString) }
                     }
-                    .pickerStyle(.menu).fixedSize()
+                    .dropDown(k.name, titel: "Klasse")
                 }
                 Picker("Fach", selection: Binding(get: { f }, set: { fachWahl = $0 })) {
                     if f.isEmpty { Text("Bitte wählen").tag("") }
@@ -408,7 +408,7 @@ struct NotenVerwaltungView: View {
                         ForEach(Faecher.mitNoten.filter { !unterrichtet.contains($0) }, id: \.self) { Text($0).tag($0) }
                     }
                 }
-                .pickerStyle(.menu).fixedSize()
+                .dropDown(f, titel: "Fach")
             }
             Spacer(minLength: 8)
             // Aktionen rechts, nur als Symbole: „+“ (neuer Leistungsnachweis) links von „…“ (Mehr).

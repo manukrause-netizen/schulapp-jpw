@@ -20,7 +20,7 @@ struct QualiView: View {
                     Picker("Klasse", selection: Binding(get: { k.id.uuidString }, set: { klasseID = $0; auswahl = nil })) {
                         ForEach(klassen) { Text($0.name).tag($0.id.uuidString) }
                     }
-                    .pickerStyle(.menu).fixedSize()
+                    .dropDown(k.name, titel: "Klasse")
                     Spacer()
                 }
                 .padding(.horizontal).padding(.vertical, 10)

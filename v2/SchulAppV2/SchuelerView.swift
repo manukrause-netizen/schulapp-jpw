@@ -234,7 +234,7 @@ struct SchuelerModulView: View {
                     Picker("Klasse", selection: Binding(get: { klasse?.id.uuidString ?? "" }, set: { klasseText = $0 })) {
                         ForEach(store.klassen) { Text($0.name).tag($0.id.uuidString) }
                     }
-                    .pickerStyle(.menu)
+                    .dropDown(klasse?.name ?? "")
                 }
             }
         }

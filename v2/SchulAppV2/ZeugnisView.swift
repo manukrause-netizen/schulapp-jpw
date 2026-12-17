@@ -60,11 +60,11 @@ struct ZeugnisErstellungView: View {
             Picker("Klasse", selection: Binding(get: { k.id.uuidString }, set: { klasseID = $0; auswahl = nil })) {
                 ForEach(klassen) { Text($0.name).tag($0.id.uuidString) }
             }
-            .pickerStyle(.menu).fixedSize()
+            .dropDown(k.name, titel: "Klasse")
             Picker("Zeugnis", selection: Binding(get: { a }, set: { art = $0 })) {
                 ForEach(arten) { Text($0.rawValue).tag($0) }
             }
-            .pickerStyle(.menu).fixedSize()
+            .dropDown(a.rawValue)
             Spacer()
             Menu {
                 Button("Alle Zeugnisse der Klasse (PDF)", systemImage: "doc.on.doc") {

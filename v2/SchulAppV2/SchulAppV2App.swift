@@ -218,12 +218,39 @@ struct RootView: View {
     }
 
     /// iPad und Mac: Leiste mit den vier Orten (Jetzt, Unterricht, Klassen, Schreibtisch), Suche (⌘K) und Eigenschaften.
-    private var ortLayout: some View {
-        HStack(spacing: 0) {
-            OrtLeiste(selection: $selection, ungelesen: mail.ungelesen ?? 0) { sucheOffen = true }
-            detail(vollbild: true)
-                .environment(\.sucheOeffnen) { sucheOffen = true }
+    @ViewBuilder private var ortLayout: some View {
+        Group {
+            if leisteFest {
+                HStack(spacing: 0) {
+                    OrtLeiste(selection: $selection, ungelesen: mail.ungelesen ?? 0) { sucheOffen = true }
+                    detail(vollbild: true)
+                }
+            } else {
+                // Flexibel: Inhalt im Vollbild, die Leiste schwebt über das Lehrerpult-Symbol oben links ein.
+                ZStack(alignment: .leading) {
+                    detail(vollbild: true)
+                        .environment(\.modulleisteZeigen) { leisteOffen.toggle() }
+                    if leisteOffen {
+                        Color.black.opacity(0.16)
+                            .ignoresSafeArea()
+                            .contentShape(Rectangle())
+                            .onTapGesture { leisteOffen = false }
+                            .accessibilityLabel("Leiste schließen")
+                            .accessibilityAddTraits(.isButton)
+                            .transition(.opacity)
+                        OrtLeiste(selection: Binding(get: { selection }, set: { selection = $0; leisteOffen = false }),
+                                  ungelesen: mail.ungelesen ?? 0) { leisteOffen = false; sucheOffen = true }
+                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                            .shadow(color: .black.opacity(0.14), radius: 24, x: 4, y: 8)
+                            .padding(.vertical, 10).padding(.leading, 10)
+                            .transition(reduceMotion ? .opacity : .move(edge: .leading).combined(with: .opacity))
+                            .background { Button("") { leisteOffen = false }.keyboardShortcut(.cancelAction).opacity(0) }
+                    }
+                }
+                .animation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.3), value: leisteOffen)
+            }
         }
+        .environment(\.sucheOeffnen) { sucheOffen = true }
         .background(Palette.grund.ignoresSafeArea())
         .sheet(isPresented: $sucheOffen) { SucheBlatt { selection = $0 } }
     }
@@ -338,6 +365,12 @@ struct RootView: View {
             .environment(\.imOrt, vollbild && ort != nil)
             .safeAreaInset(edge: .top, spacing: 0) {
                 if vollbild, let o = ort, o != .jetzt { OrtKopf(ort: o, selection: $selection) }
+            }
+            .toolbar {
+                if vollbild && !leisteFest && selection != .heute {
+                    // Lehrerpult-Symbol oben links: blendet die Leiste ein (⌘0).
+                    ToolbarItem(placement: .navigation) { ModulleisteKnopf() }
+                }
             }
             #if os(iOS)
             .toolbar {

@@ -364,8 +364,7 @@ struct TafelLeiste: View {
                     Text("Alle Klassen").tag("")
                     ForEach(store.klassen) { Text($0.name).tag($0.id.uuidString) }
                 }
-                .labelsHidden()
-                .pickerStyle(.menu)
+                .dropDown(klasseFilter.isEmpty ? "Alle Klassen" : store.klassen.first { $0.id.uuidString == klasseFilter }?.name ?? "Alle Klassen")
                 .frame(maxWidth: .infinity, alignment: .leading)
                 abschnitt("Tafelbilder")
                 Picker("Tafelbild", selection: Binding(get: { s.bild?.id.uuidString ?? "" }, set: { auswahlID = $0 })) {
@@ -373,8 +372,7 @@ struct TafelLeiste: View {
                         Text(t.name + (t.klasse.map { " (" + store.klassenName($0) + ")" } ?? "")).tag(t.id.uuidString)
                     }
                 }
-                .labelsHidden()
-                .pickerStyle(.menu)
+                .dropDown(s.bild?.name ?? "")
                 .frame(maxWidth: .infinity, alignment: .leading)
                 FlussLayout(abstand: 6) {
                     Button("+ Neu", action: neu)

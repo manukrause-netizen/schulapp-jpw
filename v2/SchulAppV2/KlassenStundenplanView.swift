@@ -82,8 +82,7 @@ struct KlassenStundenplanView: View {
                 Picker("Klasse", selection: Binding(get: { k.id.uuidString }, set: { klasseID = $0 })) {
                     ForEach(store.klassen) { Text($0.name).tag($0.id.uuidString) }
                 }
-                .pickerStyle(.menu)
-                .fixedSize()
+                .dropDown(k.name, titel: "Klasse")
                 Button { meineStundenUebernehmen(k) } label: {
                     Label("Meine Stunden übernehmen", systemImage: "square.and.arrow.down")
                 }

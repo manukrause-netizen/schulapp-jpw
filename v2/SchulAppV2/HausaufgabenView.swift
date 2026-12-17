@@ -92,7 +92,7 @@ struct HausaufgabenView: View {
                         Picker("Klasse", selection: Binding(get: { klasseFuerKacheln?.id.uuidString ?? "" }, set: { kachelKlasse = $0 })) {
                             ForEach(store.klassen) { Text($0.name).tag($0.id.uuidString) }
                         }
-                        .pickerStyle(.menu)
+                        .dropDown(klasseFuerKacheln?.name ?? "")
                     }
                 }
             } else {
