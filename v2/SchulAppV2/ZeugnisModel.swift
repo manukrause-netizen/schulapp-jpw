@@ -394,6 +394,36 @@ struct ZeugnisSprache {
         return out
     }
 
+    /// Eigene Texte: Steht der Vorname mehrmals am Satzanfang, wechselt die Bezeichnung automatisch wie bei den
+    /// Kommentaren (Vorname → er/sie → der Schüler/die Schülerin). Nur am Satzanfang (Nominativ, grammatisch sicher)
+    /// und nur bei eingetragenem Geschlecht männlich/weiblich; die erste Nennung im Feld bleibt der Vorname.
+    func abwechseln(_ text: String, zaehler: inout Int) -> String {
+        guard g != .offen, !vorname.isEmpty else { return text }
+        let muster = #"(?<![\p{L}\p{N}])"# + NSRegularExpression.escapedPattern(for: vorname) + #"(?![\p{L}\p{N}'’])"#
+        var ersteNennung = true
+        var out = ""
+        var rest = Substring(text)
+        while let r = rest.range(of: muster, options: .regularExpression) {
+            out += rest[..<r.lowerBound]
+            let gefunden = String(rest[r])
+            rest = rest[r.upperBound...]
+            guard Self.anfang(out) else { out += gefunden; continue }
+            if ersteNennung { while Self.form(zaehler) == 1 { zaehler += 1 } }
+            ersteNennung = false
+            let form = Self.form(zaehler)
+            zaehler += 1
+            let ersatz: String
+            switch form {
+            case 1: ersatz = wahl("er", "sie")
+            case 2: ersatz = wahl("der Schüler", "die Schülerin")
+            default: ersatz = vorname
+            }
+            out += ersatz.prefix(1).uppercased() + ersatz.dropFirst()
+        }
+        out += rest
+        return out
+    }
+
     /// Kommentar zur Auswahl: Schülername als Platzhalter, Pronomen passend zum Geschlecht.
     func platzhalter(_ text: String) -> String {
         let t = text.replacingOccurrences(of: #"\[(N|D|VN|DS)\]"#, with: "[Name]", options: .regularExpression)
@@ -402,7 +432,7 @@ struct ZeugnisSprache {
 
     /// Steht die Einfügestelle am Satzanfang?
     private static func anfang(_ s: String) -> Bool {
-        let t = s.trimmingCharacters(in: .whitespaces)
+        let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let l = t.last else { return true }
         return ".!?:".contains(l) && !t.hasSuffix("z. B.")
     }
@@ -512,9 +542,10 @@ extension SyncStore {
     }
 
     /// Fertiger Text eines Feldes: von Hand geändert oder aus den Kommentaren, mit wechselnder Bezeichnung.
+    /// Von Hand geänderte Texte bleiben beim Bearbeiten unverändert; die wechselnde Bezeichnung kommt erst im Zeugnis.
     func zeugnisText(_ e: ZeugnisEintrag, _ feld: String, sprache: ZeugnisSprache, jahrgang: Int?) -> String {
-        zeugnisTexte(e, sprache: sprache, jahrgang: jahrgang)[feld]
-            ?? e.texte[feld] ?? sprache.setze(rohtext(e, feld, jahrgang: jahrgang))
+        e.texte[feld] ?? zeugnisTexte(e, sprache: sprache, jahrgang: jahrgang)[feld]
+            ?? sprache.setze(rohtext(e, feld, jahrgang: jahrgang))
     }
 
     /// Alle Felder in Zeugnisreihenfolge. Die Bezeichnung (Vorname, Pronomen, „der Schüler“) wechselt
@@ -523,7 +554,7 @@ extension SyncStore {
         var z = 0
         var t: [String: String] = [:]
         for feld in ["sozial", "lav"] + zeugnisFaecher(e).map(Bausteine.fachID) {
-            if let h = e.texte[feld] { t[feld] = h; continue }
+            if let h = e.texte[feld] { t[feld] = sprache.abwechseln(h, zaehler: &z); continue }
             t[feld] = sprache.setze(rohtext(e, feld, jahrgang: jahrgang), zaehler: &z)
         }
         return t
