@@ -26,7 +26,7 @@ enum Zwischenablage {
 
 /// Alles, was im Zeugnis steht – für PDF, Vorschau und Kopieren.
 struct ZeugnisInhalt {
-    struct Fach { let name: String; let note: String; let text: String; var wahlpflicht = false; var fach = "" }
+    struct Fach { let name: String; let note: String; let text: String; var wahlpflicht = false }
     var art: ZeugnisArt
     var schule: String
     var titel: String
@@ -49,8 +49,6 @@ struct ZeugnisInhalt {
     // Lernentwicklungsgespräch
     var stufen: [String: String] = [:]
     var ziele: [LEGZiel] = []
-    /// LEG: Teilnehmende (nil = Standardzeile).
-    var teilnehmende: String? = nil
 
     /// JPW: nach jedem Absatz „-/-“.
     func absatz(_ t: String) -> String { Self.absatz(t, strich: strich) }
@@ -92,7 +90,7 @@ extension SyncStore {
             let note = zeugnisNote(e, fach: f, klasse: k, schueler: s) ?? ""
             return ZeugnisInhalt.Fach(name: Zeugnis.fachName(f), note: note,
                                       text: texte[Bausteine.fachID(f)] ?? "",
-                                      wahlpflicht: Zeugnis.istWahlpflicht(f, jahrgang: jg), fach: f)
+                                      wahlpflicht: Zeugnis.istWahlpflicht(f, jahrgang: jg))
         }
         var bem = e.bemerkungen
         if let p = e.projektNote, (jg ?? 0) >= 9, !k.istMZug, e.art != .zwischen {
@@ -109,9 +107,9 @@ extension SyncStore {
             faecher: faecher,
             engagement: e.engagement, bemerkungen: bem,
             gefaehrdung: (e.art == .zwischen || e.art == .leg) ? e.gefaehrdung?.satz(jahrgang: jg) : nil,
-            ortDatum: (v.ort.isEmpty ? "" : v.ort + ", ") + ((e.art == .leg ? e.gespraech : nil) ?? zeugnisDatum(e.art)).formatted(df),
+            ortDatum: (v.ort.isEmpty ? "" : v.ort + ", ") + zeugnisDatum(e.art).formatted(df),
             schulleitung: v.schulleitung, klassenleitung: v.klassenleitung, strich: v.strichStrich,
-            stufen: e.stufen, ziele: e.ziele ?? [], teilnehmende: e.teilnehmende)
+            stufen: e.stufen, ziele: e.ziele ?? [])
     }
 }
 
@@ -238,16 +236,6 @@ final class PDFSatz {
         offen = false
     }
 
-    /// Füllt das aktuelle Dokument mit leeren Seiten auf ein Vielfaches von 4 auf
-    /// (LEG-Bogen = ein DIN-A3-Blatt, mittig gefaltet: 4 A4-Seiten).
-    func vierSeitig() {
-        guard offen else { return }
-        let f = fusszeile
-        fusszeile = nil
-        while seiteImDokument % 4 != 0 { neueSeite() }
-        fusszeile = f
-    }
-
     func schliessen() {
         if offen { seiteBeenden() }
         ctx.closePDF()
@@ -299,43 +287,6 @@ final class PDFSatz {
         ctx.setStrokeColor(CGColor(gray: 0, alpha: 1))
         ctx.setLineWidth(0.6)
         ctx.stroke(r)
-    }
-
-    /// Text an beliebiger Stelle in der aktuellen Zeile (ohne Vorschub); gibt die Höhe zurück.
-    @discardableResult
-    func schreibe(_ a: NSAttributedString, x: CGFloat, breite w: CGFloat, dy: CGFloat = 0) -> CGFloat {
-        zeichne(a, x: x, y: y + dy, breite: w)
-    }
-
-    /// Smiley für eine LEG-Stufe (0 = fast immer … 3 = zu wenig); `an` = ausgewählt (grau gefüllt, kräftig).
-    func smiley(_ r: CGRect, stufe: Int, an: Bool = false) {
-        let d = min(r.width, r.height)
-        let rad = d / 2
-        let c = CGPoint(x: r.midX, y: r.midY)
-        let kreis = CGRect(x: c.x - rad, y: c.y - rad, width: d, height: d).insetBy(dx: 0.6, dy: 0.6)
-        if an {
-            ctx.setFillColor(CGColor(gray: 0.8, alpha: 1))
-            ctx.fillEllipse(in: kreis)
-        }
-        let grau: CGFloat = an ? 0 : 0.4
-        ctx.setStrokeColor(CGColor(gray: grau, alpha: 1))
-        ctx.setFillColor(CGColor(gray: grau, alpha: 1))
-        ctx.setLineWidth(an ? 1.4 : 0.8)
-        ctx.strokeEllipse(in: kreis)
-        let auge = rad * 0.13
-        let augenX: [CGFloat] = [-0.35, 0.35]
-        for dx in augenX {
-            ctx.fillEllipse(in: CGRect(x: c.x + rad * dx - auge, y: c.y - rad * 0.25 - auge, width: auge * 2, height: auge * 2))
-        }
-        // Mund: lachend, lächelnd, gerade, traurig (y wächst nach unten).
-        let kruemmung: [CGFloat] = [0.6, 0.32, 0, -0.32]
-        let k = kruemmung[max(0, min(3, stufe))]
-        let yEnde = c.y + rad * (k < 0 ? 0.48 : 0.22)
-        ctx.setLineCap(.round)
-        ctx.move(to: CGPoint(x: c.x - rad * 0.45, y: yEnde))
-        ctx.addQuadCurve(to: CGPoint(x: c.x + rad * 0.45, y: yEnde), control: CGPoint(x: c.x, y: yEnde + rad * k))
-        ctx.strokePath()
-        ctx.setLineCap(.butt)
     }
 
     func kreuz(_ r: CGRect) {
@@ -442,7 +393,7 @@ enum ZeugnisPDF {
         guard let satz = PDFSatz(url: url) else { return nil }
         for z in inhalte {
             satz.fusszeile = "\(z.name), \(z.titel) \(z.schuljahr)"
-            if z.art == .leg { satz.folgeKopf = nil; leg(z, satz); satz.vierSeitig() } else { zeugnis(z, satz) }
+            if z.art == .leg { satz.folgeKopf = nil; leg(z, satz) } else { zeugnis(z, satz) }
         }
         satz.schliessen()
         return url
@@ -581,21 +532,31 @@ enum ZeugnisPDF {
 
     private static func leg(_ z: ZeugnisInhalt, _ s: PDFSatz) {
         kopf(z, s)
-        s.block(PDFSatz.text("Teilnehmende: " + (z.teilnehmende ?? "\(z.name), Erziehungsberechtigte, Klassenleitung"),
-                             groesse: 10, ausrichtung: .links))
+        s.block(PDFSatz.text("Teilnehmende: \(z.name), Erziehungsberechtigte, Klassenleitung", groesse: 10, ausrichtung: .links))
         s.abstand(10)
         if !z.engagement.isEmpty { feld("Zusätzliches Engagement", z.engagement, z, s) }
 
-        func raster(_ titel: String, _ zeilen: [(id: String, name: String)]) {
-            LEGBogenPDF.kopfZeile(titel, s)
-            for t in zeilen {
-                LEGBogenPDF.zeile(PDFSatz.text(t.name, groesse: 10, ausrichtung: .links),
-                                  stufe: z.stufen[t.id].map(Bausteine.legendeIndex), s)
+        func raster(_ titel: String, _ tb: [Teilbereich]) {
+            let spalte: CGFloat = 62
+            let w = s.innen - 4 * spalte
+            s.brauche(20 + CGFloat(tb.count) * 22)
+            s.zeile(PDFSatz.text(titel, fett: true, ausrichtung: .links),
+                    PDFSatz.text(Bausteine.legendeStufen.joined(separator: "   "), groesse: 8, ausrichtung: .rechts), rechtsBreite: 4 * spalte)
+            s.abstand(4)
+            for t in tb {
+                let y0 = s.y
+                s.zeile(PDFSatz.text(t.name, groesse: 10, ausrichtung: .links), PDFSatz.text(" ", groesse: 10), rechtsBreite: 4 * spalte)
+                for i in 0..<4 {
+                    let r = CGRect(x: s.links + w + CGFloat(i) * spalte + spalte / 2 - 7, y: y0, width: 14, height: 14)
+                    s.kasten(r)
+                    if let st = z.stufen[t.id], Bausteine.legendeIndex(st) == i { s.kreuz(r) }
+                }
+                s.abstand(8)
             }
             s.abstand(8)
         }
-        raster("Sozialverhalten", Bausteine.sozial.map { ($0.id, $0.name) })
-        raster("Lern- und Arbeitsverhalten", Bausteine.lernArbeit.map { ($0.id, $0.name) })
+        raster("Sozialverhalten", Bausteine.sozial)
+        raster("Lern- und Arbeitsverhalten", Bausteine.lernArbeit)
         if !z.sozial.isEmpty || !z.lav.isEmpty {
             feld("Rückmeldung", [z.sozial, z.lav].filter { !$0.isEmpty }.joined(separator: "\n"), z, s)
         }
@@ -603,20 +564,10 @@ enum ZeugnisPDF {
         s.block(PDFSatz.text("Fächer", fett: true, ausrichtung: .links))
         s.abstand(4)
         for f in z.faecher {
-            let ks = Bausteine.kompetenzen[f.fach] ?? []
-            let zeilen: [(id: String, name: String)] = ks.isEmpty
-                ? (z.stufen[Bausteine.fachID(f.fach)] != nil ? [(Bausteine.fachID(f.fach), "Einschätzung")] : [])
-                : ks.enumerated().map { (Bausteine.kompetenzID(f.fach, $0.offset), $0.element) }
-            let note = f.note.isEmpty || f.note == "–" ? "" : "Note: \(f.note)"
-            if zeilen.isEmpty {
-                s.zeile(PDFSatz.text(f.name, groesse: 10, fett: true, ausrichtung: .links),
-                        PDFSatz.text(note, groesse: 10, ausrichtung: .rechts))
-            } else {
-                raster(f.name + (note.isEmpty ? "" : " (\(note))"), zeilen)
-                s.abstand(-6)
-            }
+            s.zeile(PDFSatz.text(f.name, groesse: 10, ausrichtung: .links),
+                    PDFSatz.text(f.note.isEmpty || f.note == "–" ? "" : "Note: \(f.note)", groesse: 10, ausrichtung: .rechts))
             if !f.text.isEmpty { s.block(PDFSatz.text(f.text, groesse: 10), einzug: 12) }
-            s.abstand(6)
+            s.abstand(4)
         }
         s.abstand(8)
         if let g = z.gefaehrdung { feld("Gefährdung", g, z, s) }
@@ -640,44 +591,5 @@ enum ZeugnisPDF {
         s.abstand(6)
         s.block(PDFSatz.text(z.ortDatum, ausrichtung: .links))
         s.unterschriften([("Schülerin/Schüler", ""), ("Erziehungsberechtigte", ""), ("Klassenleitung", z.klassenleitung)])
-    }
-}
-
-// MARK: - DIN-A3-Bogen
-
-/// Ordnet A4-Seiten für den Druck auf DIN A3 quer an: je 4 Seiten ein Blatt, mittig gefaltet ergibt einen Bogen.
-/// Vorderseite: Seite 4 links, Seite 1 rechts; Rückseite: Seite 2 links, Seite 3 rechts
-/// (doppelseitig über die kurze Kante drucken).
-enum A3Bogen {
-    static func falten(_ a4: URL) -> URL? {
-        guard let doc = CGPDFDocument(a4 as CFURL), doc.numberOfPages > 0 else { return nil }
-        let url = a4.deletingPathExtension().appendingPathExtension("A3.pdf")
-        let a4b: CGFloat = 595, a4h: CGFloat = 842
-        var box = CGRect(x: 0, y: 0, width: 2 * a4b, height: a4h)
-        guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else { return nil }
-        let n = doc.numberOfPages
-        var start = 1
-        while start <= n {
-            // Seitennummern im Bogen 1…4 → Seiten im Dokument (fehlende = leer).
-            func seite(_ i: Int) -> CGPDFPage? { start + i - 1 <= n ? doc.page(at: start + i - 1) : nil }
-            for (links, rechts) in [(4, 1), (2, 3)] {
-                ctx.beginPDFPage(nil)
-                for (spalte, nr) in [(0, links), (1, rechts)] {
-                    guard let p = seite(nr) else { continue }
-                    let r = p.getBoxRect(.mediaBox)
-                    let skala = min(a4b / r.width, a4h / r.height)
-                    ctx.saveGState()
-                    ctx.translateBy(x: CGFloat(spalte) * a4b, y: 0)
-                    ctx.scaleBy(x: skala, y: skala)
-                    ctx.translateBy(x: -r.minX, y: -r.minY)
-                    ctx.drawPDFPage(p)
-                    ctx.restoreGState()
-                }
-                ctx.endPDFPage()
-            }
-            start += 4
-        }
-        ctx.closePDF()
-        return url
     }
 }

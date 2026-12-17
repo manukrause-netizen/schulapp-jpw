@@ -75,13 +75,6 @@ struct ZeugnisEintrag: SyncRecord {
     /// Gesamtnote der Projektprüfung (Jgst. 9).
     var projektNote: Int? = nil
     var ziele: [LEGZiel]? = nil
-    /// LEG: Teilnehmende (nil = Standardzeile) und Tag des Gesprächs (nil = Zeugnisdatum).
-    var teilnehmende: String? = nil
-    var gespraech: Date? = nil
-    /// LEG: Zuarbeit der Fachlehrkräfte (nur bei der Klassenleitung, MSO § 18 Abs. 6).
-    var beitraege: [LEGZuarbeit]? = nil
-    /// Teilbereich-ID → Lehrkraft, deren Einschätzung übernommen wurde (grau angezeigt, bis die Klassenleitung ändert).
-    var herkunft: [String: String]? = nil
     var fertig: Bool? = nil
     var geaendert = Date()
     var geloescht = false
@@ -113,8 +106,6 @@ struct ZeugnisVorgaben: Codable, Equatable {
     var strichStrich = true
     /// Zeugnisdatum je Art (ISO-Datum).
     var datum: [String: String] = [:]
-    /// Sätze des LEG-Selbsteinschätzungs- und Rückmeldebogens (nil = Standard, LEGSaetze.standard).
-    var legSaetze: [LEGSatz]? = nil
 }
 
 // MARK: - Schuljahr und Termine

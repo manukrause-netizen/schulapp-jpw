@@ -11,10 +11,6 @@ struct ZeugnisErstellungView: View {
     @State private var auswahl: UUID?
     @State private var vorschau: URL?
     @State private var vorgabenZeigen = false
-    @State private var beitraegeZeigen = false
-    @State private var saetzeZeigen = false
-    @State private var meldung: String?
-    @State private var sendet = false
 
     private var klassen: [Klasse] {
         store.doc.klassen.aktiv.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -28,7 +24,12 @@ struct ZeugnisErstellungView: View {
             VStack(spacing: 0) {
                 kopf(k, arten: arten, art: a)
                 Divider()
-                if k.schuelerSortiert.isEmpty {
+                if a == .leg {
+                    // Lernentwicklungsgespräch wird neu konzipiert (Entscheidung Manu 17.12.2026).
+                    ContentUnavailableView("Inhalt folgt", systemImage: "person.2.wave.2",
+                                           description: Text("Das Lernentwicklungsgespräch wird gerade neu gestaltet."))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if k.schuelerSortiert.isEmpty {
                     ContentUnavailableView("Keine Schüler", systemImage: "person.3",
                                            description: Text("Trage die Schüler unter Einstellungen → Klassen → \(k.name) ein."))
                 } else {
@@ -37,13 +38,8 @@ struct ZeugnisErstellungView: View {
                     } detail: {
                         Group {
                             if let s = k.schuelerSortiert.first(where: { $0.id == auswahl }) {
-                                if a == .leg && k.quelle != nil {
-                                    LEGZuarbeitFormular(klasse: k, schueler: s)
-                                        .id(s.id.uuidString + "zuarbeit" + k.id.uuidString)
-                                } else {
-                                    ZeugnisFormular(klasse: k, schueler: s, art: a)
-                                        .id(s.id.uuidString + a.rawValue + k.id.uuidString)
-                                }
+                                ZeugnisFormular(klasse: k, schueler: s, art: a)
+                                    .id(s.id.uuidString + a.rawValue + k.id.uuidString)
                             } else {
                                 ContentUnavailableView("Schüler wählen", systemImage: "doc.text",
                                                        description: Text("Wähle links eine Schülerin oder einen Schüler."))
@@ -53,20 +49,11 @@ struct ZeugnisErstellungView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
-                if a == .leg && k.quelle != nil {
-                    ErklaerLeiste(text: "Deine Einschätzungen gehen als LEG-Beitrag an \(k.klassenleitungName ?? "die Klassenleitung"). Sie entscheidet im Einvernehmen mit den Lehrkräften der Klasse (MSO § 18 Abs. 6).")
-                } else {
-                    ErklaerLeiste(text: "Zeugnistexte nach den Zeugnisvorgaben der JPW. Schuljahr \(ZeugnisTermine.schuljahr), \(a.rawValue) im \(a.praesens ? "Präsens" : "Präteritum").")
-                }
+                ErklaerLeiste(text: "Zeugnistexte nach den Zeugnisvorgaben der JPW. Schuljahr \(ZeugnisTermine.schuljahr), \(a.rawValue) im \(a.praesens ? "Präsens" : "Präteritum").")
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .quickLookPreview($vorschau)
             .sheet(isPresented: $vorgabenZeigen) { ZeugnisVorgabenView() }
-            .sheet(isPresented: $beitraegeZeigen) { LEGBeitraegeUebersicht(klasse: k) }
-            .sheet(isPresented: $saetzeZeigen) { LEGSaetzeView() }
-            .alert("Lernentwicklungsgespräch", isPresented: Binding(get: { meldung != nil }, set: { if !$0 { meldung = nil } })) {
-                Button("OK") { meldung = nil }
-            } message: { Text(meldung ?? "") }
         } else {
             ContentUnavailableView("Keine Klassen", systemImage: "person.3",
                                    description: Text("Lege zuerst unter Einstellungen → Klassen eine Klasse an."))
@@ -84,34 +71,11 @@ struct ZeugnisErstellungView: View {
             }
             .pickerStyle(.menu).fixedSize()
             Spacer()
-            if sendet { ProgressView().controlSize(.small) }
-            if a == .leg && k.quelle != nil {
-                Button("LEG-Beitrag an Klassenleitung senden", systemImage: "paperplane") { beitragSenden(k) }
-                    .buttonStyle(.borderedProminent).disabled(sendet)
-            }
-            if a == .leg && k.klassenleitung == true && k.quelle == nil {
-                Button("Beiträge abrufen", systemImage: "tray.and.arrow.down") { beitraegeAbrufen() }
-                    .buttonStyle(.bordered).disabled(sendet)
-                Button("Übersicht", systemImage: "person.3.sequence") { beitraegeZeigen = true }
-                    .buttonStyle(.bordered)
-            }
             Menu {
                 Button("Alle Zeugnisse der Klasse (PDF)", systemImage: "doc.on.doc") {
+                    guard a != .leg else { return }
                     let inhalte = k.schuelerSortiert.map { store.zeugnisInhalt(store.zeugnis(klasse: k.id, schueler: $0.id, art: a), klasse: k, schueler: $0) }
                     vorschau = ZeugnisPDF.pdf(inhalte, name: "\(a.rawValue) \(k.name)")
-                }
-                if a == .leg {
-                    Button("Selbsteinschätzungsbogen bearbeiten …", systemImage: "pencil.and.list.clipboard") { saetzeZeigen = true }
-                    Section("Ganze Klasse auf DIN A3 (mittig falten)") {
-                        Button("Selbsteinschätzungsbögen", systemImage: "pencil.and.list.clipboard") { boegen(k, ich: true) }
-                        if k.quelle == nil {
-                            Button("Rückmeldebögen für die Kinder", systemImage: "face.smiling") { boegen(k, ich: false) }
-                            Button("Protokolle", systemImage: "doc.on.doc") {
-                                let inhalte = k.schuelerSortiert.map { store.zeugnisInhalt(store.zeugnis(klasse: k.id, schueler: $0.id, art: .leg), klasse: k, schueler: $0) }
-                                vorschau = ZeugnisPDF.pdf(inhalte, name: "LEG-Protokolle \(k.name)").flatMap(A3Bogen.falten)
-                            }
-                        }
-                    }
                 }
                 Divider()
                 Button("Schule, Unterschriften und Bausteine …", systemImage: "slider.horizontal.3") { vorgabenZeigen = true }
@@ -119,34 +83,6 @@ struct ZeugnisErstellungView: View {
                 .fixedSize()
         }
         .padding(.horizontal).padding(.vertical, 10)
-    }
-
-    private func boegen(_ k: Klasse, ich: Bool) {
-        let b = k.schuelerSortiert.map { store.legBogen(store.zeugnis(klasse: k.id, schueler: $0.id, art: .leg), klasse: k, schueler: $0, ich: ich) }
-        vorschau = LEGBogenPDF.pdf(b, name: (ich ? "LEG-Selbsteinschätzung " : "LEG-Rückmeldung ") + k.name).flatMap(A3Bogen.falten)
-    }
-
-    private func beitragSenden(_ k: Klasse) {
-        sendet = true
-        Task {
-            defer { sendet = false }
-            do {
-                let n = try await KlassenByCS.shared.legBeitragSenden(k, store: store)
-                meldung = "Deine Einschätzungen zu \(n) Kindern liegen in deinem ByCS-Drive (Ordner „\(Notenliste.ordner)“) und sind nur für \(k.klassenleitungName ?? "die Klassenleitung") freigegeben. Nach Änderungen einfach erneut senden."
-            } catch { meldung = error.localizedDescription }
-        }
-    }
-
-    private func beitraegeAbrufen() {
-        sendet = true
-        Task {
-            defer { sendet = false }
-            do {
-                DriveBrowser.shared.ladeStart()
-                let n = try await KlassenByCS.shared.notenlistenEmpfangen(store)
-                meldung = n == 0 ? "Keine neuen oder geänderten Beiträge." : "\(n) Notenliste(n) bzw. LEG-Beiträge übernommen."
-            } catch { meldung = error.localizedDescription }
-        }
     }
 
     private func liste(_ k: Klasse, art a: ZeugnisArt) -> some View {
@@ -227,7 +163,6 @@ struct ZeugnisFormular: View {
                 if !leg { bemerkungKarte() }
                 rechnerKarte(rechnung, noten: n)
                 if leg { zieleKarte() }
-                if leg { gespraechKarte() }
             }
             .padding()
             .frame(maxWidth: 900, alignment: .leading)
@@ -311,24 +246,6 @@ struct ZeugnisFormular: View {
                                               name: "\(art.rawValue) \(schueler.nachname) \(schueler.vorname)")
                 }
                 Button("Ganzen Text kopieren", systemImage: "doc.on.doc") { Zwischenablage.kopiere(inhalt.gesamttext) }
-                if leg {
-                    Section("Druck auf DIN A3 (mittig falten)") {
-                        Button("Protokoll", systemImage: "doc.on.doc") {
-                            store.speichere(e, in: \.zeugnisse); geladen = e
-                            vorschau = ZeugnisPDF.pdf([store.zeugnisInhalt(e, klasse: klasse, schueler: schueler)],
-                                                      name: "LEG-Protokoll \(schueler.nachname) \(schueler.vorname)").flatMap(A3Bogen.falten)
-                        }
-                        Button("Rückmeldebogen für das Kind", systemImage: "face.smiling") {
-                            store.speichere(e, in: \.zeugnisse); geladen = e
-                            vorschau = LEGBogenPDF.pdf([store.legBogen(e, klasse: klasse, schueler: schueler, ich: false)],
-                                                       name: "LEG-Rückmeldung \(schueler.nachname) \(schueler.vorname)").flatMap(A3Bogen.falten)
-                        }
-                        Button("Selbsteinschätzungsbogen", systemImage: "pencil.and.list.clipboard") {
-                            vorschau = LEGBogenPDF.pdf([store.legBogen(e, klasse: klasse, schueler: schueler, ich: true)],
-                                                       name: "LEG-Selbsteinschätzung \(schueler.nachname) \(schueler.vorname)").flatMap(A3Bogen.falten)
-                        }
-                    }
-                }
             } label: { Label("PDF", systemImage: "square.and.arrow.up") }
                 .fixedSize()
         }
@@ -350,7 +267,6 @@ struct ZeugnisFormular: View {
         Binding(get: { e.stufen[tb] }, set: {
             e.stufen[tb] = $0
             if var w = e.wahl { w[tb] = nil; e.wahl = w.isEmpty ? nil : w }
-            if var h = e.herkunft { h[tb] = nil; e.herkunft = h.isEmpty ? nil : h }
         })
     }
 
@@ -360,8 +276,7 @@ struct ZeugnisFormular: View {
 
     private func zeile(_ titel: String, _ tb: String, feld: String) -> some View {
         StufenZeile(titel: titel, teilbereich: tb, auswahl: stufe(tb), wahl: wahl(tb), leg: leg,
-                    jahrgang: klasse.jahrgang, sprache: sprache, praesens: art.praesens,
-                    von: leg ? e.herkunft?[tb] : nil) { satz in
+                    jahrgang: klasse.jahrgang, sprache: sprache, praesens: art.praesens) { satz in
             // Von Hand geänderter Text: gewählten Kommentar anhängen, sonst entsteht der Text automatisch.
             if let alt = e.texte[feld] {
                 e.texte[feld] = alt.trimmingCharacters(in: .whitespacesAndNewlines) + (alt.isEmpty ? "" : " ") + satz
@@ -404,7 +319,6 @@ struct ZeugnisFormular: View {
         return Karte(titel: titel, symbol: feld == "sozial" ? "person.2" : "brain.head.profile") {
             ForEach(teil) { t in
                 zeile(t.name, t.id, feld: feld)
-                if leg { vorschlaege(t.id) }
             }
             if !beobachtungen.isEmpty {
                 DisclosureGroup("Beobachtungen aus dem Modul Schüler (\(beobachtungen.count))") {
@@ -469,7 +383,6 @@ struct ZeugnisFormular: View {
             } else {
                 zeile("Bemerkung", Bausteine.fachID(f), feld: Bausteine.fachID(f))
             }
-            if leg { fachBemerkungen(f) }
             textFeld(Bausteine.fachID(f), platzhalter: "Text zum Fach (optional)")
             Divider()
         }
@@ -614,63 +527,6 @@ struct ZeugnisFormular: View {
 
     // MARK: Lernentwicklungsgespräch
 
-    /// Vorschläge der Fachlehrkräfte zu einem Teilbereich des Verhaltens; Antippen übernimmt das Kreuz.
-    @ViewBuilder private func vorschlaege(_ tb: String) -> some View {
-        let vs = (e.beitraege ?? []).compactMap { z in z.stufen[tb].map { (name: z.lehrkraft, stufe: $0) } }
-            .sorted { $0.name < $1.name }
-        if !vs.isEmpty {
-            HStack(spacing: 6) {
-                Text("Vorschläge:").font(.caption).foregroundStyle(.secondary)
-                    .frame(width: 170, alignment: .trailing)
-                ForEach(vs, id: \.name) { v in
-                    Button("\(v.name): \(LEGZuarbeit.stufenName(v.stufe))") {
-                        e.stufen[tb] = v.stufe
-                        if var w = e.wahl { w[tb] = nil; e.wahl = w.isEmpty ? nil : w }
-                        var h = e.herkunft ?? [:]; h[tb] = v.name; e.herkunft = h
-                    }
-                    .buttonStyle(.bordered).font(.caption)
-                }
-                Spacer(minLength: 0)
-            }
-        }
-    }
-
-    /// Kurzbemerkungen der Fachlehrkräfte zu einem Fach; „Übernehmen“ hängt sie an den Fachtext an.
-    @ViewBuilder private func fachBemerkungen(_ f: String) -> some View {
-        let bs = (e.beitraege ?? []).compactMap { z in z.bemerkungen[f].map { (name: z.lehrkraft, text: $0) } }
-        ForEach(bs, id: \.name) { b in
-            HStack(alignment: .firstTextBaseline) {
-                Text("\(b.name): ").font(.caption.weight(.semibold)) + Text(b.text).font(.caption)
-                Spacer()
-                Button("Übernehmen") {
-                    let alt = feldText(Bausteine.fachID(f)).trimmingCharacters(in: .whitespacesAndNewlines)
-                    e.texte[Bausteine.fachID(f)] = alt.isEmpty ? b.text : alt + " " + b.text
-                }
-                .buttonStyle(.borderless).font(.caption)
-            }
-            .foregroundStyle(.secondary)
-        }
-    }
-
-    private func gespraechKarte() -> some View {
-        Karte(titel: "Gespräch", symbol: "person.3") {
-            TextField("Teilnehmende (leer: \(schueler.vorname) \(schueler.nachname), Erziehungsberechtigte, Klassenleitung)",
-                      text: Binding(get: { e.teilnehmende ?? "" }, set: { e.teilnehmende = $0.isEmpty ? nil : $0 }), axis: .vertical)
-                .lineLimit(1...4).textFieldStyle(.roundedBorder)
-            HStack {
-                DatePicker("Gespräch am", selection: Binding(get: { e.gespraech ?? store.zeugnisDatum(.leg) },
-                                                             set: { e.gespraech = $0 }), displayedComponents: .date)
-                    .fixedSize()
-                if e.gespraech != nil {
-                    Button("Zeugnisdatum verwenden") { e.gespraech = nil }.font(.caption)
-                }
-                Spacer()
-            }
-            Text("Teilnehmende einzeln mit Funktion, z. B. „Mutter“, „Fachlehrkraft Mathematik“ (MSO § 18 Abs. 9).")
-                .font(.caption).foregroundStyle(.secondary)
-        }
-    }
-
     private func zieleKarte() -> some View {
         Karte(titel: "Zielvereinbarung (1 bis 3 Ziele, Ich-Form)", symbol: "target") {
             ForEach(Array((e.ziele ?? []).enumerated()), id: \.element.id) { i, _ in
@@ -711,15 +567,13 @@ struct StufenZeile: View {
     let jahrgang: Int?
     let sprache: ZeugnisSprache
     let praesens: Bool
-    /// LEG: Lehrkraft, deren Einschätzung übernommen wurde (grau unter dem Titel).
-    var von: String? = nil
     /// Wird nach der Auswahl mit dem fertigen Satz aufgerufen (z. B. um ihn an einen von Hand geänderten Text anzuhängen).
     var gewaehlt: ((String) -> Void)? = nil
     @EnvironmentObject private var store: SyncStore
     @State private var offen = false
 
     private var stufen: [(String, String)] {
-        leg ? LEGZuarbeit.stufenWahl
+        leg ? [("1", "fast immer"), ("2", "oft"), ("3", "teilweise"), ("5a", "zu wenig")]
             : Bausteine.stufen.map { ($0, $0) }
     }
 
@@ -733,16 +587,13 @@ struct StufenZeile: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(titel).font(.callout.weight(.medium))
-                if let von { Text("von \(von)").font(.caption2).foregroundStyle(.secondary) }
-            }
-            .frame(width: 170, alignment: .leading)
+            Text(titel).font(.callout.weight(.medium))
+                .frame(width: 170, alignment: .leading)
             Button { offen = true } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     if let st = auswahl {
                         Text(name(st)).monospacedDigit().foregroundStyle(.secondary)
-                            .frame(minWidth: leg ? 96 : 22, alignment: .leading)
+                            .frame(minWidth: leg ? 64 : 22, alignment: .leading)
                         Text(aktiv.map { sprache.platzhalter($0.text(praesens)) } ?? "–")
                             .lineLimit(2).multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -789,7 +640,7 @@ struct StufenZeile: View {
                             } label: {
                                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                                     Text(stName).monospacedDigit().foregroundStyle(.secondary)
-                                        .frame(width: leg ? 96 : 22, alignment: .leading)
+                                        .frame(width: leg ? 64 : 22, alignment: .leading)
                                     Text(sprache.platzhalter(k.text(praesens)))
                                         .multilineTextAlignment(.leading)
                                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -870,7 +721,7 @@ struct ZeugnisVorgabenView: View {
                     TextField("Klassenleitung (Name)", text: $v.klassenleitung)
                 }
                 Section {
-                    ForEach([ZeugnisArt.zwischen, .leg, .jahres, .abschluss]) { a in
+                    ForEach([ZeugnisArt.zwischen, .jahres, .abschluss]) { a in
                         DatePicker(a.rawValue, selection: Binding(
                             get: { v.datum[a.rawValue].map(Tag.parse) ?? ZeugnisTermine.standardDatum(a) },
                             set: { v.datum[a.rawValue] = Tag.iso($0) }), displayedComponents: .date)
