@@ -410,13 +410,14 @@ struct HeuteView: View {
                             let dz = Schuljahr.stunden[d.stunde]
                             HStack(spacing: 10) {
                                 Text(Schuljahr.zeit(dz.beginn)).font(.callout.monospacedDigit()).foregroundStyle(weiss.opacity(0.7))
-                                    .frame(width: 48, alignment: .leading)
+                                    .lineLimit(1).fixedSize()
+                                    .frame(minWidth: 48, alignment: .leading)
                                 Text("\(store.klassenNamen(d.alleKlassen)) · \(d.fachText)").font(.callout.weight(.medium))
-                                    .foregroundStyle(weiss).lineLimit(1)
+                                    .foregroundStyle(weiss).lineLimit(1).minimumScaleFactor(0.75)
                             }
                         }
                     }
-                    .frame(width: 280, alignment: .leading)
+                    .frame(width: Stil.aktuell == .retro ? 330 : 280, alignment: .leading)
                     .padding(.leading, 24)
                     .overlay(alignment: .leading) { Rectangle().fill(weiss.opacity(0.25)).frame(width: 1) }
                 }
