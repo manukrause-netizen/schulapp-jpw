@@ -158,8 +158,14 @@ struct RootView: View {
     @State private var leisteOffen = false
     /// Einstellung: Modulleiste immer zeigen (true) oder nur über das App-Symbol einblenden (false).
     @AppStorage(ModulleisteWahl.schluessel) private var leisteImmer = false
-    /// Die Fokusleiste (Orte) steht immer am linken Rand (Wunsch Manu 17.12.: „muss überall hin“).
-    private var leisteFest: Bool { true }
+    /// Mac: Leiste immer eingeblendet (Wunsch Manu). iPad: nach Einstellung (Standard flexibel).
+    private var leisteFest: Bool {
+        #if os(macOS)
+        true
+        #else
+        leisteImmer
+        #endif
+    }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Module in der gewählten Reihenfolge, ohne ausgeblendete.
@@ -196,6 +202,9 @@ struct RootView: View {
                                 reihenfolge: ReihenfolgeAnpassen.ordnen(Item.module.map(\.rawValue), gespeichert: e.modulReihenfolge),
                                 aus: Set(e.moduleAus ?? []),
                                 zusatz: AnyView(Group {
+                                    #if os(iOS)
+                                    ModulleisteWahl()
+                                    #endif
                                     StilWahl()
                                     SchriftgroesseWahl()
                                 })) { r, a in

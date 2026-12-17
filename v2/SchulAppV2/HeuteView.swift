@@ -265,6 +265,12 @@ struct HeuteView: View {
     private var kopfzeile: some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 2) {
+                #if os(iOS)
+                // Titelleiste ist auf „Jetzt“ ausgeblendet: Lehrerpult-Symbol für die Leiste hier oben.
+                if sizeClass == .regular && !leisteImmer {
+                    ModulleisteKnopf(groesse: 40).padding(.bottom, 12)
+                }
+                #endif
                 Text(jetzt.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Self.de)).uppercased())
                     .font(.subheadline.weight(.semibold))
                     .tracking(0.3)
@@ -357,7 +363,7 @@ struct HeuteView: View {
                         .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
-            let danach = store.unterricht(am: heute).filter { !$0.ausgefallen && $0.stunde > s.stunde }.sorted { $0.stunde < $1.stunde }
+            let danach = store.unterricht(am: n.tag).filter { !$0.ausgefallen && $0.stunde > s.stunde }.sorted { $0.stunde < $1.stunde }
             if g != .klein && !danach.isEmpty {
                 Text("DANACH").font(.caption.bold()).foregroundStyle(.secondary).padding(.top, 4)
                 ForEach(danach.prefix(g.istHoch ? 8 : 2)) { d in
@@ -380,7 +386,7 @@ struct HeuteView: View {
         if let n = jetztOderNaechste {
             let s = n.stunde
             let z = Schuljahr.stunden[s.stunde]
-            let danach = store.unterricht(am: heute).filter { !$0.ausgefallen && $0.stunde > s.stunde }.sorted { $0.stunde < $1.stunde }
+            let danach = store.unterricht(am: n.tag).filter { !$0.ausgefallen && $0.stunde > s.stunde }.sorted { $0.stunde < $1.stunde }
             HStack(alignment: .top, spacing: 28) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(n.titel).font(.footnote.weight(.semibold)).tracking(0.4).foregroundStyle(weiss.opacity(0.75))
@@ -416,22 +422,23 @@ struct HeuteView: View {
                     .overlay(alignment: .leading) { Rectangle().fill(weiss.opacity(0.25)).frame(width: 1) }
                 }
             }
-            .padding(28)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Stil.aktuell.jetztKarteFlaeche ?? AnyShapeStyle(Color(hex: 0x1F5C57))))
-            .overlay(alignment: .topTrailing) {
-                if Stil.aktuell == .candlelight {
-                    // Zarte Ranke mit Herzen und Blüten.
-                    HStack(spacing: 10) {
-                        Image(systemName: "camera.macro").font(.system(size: 22))
-                        Image(systemName: "heart.fill").font(.system(size: 14))
-                        Image(systemName: "sparkle").font(.system(size: 12))
-                    }
-                    .foregroundStyle(Color.white.opacity(0.55))
-                    .padding(18)
-                    .accessibilityHidden(true)
+            .jetztKartenRahmen()
+        } else {
+            // Kein Unterricht eingetragen: Kachel trotzdem zeigen, mit den Handgriffen.
+            VStack(alignment: .leading, spacing: 6) {
+                Text("JETZT").font(.footnote.weight(.semibold)).tracking(0.4).foregroundStyle(weiss.opacity(0.75))
+                Text("Kein Unterricht eingetragen")
+                    .font(Stil.aktuell == .candlelight ? Stil.aktuell.titel(40) : .system(size: 40, weight: .bold)).foregroundStyle(weiss)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                Text("Im Ort Unterricht legst du den Stundenplan fest.").font(.title3).foregroundStyle(weiss.opacity(0.85))
+                HStack(spacing: 10) {
+                    jetztAktion("Stundenplan", "calendar", .unterricht)
+                    jetztAktion("HA kontrollieren", "checklist", .hausaufgaben)
+                    jetztAktion("Tafel", "rectangle.and.pencil.and.ellipsis", .tafel)
                 }
+                .padding(.top, 14)
             }
+            .jetztKartenRahmen()
         }
     }
 
@@ -445,15 +452,25 @@ struct HeuteView: View {
         .buttonStyle(.plain)
     }
 
-    /// Laufende oder nächste Stunde heute (ohne ausgefallene).
-    private var jetztOderNaechste: (titel: String, stunde: Unterricht)? {
+    /// Laufende oder nächste Stunde (ohne ausgefallene). Ist heute nichts mehr, die erste Stunde des nächsten Schultags.
+    private var jetztOderNaechste: (titel: String, stunde: Unterricht, tag: Date)? {
         let min = Tag.minutenSeitMitternacht(jetzt)
         let stunden = store.unterricht(am: heute).filter { !$0.ausgefallen }
         if let s = stunden.first(where: { let z = Schuljahr.stunden[$0.stunde]; return z.beginn <= min && min < z.ende }) {
-            return ("JETZT · " + Self.rest(bis: Schuljahr.stunden[s.stunde].ende, min: min).uppercased(), s)
+            return ("JETZT · " + Self.rest(bis: Schuljahr.stunden[s.stunde].ende, min: min).uppercased(), s, heute)
         }
         if let s = stunden.filter({ Schuljahr.stunden[$0.stunde].beginn > min }).min(by: { $0.stunde < $1.stunde }) {
-            return ("ALS NÄCHSTES", s)
+            return ("ALS NÄCHSTES", s, heute)
+        }
+        // Bis zu drei Wochen vorausschauen (Wochenende, Ferien).
+        var tag = heute
+        for _ in 0..<21 {
+            tag = Schuljahr.naechsterSchultag(nach: tag)
+            if let s = store.unterricht(am: tag).filter({ !$0.ausgefallen }).min(by: { $0.stunde < $1.stunde }) {
+                let wochentag = tag.formatted(.dateTime.weekday(.wide).locale(Self.de)).uppercased()
+                let morgen = Tag.cal.isDate(tag, inSameDayAs: Tag.cal.date(byAdding: .day, value: 1, to: heute) ?? heute)
+                return ((morgen ? "MORGEN" : "ALS NÄCHSTES · " + wochentag), s, tag)
+            }
         }
         return nil
     }
@@ -726,4 +743,31 @@ struct OhneTitelleiste: ViewModifier {
         }
         #endif
     }
+}
+
+/// Fläche, Rand und Verzierung der Jetzt-Karte je Design.
+private struct JetztKartenRahmen: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(28)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Stil.aktuell.jetztKarteFlaeche ?? AnyShapeStyle(Color(hex: 0x1F5C57))))
+            .overlay(alignment: .topTrailing) {
+                if Stil.aktuell == .candlelight {
+                    // Zarte Ranke mit Herzen und Blüten.
+                    HStack(spacing: 10) {
+                        Image(systemName: "camera.macro").font(.system(size: 22))
+                        Image(systemName: "heart.fill").font(.system(size: 14))
+                        Image(systemName: "sparkle").font(.system(size: 12))
+                    }
+                    .foregroundStyle(Color.white.opacity(0.55))
+                    .padding(18)
+                    .accessibilityHidden(true)
+                }
+            }
+    }
+}
+
+private extension View {
+    func jetztKartenRahmen() -> some View { modifier(JetztKartenRahmen()) }
 }
