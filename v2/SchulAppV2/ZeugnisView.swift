@@ -155,6 +155,7 @@ struct ZeugnisFormular: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 kopf(inhalt)
+                if schueler.geschlecht == nil { geschlechtHinweis() }
                 if !warn.isEmpty { hinweise(warn) }
                 bereich("Sozialverhalten", feld: "sozial", teil: Bausteine.sozial, beob: .sozialverhalten)
                 bereich("Lern- und Arbeitsverhalten", feld: "lav", teil: Bausteine.lernArbeit, beob: .arbeitsverhalten)
@@ -251,6 +252,31 @@ struct ZeugnisFormular: View {
         }
     }
 
+    /// Ohne Geschlecht bleibt die Bezeichnung immer der Vorname; hier direkt nachtragen.
+    private func geschlechtHinweis() -> some View {
+        HStack(spacing: 12) {
+            Label("Geschlecht fehlt: Die Bezeichnung (Vorname, er/sie, der Schüler/die Schülerin) wechselt erst, wenn es eingetragen ist.",
+                  systemImage: "person.fill.questionmark")
+                .foregroundStyle(Palette.kupfer)
+            Spacer()
+            ForEach(["männlich", "weiblich"], id: \.self) { g in
+                Button(g) { geschlechtSetzen(g) }.buttonStyle(.bordered)
+            }
+        }
+        .font(.callout)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Palette.kupfer.opacity(0.1)))
+    }
+
+    private func geschlechtSetzen(_ g: String) {
+        guard var k = store.doc.klassen.aktiv.first(where: { $0.id == klasse.id }),
+              let i = k.schueler?.firstIndex(where: { $0.id == schueler.id }) else { return }
+        k.schueler?[i].geschlecht = g
+        k.geaendert = Date()
+        store.speichere(k, in: \.klassen)
+    }
+
     private func hinweise(_ w: [String]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(w, id: \.self) { Label($0, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Palette.kupfer) }
@@ -299,7 +325,8 @@ struct ZeugnisFormular: View {
                 .textFieldStyle(.roundedBorder)
             HStack(spacing: 12) {
                 if e.istGeaendert(feld) {
-                    Label("Von Hand geändert", systemImage: "pencil").font(.caption).foregroundStyle(.secondary)
+                    Label("Von Hand geändert, Bezeichnung wechselt im Zeugnis automatisch", systemImage: "pencil")
+                        .font(.caption).foregroundStyle(.secondary)
                     Button("Neu aus Bausteinen") { e.texte[feld] = nil }.font(.caption)
                 }
                 Spacer()
