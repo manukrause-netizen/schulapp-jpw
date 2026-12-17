@@ -361,6 +361,8 @@ struct RootView: View {
                                        description: Text("Kommt in einer der nächsten Phasen."))
             }
             }
+            // Inhalt immer oben beginnen: auch leere Bereiche nicht senkrecht mittig (Wunsch Manu).
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .environment(\.modulOeffnen) { selection = $0 }
             .environment(\.imOrt, vollbild && ort != nil)
             .safeAreaInset(edge: .top, spacing: 0) {

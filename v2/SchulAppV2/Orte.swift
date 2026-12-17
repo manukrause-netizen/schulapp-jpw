@@ -113,7 +113,10 @@ struct OrtKopf: View {
     }
 
     private var titel: String {
-        if ort == .klassen, let k = klasse { return "Klasse \(k.name)" }
+        if ort == .klassen, let k = klasse {
+            // Heißt die Klasse schon „Klasse 9“, nicht doppelt „Klasse Klasse 9“.
+            return k.name.lowercased().hasPrefix("klasse") ? k.name : "Klasse \(k.name)"
+        }
         return ort.rawValue
     }
 

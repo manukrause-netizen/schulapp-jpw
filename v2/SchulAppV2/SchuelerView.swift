@@ -166,9 +166,8 @@ struct SchuelerModulView: View {
         Group {
             if store.klassen.isEmpty {
                 KeineKlassenHinweis()
-            } else if teil != .liste {
-                ContentUnavailableView(teil.rawValue, systemImage: teil.symbol,
-                                       description: Text("Die Klassenübersicht für diesen Bereich wird als Nächstes gebaut. Einträge zu einzelnen Schülern findest du schon jetzt unter „Schüler“ → Kachel antippen."))
+            } else if teil != .liste, let k = klasse {
+                KlassenEintraegeListe(klasse: k, teil: teil)
             } else if let k = klasse {
                 ScrollView {
                     if k.schuelerSortiert.isEmpty {
@@ -584,5 +583,63 @@ struct SchuelerUebersicht: View {
             t.append("Sonderpädagogischer Förderbedarf" + (b.isEmpty ? "" : ": " + b.joined(separator: ", ")))
         }
         return t
+    }
+}
+
+
+/// Klassenübersicht für Unterrichtsbeobachtungen, Gesprächsnotizen und vergessene Hausaufgaben.
+private struct KlassenEintraegeListe: View {
+    let klasse: Klasse
+    let teil: SchuelerModulView.Teil
+    @EnvironmentObject private var store: SyncStore
+
+    private var arten: Set<SchuelerEintrag.Art> {
+        switch teil {
+        case .beobachtungen: return [.arbeitsverhalten, .sozialverhalten]
+        case .gespraeche: return [.elterngespraech, .notiz]
+        case .hausaufgaben: return [.hausaufgabe]
+        case .liste: return []
+        }
+    }
+
+    private var eintraege: [SchuelerEintrag] {
+        store.doc.schuelerEintraege.aktiv
+            .filter { $0.klasse == klasse.id && arten.contains($0.art) }
+            .sorted { $0.datum > $1.datum }
+    }
+
+    private func name(_ id: UUID) -> String {
+        klasse.schueler?.first { $0.id == id }?.name ?? "–"
+    }
+
+    var body: some View {
+        let liste = eintraege
+        if liste.isEmpty {
+            ContentUnavailableView("Keine Einträge", systemImage: teil.symbol)
+                .frame(maxWidth: .infinity, alignment: .top)
+                .padding(.top, 40)
+        } else {
+            List(liste) { e in
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: e.art.symbol).foregroundStyle(.secondary).frame(width: 22)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack {
+                            Text(name(e.schueler)).font(.headline)
+                            Spacer()
+                            Text(e.datum.formatted(.dateTime.day().month(.abbreviated).year().locale(Locale(identifier: "de_DE"))))
+                                .font(.callout).foregroundStyle(.secondary)
+                        }
+                        Text([teil == .hausaufgaben ? "" : e.art.rawValue, e.fach].filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        if !e.text.isEmpty { Text(e.text).font(.body) }
+                        if e.art == .hausaufgabe, let n = e.nachgereicht {
+                            Text("nachgereicht am \(n.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "de_DE"))))")
+                                .font(.caption).foregroundStyle(.green)
+                        }
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+        }
     }
 }

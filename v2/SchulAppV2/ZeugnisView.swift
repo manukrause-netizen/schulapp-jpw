@@ -44,7 +44,6 @@ struct ZeugnisErstellungView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
-                ErklaerLeiste(text: "Zeugnistexte nach den Zeugnisvorgaben der JPW. Schuljahr \(ZeugnisTermine.schuljahr), \(a.rawValue) im \(a.praesens ? "Präsens" : "Präteritum").")
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .pdfVorschau($vorschau)

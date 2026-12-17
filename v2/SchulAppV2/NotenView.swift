@@ -606,8 +606,7 @@ struct NotenVerwaltungView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            ErklaerLeiste(text: u.faecher.isEmpty ? "In dieser Klasse gibt es noch keine Noten."
-                          : "Gewichtete Schnitte je Fach. „Ø alle“ ist das Mittel der Fachschnitte. Fach antippen öffnet die Notenliste.")
+            if u.faecher.isEmpty { ErklaerLeiste(text: "In dieser Klasse gibt es noch keine Noten.") }
         }
     }
 
@@ -620,9 +619,6 @@ struct NotenVerwaltungView: View {
                         .font(.callout).foregroundStyle(.secondary).frame(maxWidth: 420, alignment: .leading)
                 }
             }
-        }
-        .safeAreaInset(edge: .bottom) {
-            ErklaerLeiste(text: "Gewichtung steht im Spaltenkopf (×2 = 2-fach) und wird beim Eintragen festgelegt. Standard: Probe \(t.probe)-fach, Kurzprobe und Mündlich 1-fach, Sonstiges 0,5-fach. Spaltenkopf antippen zum Bearbeiten, Notenspiegel und Löschen.")
         }
     }
 
