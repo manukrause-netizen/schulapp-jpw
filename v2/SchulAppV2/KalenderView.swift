@@ -159,8 +159,9 @@ struct KalenderQuelle {
                              beginn: b, ende: b.map { $0.addingTimeInterval(45 * 60) }, termin: t, am: tag))
         }
         for e in abo.ereignisse(am: tag) {
-            var teile = ["Schulmanager"]
-            if !e.kategorie.isEmpty && e.kategorie != "Schulmanager" { teile.append(e.kategorie) }
+            // Nur Kategorie bzw. Abo-Name, nicht immer „Schulmanager“ (Abos können auch der Schulkalender sein).
+            var teile: [String] = []
+            if !e.kategorie.isEmpty { teile.append(e.kategorie) }
             if !e.ort.isEmpty { teile.append(e.ort) }
             z.append(KalenderView.Eintrag(id: "sm" + e.id, titel: e.istProbe ? "Klassenarbeit: \(e.titel)" : e.titel,
                              detail: teile.joined(separator: " · "),
