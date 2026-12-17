@@ -9,6 +9,10 @@ enum Stil: String, CaseIterable, Identifiable {
     static let schluessel = "v2.stil"
     var id: String { rawValue }
 
+    /// Pult in drei Varianten (Entwurf, Manu 17.12.): a = Klassisch bunt, b = Holzpult, c = Kreidetafel.
+    static let variantenSchluessel = "v2.pultVariante"
+    static var pultVariante: String { UserDefaults.standard.string(forKey: variantenSchluessel) ?? "a" }
+
     static var aktuell: Stil {
         Stil(rawValue: UserDefaults.standard.string(forKey: schluessel) ?? "") ?? .fokus
     }
@@ -36,7 +40,12 @@ enum Stil: String, CaseIterable, Identifiable {
     /// Akzentfarbe (Knöpfe, Auswahl). nil = AccentColor aus dem Asset-Katalog.
     var tint: Color? {
         switch self {
-        case .pult: return nil
+        case .pult:
+            switch Stil.pultVariante {
+            case "b": return Color(hell: 0x8A5A2B, dunkel: 0xD9A66B)
+            case "c": return Color(hell: 0x2F6B4F, dunkel: 0x8FD1AE)
+            default: return nil
+            }
         case .fokus: return Color(hell: 0x1F5C57, dunkel: 0x6FC2BA)
         case .zirkus: return Color(hell: 0xFF2D55, dunkel: 0xFF375F)
         case .retro: return Color(hell: 0x000000, dunkel: 0xFFFFFF)
@@ -58,7 +67,13 @@ enum Stil: String, CaseIterable, Identifiable {
         case .candlelight: return .custom("SnellRoundhand-Bold", size: groesse * 1.15)
         case .retro: return .custom("AmericanTypewriter-Bold", size: groesse)
         case .zirkus: return .system(size: groesse, weight: .heavy, design: .rounded)
-        case .pult, .fokus: return .system(size: groesse, weight: .bold)
+        case .pult:
+            switch Stil.pultVariante {
+            case "b": return .system(size: groesse, weight: .bold, design: .serif)
+            case "c": return .custom("ChalkboardSE-Bold", size: groesse)
+            default: return .system(size: groesse, weight: .bold)
+            }
+        case .fokus: return .system(size: groesse, weight: .bold)
         }
     }
 
@@ -70,6 +85,22 @@ enum Stil: String, CaseIterable, Identifiable {
 
     var farben: Farben {
         switch self {
+        case .pult where Stil.pultVariante == "b":
+            // Holzpult: Cremepapier, Nussbaum, Messing.
+            return Farben(grund: (0xF4EDE1, 0x1C1712), kachel: (0xFFFCF6, 0x2A231C),
+                          ocker: (0x8A5A2B, 0xD9A66B), graublau: (0x5B4636, 0xB89E86), petrol: (0x3E5A4C, 0x8FB3A1),
+                          salbei: (0x6B6B3E, 0xB5B583), gruen: (0x3E5A4C, 0x8FB3A1), flieder: (0x6E4E5C, 0xC2A0AF),
+                          indigo: (0x4A4660, 0xA9A4C4), altrosa: (0x8A4E4E, 0xD59C9C), terrakotta: (0xA0442C, 0xE08A70),
+                          senf: (0xA07B2E, 0xDDBA6E), blau: (0x3F566B, 0x96AFC6), himmel: (0x4F6F7F, 0x9EC0CF),
+                          kupfer: (0x9A5B2E, 0xD99B6A), grau: (0x7A6E62, 0xAFA396))
+        case .pult where Stil.pultVariante == "c":
+            // Kreidetafel: Schiefergrün, Kreideweiß, Kreidefarben.
+            return Farben(grund: (0xEEF0EA, 0x111814), kachel: (0xFFFFFF, 0x1C2620),
+                          ocker: (0xC8962E, 0xF0C76A), graublau: (0x4D6A7A, 0x9CC1D4), petrol: (0x2F6B4F, 0x8FD1AE),
+                          salbei: (0x4F7A55, 0x9FD0A6), gruen: (0x2F6B4F, 0x8FD1AE), flieder: (0x7A5A8C, 0xC9A8DB),
+                          indigo: (0x4B5890, 0xA9B4EA), altrosa: (0xB0566E, 0xF0A0B6), terrakotta: (0xB4463A, 0xF2897E),
+                          senf: (0xB8962E, 0xEAD27A), blau: (0x3A6E9E, 0x8EC2F0), himmel: (0x3F8AA0, 0x8FD6EA),
+                          kupfer: (0x9A6A3E, 0xD9A877), grau: (0x6C7670, 0xA8B2AC))
         case .pult:
             return Farben(grund: (0xF3F2EF, 0x1C1C1E), kachel: (0xFFFFFF, 0x2C2C2E),
                           ocker: (0x8A6A3E, 0xC9A877), graublau: (0x3E5468, 0x8EA6BC), petrol: (0x24524F, 0x6FB3AE),
@@ -147,6 +178,7 @@ extension View {
 /// Eigenschaften: Design wählen.
 struct StilWahl: View {
     @AppStorage(Stil.schluessel) private var stil: Stil = .fokus
+    @AppStorage(Stil.variantenSchluessel) private var variante = "a"
 
     var body: some View {
         Section {
@@ -154,6 +186,14 @@ struct StilWahl: View {
                 ForEach(Stil.allCases) { Text($0.name).tag($0) }
             }
             .pickerStyle(.segmented)
+            if stil == .pult {
+                Picker("Pult-Variante", selection: $variante) {
+                    Text("Klassisch").tag("a")
+                    Text("Holzpult").tag("b")
+                    Text("Kreidetafel").tag("c")
+                }
+                .pickerStyle(.segmented)
+            }
         } header: {
             Text("Design")
         } footer: {
@@ -174,6 +214,19 @@ extension UIFont {
 
 extension Stil {
     /// Zirkus: jeder Ort hat seine eigene kräftige Farbe.
+    /// Pult (Klassisch): Ortssymbole als farbige Plättchen wie die bisherigen Modulsymbole.
+    var ortPlaettchen: Bool { self == .pult && Stil.pultVariante == "a" }
+
+    /// Gedeckte Plättchenfarbe je Ort (Pult Klassisch).
+    func plaettchenFarbe(_ o: Ort) -> Color {
+        switch o {
+        case .jetzt: return Palette.ocker
+        case .unterricht: return Palette.graublau
+        case .klassen: return Palette.salbei
+        case .schreibtisch: return Palette.flieder
+        }
+    }
+
     func ortFarbe(_ o: Ort) -> Color? {
         guard self == .zirkus else { return nil }
         switch o {
@@ -190,6 +243,8 @@ extension Stil {
         case .retro: return Color(hell: 0x000000, dunkel: 0x000000)
         case .zirkus: return Color(hell: 0x1C1530, dunkel: 0x0E0A18)
         case .candlelight: return Color(hell: 0x8E5A74, dunkel: 0x4A2E3E)
+        case .pult where Stil.pultVariante == "b": return Color(hell: 0x3B2A1E, dunkel: 0x241A12)
+        case .pult where Stil.pultVariante == "c": return Color(hell: 0x23332B, dunkel: 0x16211B)
         default: return nil
         }
     }
@@ -204,6 +259,10 @@ extension Stil {
         case .zirkus: return AnyShapeStyle(LinearGradient(colors: [Color(hex: 0xFF2D55), Color(hex: 0xFF8D28), Color(hex: 0xFFCC00)],
                                                           startPoint: .topLeading, endPoint: .bottomTrailing))
         case .retro: return AnyShapeStyle(Color.black)
+        case .pult where Stil.pultVariante == "b":
+            return AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x6B4A2F), Color(hex: 0x3B2A1E)], startPoint: .topLeading, endPoint: .bottomTrailing))
+        case .pult where Stil.pultVariante == "c":
+            return AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x2E4538), Color(hex: 0x1F2E26)], startPoint: .topLeading, endPoint: .bottomTrailing))
         case .pult: return AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x24524F), Color(hex: 0x1B3638)],
                                                         startPoint: .topLeading, endPoint: .bottomTrailing))
         case .candlelight: return AnyShapeStyle(LinearGradient(colors: [Color(hex: 0xE8A3B5), Color(hex: 0xC97B92), Color(hex: 0x9C6B8E)],

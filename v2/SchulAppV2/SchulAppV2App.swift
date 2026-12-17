@@ -5,6 +5,7 @@ struct SchulAppV2App: App {
     @StateObject private var store = SyncStore()
     @StateObject private var abo = KalenderAbo()
     @AppStorage(Stil.schluessel) private var stil: Stil = .fokus
+    @AppStorage(Stil.variantenSchluessel) private var pultVariante = "a"
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
@@ -19,6 +20,7 @@ struct SchulAppV2App: App {
             .mitStartBild()
             .schriftgroesse()
             .mitStil(stil)
+            .id(stil.rawValue + pultVariante)
             .environmentObject(store)
             .environmentObject(abo)
             .task { await store.start() }

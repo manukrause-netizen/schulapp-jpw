@@ -391,7 +391,7 @@ struct HeuteView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(n.titel).font(.footnote.weight(.semibold)).tracking(0.4).foregroundStyle(weiss.opacity(0.75))
                     Text("\(store.klassenNamen(s.alleKlassen)) · \(s.fachText)")
-                        .font(Stil.aktuell == .candlelight ? Stil.aktuell.titel(40) : .system(size: 40, weight: .bold)).foregroundStyle(weiss)
+                        .font(Stil.aktuell == .candlelight || (Stil.aktuell == .pult && Stil.pultVariante != "a") ? Stil.aktuell.titel(40) : .system(size: 40, weight: .bold)).foregroundStyle(weiss)
                         .lineLimit(1).minimumScaleFactor(0.6)
                     Text("\(s.stunde + 1). Stunde · \(Schuljahr.zeit(z.beginn))–\(Schuljahr.zeit(z.ende))\(s.raum.isEmpty ? "" : " · " + s.raum)\(s.thema.isEmpty ? "" : " · " + s.thema)")
                         .font(.title3).foregroundStyle(weiss.opacity(0.85))

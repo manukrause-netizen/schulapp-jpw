@@ -211,7 +211,7 @@ struct OrtLeiste: View {
                 .accessibilityHidden(true)
             ForEach(Ort.allCases) { o in
                 knopf(o.rawValue, symbol: o.symbol, an: aktuell == o, punkt: o == .schreibtisch && ungelesen > 0,
-                      farbe: Stil.aktuell.ortFarbe(o)) {
+                      farbe: Stil.aktuell.ortFarbe(o), plaettchen: Stil.aktuell.ortPlaettchen ? Stil.aktuell.plaettchenFarbe(o) : nil) {
                     if aktuell != o { selection = o.teile[0] }
                 }
             }
@@ -231,7 +231,7 @@ struct OrtLeiste: View {
         .overlay(alignment: .trailing) { Rectangle().fill(.quaternary).frame(width: 0.5).ignoresSafeArea() }
     }
 
-    private func knopf(_ name: String, symbol: String, an: Bool, punkt: Bool, farbe: Color? = nil,
+    private func knopf(_ name: String, symbol: String, an: Bool, punkt: Bool, farbe: Color? = nil, plaettchen: Color? = nil,
                        aktion: @escaping () -> Void) -> some View {
         let stil = Stil.aktuell
         // Zirkus: Ortsfarbe; Retro: Schwarz/Weiß; sonst Hauptfarbe.
@@ -241,9 +241,20 @@ struct OrtLeiste: View {
         return 
         Button(action: aktion) {
             VStack(spacing: 4) {
-                Image(systemName: symbol)
-                    .font(.system(size: 20, weight: an ? .semibold : .regular))
-                    .frame(height: 24)
+                Group {
+                    if let plaettchen {
+                        // Pult Klassisch: weißes Symbol auf gedecktem Farbplättchen.
+                        Image(systemName: symbol)
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Palette.symbolWeiss)
+                            .frame(width: 32, height: 32)
+                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(plaettchen))
+                    } else {
+                        Image(systemName: symbol)
+                            .font(.system(size: 20, weight: an ? .semibold : .regular))
+                            .frame(height: 24)
+                    }
+                }
                     .overlay(alignment: .topTrailing) {
                         if punkt {
                             Circle().fill(Palette.terrakotta).frame(width: 8, height: 8).offset(x: 6, y: -2)
