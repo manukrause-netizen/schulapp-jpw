@@ -12,7 +12,6 @@ struct ZeugnisErstellungView: View {
     @State private var vorschau: URL?
     @State private var vorgabenZeigen = false
     @State private var beitraegeZeigen = false
-    @State private var saetzeZeigen = false
     @State private var meldung: String?
     @State private var sendet = false
 
@@ -61,7 +60,6 @@ struct ZeugnisErstellungView: View {
             .pdfVorschau($vorschau)
             .sheet(isPresented: $vorgabenZeigen) { ZeugnisVorgabenView() }
             .sheet(isPresented: $beitraegeZeigen) { LEGBeitraegeUebersicht(klasse: k) }
-            .sheet(isPresented: $saetzeZeigen) { LEGSaetzeView() }
             .alert("Lernentwicklungsgespräch", isPresented: Binding(get: { meldung != nil }, set: { if !$0 { meldung = nil } })) {
                 Button("OK") { meldung = nil }
             } message: { Text(meldung ?? "") }
@@ -99,7 +97,6 @@ struct ZeugnisErstellungView: View {
                     vorschau = ZeugnisPDF.pdf(inhalte, name: "\(a.rawValue) \(k.name)")
                 }
                 if a == .leg {
-                    Button("Selbsteinschätzungsbogen bearbeiten …", systemImage: "pencil.and.list.clipboard") { saetzeZeigen = true }
                     Section("Ganze Klasse auf DIN A3 (mittig falten)") {
                         Button("Selbsteinschätzungsbögen", systemImage: "pencil.and.list.clipboard") { boegen(k, ich: true) }
                         if k.quelle == nil {
