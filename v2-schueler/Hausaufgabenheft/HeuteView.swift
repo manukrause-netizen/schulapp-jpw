@@ -54,7 +54,7 @@ struct HeuteView: View {
                 .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
             }
         }
-        .background(Color(.systemGroupedBackground))
+        .background(HeftStil.aktuell.grund)
         .refreshable { await abrufen() }
         .navigationTitle("Übersicht")
         .toolbar(.hidden, for: .navigationBar)
@@ -75,7 +75,7 @@ struct HeuteView: View {
                 Image(systemName: "ellipsis")
                     .font(.title3.weight(.bold))
                     .frame(width: 44, height: 44)
-                    .background(Circle().fill(Color(.secondarySystemGroupedBackground)))
+                    .background(Circle().fill(HeftStil.aktuell.kachel))
             }
             .accessibilityLabel("Einstellungen")
         }
@@ -83,7 +83,7 @@ struct HeuteView: View {
 
     private var kopfText: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(begruessung).font(.largeTitle.bold())
+            Text(begruessung).font(HeftStil.aktuell.titel).foregroundStyle(HeftStil.aktuell.titelFarbe)
             Text([Date().formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "de_DE"))),
                   heft.daten.klasse.map { "Klasse \($0)" }].compactMap { $0 }.joined(separator: " · "))
                 .font(.subheadline).foregroundStyle(.secondary)
@@ -257,7 +257,7 @@ struct Kachel<Inhalt: View>: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+        .kachelHintergrund(20)
         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .onTapGesture { if let ziel { oeffnen(ziel) } }
         .accessibilityElement(children: .contain)

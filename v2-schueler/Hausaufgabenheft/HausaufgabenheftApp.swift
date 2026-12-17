@@ -36,6 +36,7 @@ struct HauptView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// iPad: gewählter Bereich in der blauen Leiste.
     @State private var bereich: Reiter = .heute
+    @AppStorage(HeftStil.schluessel) private var stil: HeftStil = .fokus
 
     var body: some View {
         Group {
@@ -51,6 +52,7 @@ struct HauptView: View {
                 telefon
             }
         }
+        .mitHeftStil(stil)
         .mitStartBild()
         .overlay(alignment: .top) {
             if let meldung {
@@ -91,7 +93,13 @@ struct HauptView: View {
         .environment(\.oeffnen) { r in if pfad.last != r { pfad = r == .heute ? [] : [r] } }
     }
 
-    @ViewBuilder private func ansicht(_ r: Reiter) -> some View {
+    private func ansicht(_ r: Reiter) -> some View {
+        ansichtInhalt(r)
+            .scrollContentBackground(HeftStil.aktuell == .fokus ? .automatic : .hidden)
+            .background(HeftStil.aktuell.grund)
+    }
+
+    @ViewBuilder private func ansichtInhalt(_ r: Reiter) -> some View {
         switch r {
         case .hausaufgaben: HausaufgabenView()
         case .stundenplan: StundenplanView()
@@ -171,7 +179,7 @@ struct Karte<Inhalt: View>: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+        .kachelHintergrund(16)
     }
 }
 
@@ -241,7 +249,7 @@ struct HeftLeiste: View {
         }
         .frame(width: 92)
         .frame(maxHeight: .infinity)
-        .background(Color(hex: 0x22324F).ignoresSafeArea())
+        .background(HeftStil.aktuell.leiste, ignoresSafeAreaEdges: .all)
     }
 
     private func knopf(_ r: HauptView.Reiter, _ name: String, _ symbol: String) -> some View {
@@ -251,7 +259,7 @@ struct HeftLeiste: View {
                 Image(systemName: symbol).font(.system(size: 20, weight: an ? .semibold : .regular)).frame(height: 24)
                 Text(name).font(.system(size: 11, weight: an ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.7)
             }
-            .foregroundStyle(an ? Color(hex: 0x22324F) : Palette.symbolWeiss.opacity(0.75))
+            .foregroundStyle(an ? HeftStil.aktuell.leisteAktiv : Palette.symbolWeiss.opacity(0.85))
             .frame(width: 76, height: 60)
             .background(an ? Palette.symbolWeiss : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .contentShape(Rectangle())
