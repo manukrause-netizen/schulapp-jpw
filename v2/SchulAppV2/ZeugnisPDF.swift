@@ -449,6 +449,7 @@ enum ZeugnisPDF {
             k.append(PDFSatz.text(z.name, groesse: 10.5, fett: true, ausrichtung: .links))
             return k
         }
+        let wortnoten = z.art == .jahres || z.art == .abschluss
         s.fusszeile = nil
         s.neuesDokument()
         s.block(PDFSatz.text(z.schule, groesse: 15, ausrichtung: .mitte))
@@ -485,7 +486,9 @@ enum ZeugnisPDF {
                 let text = f.text.trimmingCharacters(in: .whitespacesAndNewlines)
                 let th = text.isEmpty ? 0 : s.hoehe(PDFSatz.text(z.absatz(text), groesse: 10.5, abstand: 3), breite: s.innen) + 8
                 s.brauche(20 + th)
-                s.fachZeile(PDFSatz.text(f.name, groesse: 9.5, fett: true, ausrichtung: .links), note: f.note)
+                // Jahres- und Abschlusszeugnis: Wortnoten („gut“), Zwischenzeugnis: Ziffern
+                s.fachZeile(PDFSatz.text(f.name, groesse: 9.5, fett: true, ausrichtung: .links),
+                            note: wortnoten ? Zeugnis.notenWort(f.note) : f.note)
                 if !text.isEmpty {
                     s.abstand(8)
                     absatz(text, z, s)
@@ -525,17 +528,12 @@ enum ZeugnisPDF {
             s.block(PDFSatz.text("Kenntnis genommen", groesse: 8.5, ausrichtung: .links))
             s.kenntnisZeilen(["Ort, Datum", "Unterschrift des/der Erziehungsberechtigten"])
         }
-        // Erläuterung nur, wo Noten vergeben werden (Jahres- und Abschlusszeugnis) und auch welche stehen.
-        let noten = Set(z.faecher.map(\.note))
-        let ziffern = !noten.isDisjoint(with: ["1", "2", "3", "4", "5", "6"])
-        let il = noten.contains("i. L.")
-        if (z.art == .jahres || z.art == .abschluss) && (ziffern || il) {
-            var erl: [String] = []
-            if ziffern { erl.append("1 = sehr gut; 2 = gut; 3 = befriedigend; 4 = ausreichend; 5 = mangelhaft; 6 = ungenügend") }
-            if il { erl.append("i. L. = individuelle Leistungsbewertung") }
+        // Erläuterung nur bei Wortnoten (Jahres- und Abschlusszeugnis), wenn auch Noten vergeben sind.
+        if wortnoten, z.faecher.contains(where: { ["1", "2", "3", "4", "5", "6"].contains($0.note) }) {
             s.abstand(6)
             s.block(PDFSatz.text("Erläuterung zur Bewertung", groesse: 8.5, fett: true, ausrichtung: .mitte))
-            s.block(PDFSatz.text(erl.joined(separator: "\n"), groesse: 6.5, ausrichtung: .mitte, abstand: 0.5))
+            s.block(PDFSatz.text("1 = sehr gut; 2 = gut; 3 = befriedigend; 4 = ausreichend; 5 = mangelhaft; 6 = ungenügend",
+                                 groesse: 6.5, ausrichtung: .mitte, abstand: 0.5))
         }
     }
 
