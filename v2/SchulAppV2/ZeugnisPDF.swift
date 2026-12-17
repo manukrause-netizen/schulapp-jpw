@@ -49,8 +49,6 @@ struct ZeugnisInhalt {
     // Lernentwicklungsgespräch
     var stufen: [String: String] = [:]
     var ziele: [LEGZiel] = []
-    /// LEG: Teilnehmende (nil = Standardzeile).
-    var teilnehmende: String? = nil
 
     /// JPW: nach jedem Absatz „-/-“.
     func absatz(_ t: String) -> String { Self.absatz(t, strich: strich) }
@@ -109,9 +107,9 @@ extension SyncStore {
             faecher: faecher,
             engagement: e.engagement, bemerkungen: bem,
             gefaehrdung: (e.art == .zwischen || e.art == .leg) ? e.gefaehrdung?.satz(jahrgang: jg) : nil,
-            ortDatum: (v.ort.isEmpty ? "" : v.ort + ", ") + ((e.art == .leg ? e.gespraech : nil) ?? zeugnisDatum(e.art)).formatted(df),
+            ortDatum: (v.ort.isEmpty ? "" : v.ort + ", ") + zeugnisDatum(e.art).formatted(df),
             schulleitung: v.schulleitung, klassenleitung: v.klassenleitung, strich: v.strichStrich,
-            stufen: e.stufen, ziele: e.ziele ?? [], teilnehmende: e.teilnehmende)
+            stufen: e.stufen, ziele: e.ziele ?? [])
     }
 }
 
@@ -534,8 +532,7 @@ enum ZeugnisPDF {
 
     private static func leg(_ z: ZeugnisInhalt, _ s: PDFSatz) {
         kopf(z, s)
-        s.block(PDFSatz.text("Teilnehmende: " + (z.teilnehmende ?? "\(z.name), Erziehungsberechtigte, Klassenleitung"),
-                             groesse: 10, ausrichtung: .links))
+        s.block(PDFSatz.text("Teilnehmende: \(z.name), Erziehungsberechtigte, Klassenleitung", groesse: 10, ausrichtung: .links))
         s.abstand(10)
         if !z.engagement.isEmpty { feld("Zusätzliches Engagement", z.engagement, z, s) }
 
