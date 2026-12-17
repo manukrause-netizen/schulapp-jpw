@@ -125,7 +125,7 @@ struct KalenderView: View {
             if let f = abo.fehler {
                 Label(f, systemImage: "exclamationmark.triangle").foregroundStyle(Palette.kupfer).font(.caption)
             } else if store.doc.einstellungen.aktiveAbos.isEmpty {
-                Button { aboZeigen = true } label: { Label("Schulmanager-Kalender einbinden …", systemImage: "link") }
+                Button { aboZeigen = true } label: { Label("Kalenderabo hinzufügen …", systemImage: "link") }
                     .buttonStyle(.borderless).font(.callout)
             }
         }
@@ -567,9 +567,9 @@ struct KalenderAboView: View {
                         }
                         .disabled(text.isEmpty)
                     } header: {
-                        Text("Abo-Adressen aus dem Schulmanager einfügen")
+                        Text("Kalenderabos hinzufügen")
                     } footer: {
-                        Text("Im Schulmanager Online: Kalender → „Abonnieren“. Dort die ganze Seite „Adressen für das Abonnement“ markieren, kopieren und hier einfügen. Die App erkennt die Kategorien selbst. Ein einzelner Link geht auch.")
+                        Text("Abo-Adresse einfügen (webcal:// oder https://), z. B. den offiziellen Schulkalender. Mehrere Adressen auf einmal gehen auch.")
                     }
                 }
                 if !kategorien.isEmpty {

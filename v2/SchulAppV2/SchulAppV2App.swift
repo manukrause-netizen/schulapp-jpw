@@ -613,7 +613,7 @@ struct EinstellungenUebersicht: View {
                     EinstellungZeile("ByCS-Drive & Sync", "Abgleich, Schüler-App, Sync-Passwort", "arrow.triangle.2.circlepath.icloud", Palette.petrol)
                 }
                 NavigationLink { KalenderEinstellungen() } label: {
-                    EinstellungZeile("Kalender", "Abos aus dem Schulmanager und Kategorien", "calendar", Palette.terrakotta)
+                    EinstellungZeile("Kalender", "Kalenderabos hinzufügen (z. B. offizieller Schulkalender)", "calendar", Palette.terrakotta)
                 }
                 NavigationLink { DirektlinkEinstellungen() } label: {
                     EinstellungZeile("Direktlinks", "Links auf der Jetzt-Seite", "arrow.up.forward.app", Palette.indigo)
