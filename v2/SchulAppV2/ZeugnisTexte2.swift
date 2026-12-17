@@ -1,11 +1,10 @@
 import Foundation
 
-/// Zweite Sammlung schuleigener Kommentare (Dezember 2026) für Sozial-, Lern- und Arbeitsverhalten.
-/// Je Teilbereich und Stufe vier weitere Texte; sie stehen in der Auswahl hinter den bisherigen,
-/// damit bereits gewählte Kommentare (Index „std:n“) unverändert bleiben.
+/// Schuleigene Kommentare (Dezember 2026) für Sozial-, Lern- und Arbeitsverhalten und zusätzliches Engagement.
+/// Je Teilbereich und Stufe vier Texte (ersetzen alle früheren Bausteine dieser Bereiche).
 /// Je Eintrag: (Präsens für Zwischenzeugnis/LEG, Präteritum für Jahres- und Abschlusszeugnis).
 extension Bausteine {
-    static let weitere2: [String: [String: [Paar]]] = [
+    static let verhalten: [String: [String: [Paar]]] = [
         "sv.verantwortung": [
             "1": [
                 ("[N] setzt sich mit großem Einsatz für die Klassengemeinschaft ein und ist anderen darin ein Vorbild.",
@@ -504,8 +503,15 @@ extension Bausteine {
         ]
     ]
 
-    /// Weitere Muster für „Zusätzliches Engagement“ (Bezeichnung, Präsens, Präteritum).
-    static let engagement2: [(String, String, String)] = [
+    /// Muster für „Zusätzliches Engagement“ (Bezeichnung, Präsens, Präteritum).
+    static let engagement: [(String, String, String)] = [
+        ("Klassensprecher/in", "[N] vertritt als [Klassensprecher] die Anliegen der Klasse zuverlässig und mit viel Einsatz.", "[N] vertrat als [Klassensprecher] die Anliegen der Klasse zuverlässig und mit viel Einsatz."),
+        ("Schülerrat", "[N] bringt sich im Schülerrat engagiert für die Belange der Schülerinnen und Schüler ein.", "[N] brachte sich im Schülerrat engagiert für die Belange der Schülerinnen und Schüler ein."),
+        ("Streitschlichtung", "[N] hilft in der Streitschlichtung Mitschülerinnen und Mitschülern verlässlich, Konflikte fair zu lösen.", "[N] half in der Streitschlichtung Mitschülerinnen und Mitschülern verlässlich, Konflikte fair zu lösen."),
+        ("Pausenhelferdienst", "[N] sorgt im Pausenhelferdienst zuverlässig für ein gutes Miteinander auf dem Pausenhof.", "[N] sorgte im Pausenhelferdienst zuverlässig für ein gutes Miteinander auf dem Pausenhof."),
+        ("Busbegleitung", "[N] übernimmt verantwortungsvoll die Busbegleitung und achtet auf die Sicherheit jüngerer Kinder.", "[N] übernahm verantwortungsvoll die Busbegleitung und achtete auf die Sicherheit jüngerer Kinder."),
+        ("Tutorendienst 5. Klassen", "[N] steht den 5. Klassen im Tutorendienst als hilfsbereite Ansprechperson zur Seite.", "[N] stand den 5. Klassen im Tutorendienst als hilfsbereite Ansprechperson zur Seite."),
+        ("Wettbewerb", "[N] vertritt die Schule mit großem Einsatz beim …", "[N] vertrat die Schule mit großem Einsatz beim …"),
         ("Stellv. Klassensprecher/in", "[N] setzt sich als [stellvertretender Klassensprecher] mit großem Einsatz für die Interessen der Klasse ein.", "[N] setzte sich als [stellvertretender Klassensprecher] mit großem Einsatz für die Interessen der Klasse ein."),
         ("Schülersprecher/in", "[N] vertritt als [Schülersprecher] die Anliegen der Schülerinnen und Schüler engagiert und verantwortungsvoll.", "[N] vertrat als [Schülersprecher] die Anliegen der Schülerinnen und Schüler engagiert und verantwortungsvoll."),
         ("Schulsanitätsdienst", "[N] übernimmt im Schulsanitätsdienst zuverlässig Verantwortung für andere.", "[N] übernahm im Schulsanitätsdienst zuverlässig Verantwortung für andere."),
