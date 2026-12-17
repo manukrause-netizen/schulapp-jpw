@@ -731,21 +731,14 @@ struct Karte<Inhalt: View>: View {
                     } else if Stil.aktuell == .retro {
                         RoundedRectangle(cornerRadius: Stil.aktuell.kachelRadius, style: .continuous).strokeBorder(Color.primary, lineWidth: 1.5)
                     } else if Stil.aktuell.istHolzpult {
-                        // Karteikarte: feiner Rand, rote Linie unter der Überschrift, blaue Linien.
-                        ZStack(alignment: .top) {
-                            RoundedRectangle(cornerRadius: Stil.aktuell.kachelRadius, style: .continuous)
-                                .strokeBorder(Color(hex: 0x8A5A2B).opacity(0.3), lineWidth: 0.8)
-                            VStack(spacing: 22) {
-                                Rectangle().fill(Color(hex: 0xC0504D).opacity(0.45)).frame(height: 1)
-                                ForEach(0..<12, id: \.self) { _ in
-                                    Rectangle().fill(Color(hex: 0x6E8FB0).opacity(0.13)).frame(height: 0.7)
-                                }
+                        // Karteikarte: feiner Rand und rote Linie oben.
+                        RoundedRectangle(cornerRadius: Stil.aktuell.kachelRadius, style: .continuous)
+                            .strokeBorder(Color(hex: 0x8A5A2B).opacity(0.3), lineWidth: 0.8)
+                            .overlay(alignment: .top) {
+                                Rectangle().fill(Color(hex: 0xC0504D).opacity(0.5)).frame(height: 2)
+                                    .padding(.horizontal, 0.8).padding(.top, 0.8)
                             }
-                            .padding(.top, 46)
-                            .frame(maxHeight: .infinity, alignment: .top)
-                            .clipped()
-                        }
-                        .allowsHitTesting(false)
+                            .clipShape(RoundedRectangle(cornerRadius: Stil.aktuell.kachelRadius, style: .continuous))
                     } else if Stil.aktuell.istKreidetafel {
                         // Mit Kreide umrandet.
                         RoundedRectangle(cornerRadius: Stil.aktuell.kachelRadius, style: .continuous)
@@ -753,11 +746,10 @@ struct Karte<Inhalt: View>: View {
                     }
                 }
                 .shadow(color: Stil.aktuell == .candlelight ? Color(hex: 0xC97B92).opacity(0.18)
-                            : Stil.aktuell.istHolzpult ? Color(hex: 0x3B2A1E).opacity(0.22)
+                            : Stil.aktuell.istHolzpult ? Color(hex: 0x3B2A1E).opacity(0.16)
                             : .black.opacity([.fokus, .retro].contains(Stil.aktuell) || Stil.aktuell.istKreidetafel ? 0 : 0.06),
-                        radius: Stil.aktuell == .candlelight ? 12 : Stil.aktuell.istHolzpult ? 0 : 3,
-                        x: Stil.aktuell.istHolzpult ? 2 : 0,
-                        y: Stil.aktuell == .candlelight ? 4 : Stil.aktuell.istHolzpult ? 3 : 1)
+                        radius: Stil.aktuell == .candlelight ? 12 : Stil.aktuell.istHolzpult ? 4 : 3,
+                        y: Stil.aktuell == .candlelight ? 4 : Stil.aktuell.istHolzpult ? 2 : 1)
         )
     }
 }
