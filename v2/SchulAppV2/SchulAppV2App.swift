@@ -380,6 +380,8 @@ struct RootView: View {
             .navigationBarTitleDisplayMode(vollbild && (ort == nil || ort == .jetzt) && !kleineTitelleiste ? .large : (vollbild ? .inline : .automatic))
             #endif
         }
+        // Neuer Ort oder Bereich: geöffnete Unterseiten (z. B. Einstellungen → Dienstmail) schließen.
+        .id(selection)
     }
 }
 
@@ -774,6 +776,9 @@ struct DienstmailEinstellungen: View {
                     gespeichert = true
                 }
                 .disabled(benutzer.trimmingCharacters(in: .whitespaces).isEmpty || passwort.isEmpty)
+                if passwort.isEmpty {
+                    Text("Zum Speichern das Passwort eingeben.").font(.caption).foregroundStyle(.secondary)
+                }
                 if gespeichert {
                     Label("Gespeichert. Die Dienstmail meldet sich damit an.", systemImage: "checkmark.circle")
                         .foregroundStyle(Palette.salbei)
