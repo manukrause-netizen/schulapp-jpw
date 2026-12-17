@@ -113,6 +113,8 @@ struct ZeugnisVorgaben: Codable, Equatable {
     var strichStrich = true
     /// Zeugnisdatum je Art (ISO-Datum).
     var datum: [String: String] = [:]
+    /// Sätze des LEG-Selbsteinschätzungs- und Rückmeldebogens (nil = Standard, LEGSaetze.standard).
+    var legSaetze: [LEGSatz]? = nil
 }
 
 // MARK: - Schuljahr und Termine
