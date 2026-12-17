@@ -162,7 +162,7 @@ struct ZitatKachel: View {
                         .frame(width: 28, height: 28)
                         .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Palette.altrosa)
                             .environment(\.colorScheme, .light))
-                    Text(art.titel).font(.headline)
+                    Text(HeftStil.aktuell.titelGross ? art.titel.uppercased() : art.titel).font(HeftStil.aktuell.kachelTitel)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
