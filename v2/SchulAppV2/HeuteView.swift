@@ -391,7 +391,7 @@ struct HeuteView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(n.titel).font(.footnote.weight(.semibold)).tracking(0.4).foregroundStyle(weiss.opacity(0.75))
                     Text("\(store.klassenNamen(s.alleKlassen)) · \(s.fachText)")
-                        .font(.system(size: 40, weight: .bold)).foregroundStyle(weiss)
+                        .font(Stil.aktuell == .candlelight ? Stil.aktuell.titel(40) : .system(size: 40, weight: .bold)).foregroundStyle(weiss)
                         .lineLimit(1).minimumScaleFactor(0.6)
                     Text("\(s.stunde + 1). Stunde · \(Schuljahr.zeit(z.beginn))–\(Schuljahr.zeit(z.ende))\(s.raum.isEmpty ? "" : " · " + s.raum)\(s.thema.isEmpty ? "" : " · " + s.thema)")
                         .font(.title3).foregroundStyle(weiss.opacity(0.85))
@@ -425,6 +425,19 @@ struct HeuteView: View {
             .padding(28)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Stil.aktuell.jetztKarteFlaeche ?? AnyShapeStyle(Color(hex: 0x1F5C57))))
+            .overlay(alignment: .topTrailing) {
+                if Stil.aktuell == .candlelight {
+                    // Zarte Ranke mit Herzen und Blüten.
+                    HStack(spacing: 10) {
+                        Image(systemName: "camera.macro").font(.system(size: 22))
+                        Image(systemName: "heart.fill").font(.system(size: 14))
+                        Image(systemName: "sparkle").font(.system(size: 12))
+                    }
+                    .foregroundStyle(Color.white.opacity(0.55))
+                    .padding(18)
+                    .accessibilityHidden(true)
+                }
+            }
         }
     }
 
@@ -689,11 +702,17 @@ struct Karte<Inhalt: View>: View {
                     // Zirkus: Kachel in ihrer Farbe getönt. Retro: schwarzer Rahmen wie früher am Bildschirm.
                     if Stil.aktuell == .zirkus {
                         RoundedRectangle(cornerRadius: Stil.aktuell.kachelRadius, style: .continuous).fill(farbe.opacity(0.13))
+                    } else if Stil.aktuell == .candlelight {
+                        // Zarter Roségold-Rand.
+                        RoundedRectangle(cornerRadius: Stil.aktuell.kachelRadius, style: .continuous)
+                            .strokeBorder(LinearGradient(colors: [Color(hex: 0xE8C3A8), Color(hex: 0xE8A3B5)],
+                                                         startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.2)
                     } else if Stil.aktuell == .retro {
                         RoundedRectangle(cornerRadius: Stil.aktuell.kachelRadius, style: .continuous).strokeBorder(Color.primary, lineWidth: 1.5)
                     }
                 }
-                .shadow(color: .black.opacity([.fokus, .retro].contains(Stil.aktuell) ? 0 : 0.06), radius: 3, y: 1)
+                .shadow(color: Stil.aktuell == .candlelight ? Color(hex: 0xC97B92).opacity(0.18) : .black.opacity([.fokus, .retro].contains(Stil.aktuell) ? 0 : 0.06),
+                        radius: Stil.aktuell == .candlelight ? 12 : 3, y: Stil.aktuell == .candlelight ? 4 : 1)
         )
     }
 }

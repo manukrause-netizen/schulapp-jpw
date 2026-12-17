@@ -29,7 +29,7 @@ enum Stil: String, CaseIterable, Identifiable {
         case .fokus: return "Eine Farbe, ein Fokus: ruhige Module, oben auf „Heute“ immer das, was jetzt dran ist."
         case .zirkus: return "Knallbunt: jeder Ort hat seine Farbe, farbige Kacheln, Jetzt-Karte im Farbverlauf."
         case .retro: return "Schwarz, Weiß und Grau mit Schreibmaschinenschrift – wie früher am Computer."
-        case .candlelight: return "Beige Töne, verschnörkelte Überschriften, Serifenschrift New York."
+        case .candlelight: return "Romantisch: Rosé, Puder und Roségold, verschnörkelte Schrift, zarte Ranken und Herzen."
         }
     }
 
@@ -40,7 +40,7 @@ enum Stil: String, CaseIterable, Identifiable {
         case .fokus: return Color(hell: 0x1F5C57, dunkel: 0x6FC2BA)
         case .zirkus: return Color(hell: 0xFF2D55, dunkel: 0xFF375F)
         case .retro: return Color(hell: 0x000000, dunkel: 0xFFFFFF)
-        case .candlelight: return Color(hell: 0xAC7F5E, dunkel: 0xB78A66)
+        case .candlelight: return Color(hell: 0xB56F86, dunkel: 0xE3A2B8)
         }
     }
 
@@ -101,13 +101,13 @@ enum Stil: String, CaseIterable, Identifiable {
                           senf: (0x48484A, 0xAEAEB2), blau: (0x000000, 0xFFFFFF), himmel: (0x3A3A3C, 0xAEAEB2),
                           kupfer: (0x8E8E93, 0x8E8E93), grau: (0x8E8E93, 0x48484A))
         case .candlelight:
-            // Beige-Skala aus Apples Brown (#AC7F5E hell / #B78A66 dunkel), dazu gedämpfte Rosé- und Olivtöne.
-            return Farben(grund: (0xF5EEE4, 0x1C1814), kachel: (0xFFFBF5, 0x2A241E),
-                          ocker: (0xAC7F5E, 0xB78A66), graublau: (0x9A8676, 0xBFAE9F), petrol: (0x8A7262, 0xB79E8C),
-                          salbei: (0x9A946E, 0xC2BC95), gruen: (0x8C8460, 0xB8B088), flieder: (0xAE8C9C, 0xD2B5C2),
-                          indigo: (0x957F92, 0xC0ABBD), altrosa: (0xC08A8E, 0xE0B0B3), terrakotta: (0xA65A43, 0xD9917B),
-                          senf: (0xBFA16A, 0xDCC392), blau: (0x8F7E78, 0xBDACA6), himmel: (0xA99683, 0xCFBEAD),
-                          kupfer: (0x9E6E46, 0xD1A27A), grau: (0x9C8F80, 0xB5A898))
+            // Romantisch: Rosé, Puder, Altrosa, Mauve und Roségold (Wunsch Manu: romantischer, femininer).
+            return Farben(grund: (0xFBF0F0, 0x1E1418), kachel: (0xFFFAF9, 0x2C1F25),
+                          ocker: (0xC9A15B, 0xE0BF85), graublau: (0x9C7B95, 0xC8A9C1), petrol: (0xB56F86, 0xE3A2B8),
+                          salbei: (0xA39486, 0xCBBDAF), gruen: (0x9E8A7E, 0xC9B6A9), flieder: (0xA77FB0, 0xD1AEDA),
+                          indigo: (0x8E6E9E, 0xBEA0CC), altrosa: (0xC97B92, 0xEAA9BC), terrakotta: (0xB4505F, 0xE58A97),
+                          senf: (0xC9A15B, 0xE0BF85), blau: (0x9C6B8E, 0xCFA1C2), himmel: (0xC497A9, 0xE6BFCE),
+                          kupfer: (0xB07A5E, 0xDDA98C), grau: (0xA6939A, 0xC2B0B7))
         }
     }
 
@@ -189,6 +189,7 @@ extension Stil {
         switch self {
         case .retro: return Color(hell: 0x000000, dunkel: 0x000000)
         case .zirkus: return Color(hell: 0x1C1530, dunkel: 0x0E0A18)
+        case .candlelight: return Color(hell: 0x8E5A74, dunkel: 0x4A2E3E)
         default: return nil
         }
     }
@@ -203,7 +204,10 @@ extension Stil {
         case .zirkus: return AnyShapeStyle(LinearGradient(colors: [Color(hex: 0xFF2D55), Color(hex: 0xFF8D28), Color(hex: 0xFFCC00)],
                                                           startPoint: .topLeading, endPoint: .bottomTrailing))
         case .retro: return AnyShapeStyle(Color.black)
-        default: return nil
+        case .pult: return AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x24524F), Color(hex: 0x1B3638)],
+                                                        startPoint: .topLeading, endPoint: .bottomTrailing))
+        case .candlelight: return AnyShapeStyle(LinearGradient(colors: [Color(hex: 0xE8A3B5), Color(hex: 0xC97B92), Color(hex: 0x9C6B8E)],
+                                                               startPoint: .topLeading, endPoint: .bottomTrailing))
         }
     }
 
@@ -213,6 +217,7 @@ extension Stil {
         case .fokus: return 24
         case .zirkus: return 26
         case .retro: return 6
+        case .candlelight: return 28
         default: return 20
         }
     }
