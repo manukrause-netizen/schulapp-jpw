@@ -227,7 +227,8 @@ struct OrtLeiste: View {
         }
         .frame(width: 92)
         .frame(maxHeight: .infinity)
-        .background((Stil.aktuell.leisteGrund ?? Palette.kachel).ignoresSafeArea())
+        // Oben nicht unter die Statuszeile ziehen: sonst ist Uhrzeit/Datum auf dunkler Leiste kaum lesbar.
+        .background(Stil.aktuell.leistenFlaeche.ignoresSafeArea(edges: [.bottom, .leading]))
         .overlay(alignment: .trailing) { Rectangle().fill(.quaternary).frame(width: 0.5).ignoresSafeArea() }
     }
 
@@ -235,8 +236,8 @@ struct OrtLeiste: View {
                        aktion: @escaping () -> Void) -> some View {
         let stil = Stil.aktuell
         // Zirkus: Ortsfarbe; Retro: Schwarz/Weiß; sonst Hauptfarbe.
-        let aktivFlaeche: Color = farbe ?? (stil == .retro ? .white : Color.accentColor.opacity(0.12))
-        let aktivSchrift: Color = farbe != nil ? .white : (stil == .retro ? .black : Color.accentColor)
+        let aktivFlaeche: Color = farbe ?? stil.leisteAktivFlaeche ?? (stil == .retro ? .white : Color.accentColor.opacity(0.12))
+        let aktivSchrift: Color = farbe != nil ? .white : (stil.leisteAktivSchrift ?? (stil == .retro ? .black : Color.accentColor))
         let ruhig: Color = stil.leisteDunkel ? (farbe ?? Color.white.opacity(0.7)) : Color.secondary
         return 
         Button(action: aktion) {
@@ -261,7 +262,8 @@ struct OrtLeiste: View {
                         }
                     }
                 Text(name)
-                    .font(.system(size: 11, weight: an ? .semibold : .regular))
+                    .font(stil.istKreidetafel ? .custom("ChalkboardSE-Regular", size: 11)
+                          : .system(size: 11, weight: an ? .semibold : .regular, design: stil.istHolzpult ? .serif : .default))
                     .lineLimit(1).minimumScaleFactor(0.7)
             }
             .foregroundStyle(an ? aktivSchrift : ruhig)

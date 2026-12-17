@@ -424,7 +424,20 @@ struct HeuteView: View {
             }
             .padding(28)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Stil.aktuell.jetztKarteFlaeche ?? AnyShapeStyle(Color(hex: 0x1F5C57))))
+            .background {
+                let form = RoundedRectangle(cornerRadius: Stil.aktuell.istHolzpult ? 12 : 28, style: .continuous)
+                if Stil.aktuell.istHolzpult {
+                    // Pultplatte aus Nussbaum mit Messingeinlage.
+                    HolzMaserung().clipShape(form)
+                        .overlay(form.inset(by: 7).strokeBorder(Color(hex: 0xE9C98F).opacity(0.55), lineWidth: 1))
+                        .shadow(color: Color(hex: 0x3B2A1E).opacity(0.35), radius: 0, x: 3, y: 4)
+                } else if Stil.aktuell.istKreidetafel {
+                    // Schiefertafel im Holzrahmen.
+                    KreideTafelFlaeche().clipShape(form).overlay(TafelRahmen(radius: 28))
+                } else {
+                    form.fill(Stil.aktuell.jetztKarteFlaeche ?? AnyShapeStyle(Color(hex: 0x1F5C57)))
+                }
+            }
             .overlay(alignment: .topTrailing) {
                 if Stil.aktuell == .candlelight {
                     // Zarte Ranke mit Herzen und Blüten.
@@ -672,8 +685,16 @@ struct Karte<Inhalt: View>: View {
 
     private var kopf: some View {
         HStack(spacing: 6) {
-            Image(systemName: symbol ?? "circle").font(.subheadline.weight(.semibold))
-            Text(titel ?? "").font(.subheadline.weight(.semibold))
+            if Stil.aktuell.ortPlaettchen {
+                // Pult Klassisch: Symbol auf farbigem Plättchen wie die früheren Modulsymbole.
+                Image(systemName: symbol ?? "circle").font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.symbolWeiss)
+                    .frame(width: 24, height: 24)
+                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(farbe))
+            } else {
+                Image(systemName: symbol ?? "circle").font(.subheadline.weight(.semibold))
+            }
+            Text(titel ?? "").font(Stil.aktuell.kachelTitelSchrift)
             Spacer()
         }
         .foregroundStyle(farbe)
@@ -709,10 +730,34 @@ struct Karte<Inhalt: View>: View {
                                                          startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.2)
                     } else if Stil.aktuell == .retro {
                         RoundedRectangle(cornerRadius: Stil.aktuell.kachelRadius, style: .continuous).strokeBorder(Color.primary, lineWidth: 1.5)
+                    } else if Stil.aktuell.istHolzpult {
+                        // Karteikarte: feiner Rand, rote Linie unter der Überschrift, blaue Linien.
+                        ZStack(alignment: .top) {
+                            RoundedRectangle(cornerRadius: Stil.aktuell.kachelRadius, style: .continuous)
+                                .strokeBorder(Color(hex: 0x8A5A2B).opacity(0.3), lineWidth: 0.8)
+                            VStack(spacing: 22) {
+                                Rectangle().fill(Color(hex: 0xC0504D).opacity(0.45)).frame(height: 1)
+                                ForEach(0..<12, id: \.self) { _ in
+                                    Rectangle().fill(Color(hex: 0x6E8FB0).opacity(0.13)).frame(height: 0.7)
+                                }
+                            }
+                            .padding(.top, 46)
+                            .frame(maxHeight: .infinity, alignment: .top)
+                            .clipped()
+                        }
+                        .allowsHitTesting(false)
+                    } else if Stil.aktuell.istKreidetafel {
+                        // Mit Kreide umrandet.
+                        RoundedRectangle(cornerRadius: Stil.aktuell.kachelRadius, style: .continuous)
+                            .strokeBorder(Color(hex: 0x2F6B4F).opacity(0.55), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [7, 4]))
                     }
                 }
-                .shadow(color: Stil.aktuell == .candlelight ? Color(hex: 0xC97B92).opacity(0.18) : .black.opacity([.fokus, .retro].contains(Stil.aktuell) ? 0 : 0.06),
-                        radius: Stil.aktuell == .candlelight ? 12 : 3, y: Stil.aktuell == .candlelight ? 4 : 1)
+                .shadow(color: Stil.aktuell == .candlelight ? Color(hex: 0xC97B92).opacity(0.18)
+                            : Stil.aktuell.istHolzpult ? Color(hex: 0x3B2A1E).opacity(0.22)
+                            : .black.opacity([.fokus, .retro].contains(Stil.aktuell) || Stil.aktuell.istKreidetafel ? 0 : 0.06),
+                        radius: Stil.aktuell == .candlelight ? 12 : Stil.aktuell.istHolzpult ? 0 : 3,
+                        x: Stil.aktuell.istHolzpult ? 2 : 0,
+                        y: Stil.aktuell == .candlelight ? 4 : Stil.aktuell.istHolzpult ? 3 : 1)
         )
     }
 }

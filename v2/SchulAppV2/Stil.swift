@@ -29,7 +29,12 @@ enum Stil: String, CaseIterable, Identifiable {
 
     var beschreibung: String {
         switch self {
-        case .pult: return "Gedeckte Farben, dunkles Petrol – das bisherige Design."
+        case .pult:
+            switch Stil.pultVariante {
+            case "b": return "Holzpult: Nussbaum mit Maserung, Messing, Karteikarten und Serifenschrift."
+            case "c": return "Kreidetafel: Schiefer mit Kreidestaub im Holzrahmen, Kreideschrift, mit Kreide umrandete Kacheln."
+            default: return "Klassisch: das bisherige Lehrerpult mit farbigen Plättchen für Orte und Kacheln."
+            }
         case .fokus: return "Eine Farbe, ein Fokus: ruhige Module, oben auf „Heute“ immer das, was jetzt dran ist."
         case .zirkus: return "Knallbunt: jeder Ort hat seine Farbe, farbige Kacheln, Jetzt-Karte im Farbverlauf."
         case .retro: return "Schwarz, Weiß und Grau mit Schreibmaschinenschrift – wie früher am Computer."
@@ -277,6 +282,8 @@ extension Stil {
         case .zirkus: return 26
         case .retro: return 6
         case .candlelight: return 28
+        case .pult where Stil.pultVariante == "b": return 6     // Karteikarten
+        case .pult where Stil.pultVariante == "c": return 12
         default: return 20
         }
     }
