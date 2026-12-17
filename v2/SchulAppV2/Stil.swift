@@ -27,8 +27,8 @@ enum Stil: String, CaseIterable, Identifiable {
         switch self {
         case .pult: return "Gedeckte Farben, dunkles Petrol – das bisherige Design."
         case .fokus: return "Eine Farbe, ein Fokus: ruhige Module, oben auf „Heute“ immer das, was jetzt dran ist."
-        case .zirkus: return "Mehr und kräftigere Farben – Apples Systemfarben."
-        case .retro: return "Schwarz, Weiß und Grau – sehr minimalistisch, Überschriften in Schreibmaschinenschrift."
+        case .zirkus: return "Knallbunt: jeder Ort hat seine Farbe, farbige Kacheln, Jetzt-Karte im Farbverlauf."
+        case .retro: return "Schwarz, Weiß und Grau mit Schreibmaschinenschrift – wie früher am Computer."
         case .candlelight: return "Beige Töne, verschnörkelte Überschriften, Serifenschrift New York."
         }
     }
@@ -46,7 +46,8 @@ enum Stil: String, CaseIterable, Identifiable {
 
     var schrift: Font.Design {
         switch self {
-        case .pult, .fokus, .zirkus, .retro: return .default   // SF Pro wie in Apples Vorlage
+        case .pult, .fokus, .zirkus: return .default   // SF Pro wie in Apples Vorlage
+        case .retro: return .monospaced                 // Retroschrift (Wunsch Manu)
         case .candlelight: return .serif                // New York
         }
     }
@@ -55,8 +56,9 @@ enum Stil: String, CaseIterable, Identifiable {
     func titel(_ groesse: CGFloat = 34) -> Font {
         switch self {
         case .candlelight: return .custom("SnellRoundhand-Bold", size: groesse * 1.15)
-        case .retro: return .system(size: groesse, weight: .bold, design: .monospaced)
-        case .pult, .fokus, .zirkus: return .system(size: groesse, weight: .bold)
+        case .retro: return .custom("AmericanTypewriter-Bold", size: groesse)
+        case .zirkus: return .system(size: groesse, weight: .heavy, design: .rounded)
+        case .pult, .fokus: return .system(size: groesse, weight: .bold)
         }
     }
 
@@ -84,7 +86,7 @@ enum Stil: String, CaseIterable, Identifiable {
                           kupfer: (0x8A6A3E, 0xC9A877), grau: (0x8E8E93, 0x8E8E93))
         case .zirkus:
             // Apples Systemfarben aus der Vorlage „iOS and iPadOS 27“ (Figma), hell / dunkel, satt als Flächen.
-            return Farben(grund: (0xF2F2F7, 0x000000), kachel: (0xFFFFFF, 0x1C1C1E),
+            return Farben(grund: (0xFFF4E6, 0x14101C), kachel: (0xFFFFFF, 0x241E30),
                           ocker: (0xFF8D28, 0xFF9230), graublau: (0x0088FF, 0x0091FF), petrol: (0x00C3D0, 0x00D2E0),
                           salbei: (0x34C759, 0x30D158), gruen: (0x00C8B3, 0x00DAC3), flieder: (0xCB30E0, 0xDB34F2),
                           indigo: (0x6155F5, 0x6D7CFF), altrosa: (0xFF2D55, 0xFF375F), terrakotta: (0xFF383C, 0xFF4245),
@@ -92,7 +94,7 @@ enum Stil: String, CaseIterable, Identifiable {
                           kupfer: (0xAC7F5E, 0xB78A66), grau: (0x8E8E93, 0x8E8E93))
         case .retro:
             // Nur Schwarz, Weiß und Apples Grautöne (Vorlage iOS 27): #8E8E93, #48484A, #3A3A3C …
-            return Farben(grund: (0xFFFFFF, 0x000000), kachel: (0xF2F2F7, 0x1C1C1E),
+            return Farben(grund: (0xD8D8DC, 0x000000), kachel: (0xFFFFFF, 0x1C1C1E),
                           ocker: (0x000000, 0xFFFFFF), graublau: (0x3A3A3C, 0xAEAEB2), petrol: (0x000000, 0xFFFFFF),
                           salbei: (0x48484A, 0xAEAEB2), gruen: (0x000000, 0xFFFFFF), flieder: (0x3A3A3C, 0xAEAEB2),
                           indigo: (0x000000, 0xFFFFFF), altrosa: (0x3A3A3C, 0xAEAEB2), terrakotta: (0x000000, 0xFFFFFF),
@@ -118,9 +120,12 @@ enum Stil: String, CaseIterable, Identifiable {
             nav.largeTitleTextAttributes = [.font: UIFont(name: "SnellRoundhand-Bold", size: 40) ?? .systemFont(ofSize: 34, weight: .bold)]
             nav.titleTextAttributes = [.font: UIFont(descriptor: UIFont.systemFont(ofSize: 17, weight: .semibold).fontDescriptor.withDesign(.serif)!, size: 17)]
         case .retro:
-            nav.largeTitleTextAttributes = [.font: UIFont.monospacedSystemFont(ofSize: 32, weight: .bold)]
-            nav.titleTextAttributes = [.font: UIFont.monospacedSystemFont(ofSize: 17, weight: .semibold)]
-        case .pult, .fokus, .zirkus:
+            nav.largeTitleTextAttributes = [.font: UIFont(name: "AmericanTypewriter-Bold", size: 34) ?? .monospacedSystemFont(ofSize: 32, weight: .bold)]
+            nav.titleTextAttributes = [.font: UIFont(name: "AmericanTypewriter-Bold", size: 17) ?? .monospacedSystemFont(ofSize: 17, weight: .semibold)]
+        case .zirkus:
+            nav.largeTitleTextAttributes = [.font: UIFont.systemFont(ofSize: 34, weight: .heavy).mitDesign(.rounded)]
+            nav.titleTextAttributes = [.font: UIFont.systemFont(ofSize: 17, weight: .bold).mitDesign(.rounded)]
+        case .pult, .fokus:
             nav.largeTitleTextAttributes = nil
             nav.titleTextAttributes = nil
         }
@@ -153,6 +158,62 @@ struct StilWahl: View {
             Text("Design")
         } footer: {
             Text(stil.beschreibung)
+        }
+    }
+}
+
+#if os(iOS)
+extension UIFont {
+    func mitDesign(_ d: UIFontDescriptor.SystemDesign) -> UIFont {
+        fontDescriptor.withDesign(d).map { UIFont(descriptor: $0, size: pointSize) } ?? self
+    }
+}
+#endif
+
+// MARK: - Bunte und schwarz-weiße Akzente (Zirkus, Retro)
+
+extension Stil {
+    /// Zirkus: jeder Ort hat seine eigene kräftige Farbe.
+    func ortFarbe(_ o: Ort) -> Color? {
+        guard self == .zirkus else { return nil }
+        switch o {
+        case .jetzt: return Color(hell: 0xFF8D28, dunkel: 0xFF9230)
+        case .unterricht: return Color(hell: 0x0088FF, dunkel: 0x0091FF)
+        case .klassen: return Color(hell: 0x34C759, dunkel: 0x30D158)
+        case .schreibtisch: return Color(hell: 0xCB30E0, dunkel: 0xDB34F2)
+        }
+    }
+
+    /// Hintergrund der Leiste links. nil = Kachelfarbe.
+    var leisteGrund: Color? {
+        switch self {
+        case .retro: return Color(hell: 0x000000, dunkel: 0x000000)
+        case .zirkus: return Color(hell: 0x1C1530, dunkel: 0x0E0A18)
+        default: return nil
+        }
+    }
+
+    /// Hat die Leiste einen dunklen Grund (helle Symbole)?
+    var leisteDunkel: Bool { leisteGrund != nil }
+
+    /// Hintergrund der Jetzt-Karte; nil = keine Jetzt-Karte.
+    var jetztKarteFlaeche: AnyShapeStyle? {
+        switch self {
+        case .fokus: return AnyShapeStyle(Color(hex: 0x1F5C57))
+        case .zirkus: return AnyShapeStyle(LinearGradient(colors: [Color(hex: 0xFF2D55), Color(hex: 0xFF8D28), Color(hex: 0xFFCC00)],
+                                                          startPoint: .topLeading, endPoint: .bottomTrailing))
+        case .retro: return AnyShapeStyle(Color.black)
+        default: return nil
+        }
+    }
+
+    /// Ecken der Kacheln.
+    var kachelRadius: CGFloat {
+        switch self {
+        case .fokus: return 24
+        case .zirkus: return 26
+        case .retro: return 6
+        default: return 20
         }
     }
 }

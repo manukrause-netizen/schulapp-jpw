@@ -189,7 +189,7 @@ struct HeuteView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
             kopfzeile
-            if Stil.aktuell == .fokus && !bearbeiten { jetztKarte }
+            if Stil.aktuell.jetztKarteFlaeche != nil && !bearbeiten { jetztKarte }
             KachelRaster {
                 ForEach(karten, id: \.self) { k in
                     karte(k)
@@ -423,7 +423,7 @@ struct HeuteView: View {
             }
             .padding(28)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color(hex: 0x1F5C57)))
+            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Stil.aktuell.jetztKarteFlaeche ?? AnyShapeStyle(Color(hex: 0x1F5C57))))
         }
     }
 
@@ -682,9 +682,17 @@ struct Karte<Inhalt: View>: View {
         .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
-            RoundedRectangle(cornerRadius: Stil.aktuell == .fokus ? 24 : 20, style: .continuous)
+            RoundedRectangle(cornerRadius: Stil.aktuell.kachelRadius, style: .continuous)
                 .fill(Palette.kachel)
-                .shadow(color: .black.opacity(Stil.aktuell == .fokus ? 0 : 0.06), radius: 3, y: 1)
+                .overlay {
+                    // Zirkus: Kachel in ihrer Farbe getönt. Retro: schwarzer Rahmen wie früher am Bildschirm.
+                    if Stil.aktuell == .zirkus {
+                        RoundedRectangle(cornerRadius: Stil.aktuell.kachelRadius, style: .continuous).fill(farbe.opacity(0.13))
+                    } else if Stil.aktuell == .retro {
+                        RoundedRectangle(cornerRadius: Stil.aktuell.kachelRadius, style: .continuous).strokeBorder(Color.primary, lineWidth: 1.5)
+                    }
+                }
+                .shadow(color: .black.opacity([.fokus, .retro].contains(Stil.aktuell) ? 0 : 0.06), radius: 3, y: 1)
         )
     }
 }

@@ -127,6 +127,7 @@ struct OrtKopf: View {
                         .textCase(.uppercase)
                     Text(titel)
                         .font(Stil.aktuell.titel())
+                        .foregroundStyle(Stil.aktuell.ortFarbe(ort) ?? Color.primary)
                         .lineLimit(1).minimumScaleFactor(0.6)
                 }
                 Spacer(minLength: 8)
@@ -141,7 +142,16 @@ struct OrtKopf: View {
         }
         .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.grund)
+        .background {
+            ZStack {
+                Palette.grund
+                if let f = Stil.aktuell.ortFarbe(ort) { f.opacity(0.12) }
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if Stil.aktuell == .retro { Rectangle().fill(Color.primary).frame(height: 2) }
+        }
+        .tint(Stil.aktuell.ortFarbe(ort))
         .onAppear { if ort == .klassen, let k = klasse { OrtKlasse.setzen(k.id) } }
     }
 
@@ -190,6 +200,7 @@ struct OrtLeiste: View {
     @Binding var selection: RootView.Item?
     let ungelesen: Int
     let suche: () -> Void
+    @Environment(\.colorScheme) private var farbschema
 
     private var aktuell: Ort? { Ort.von(selection ?? .heute) }
 
@@ -199,7 +210,8 @@ struct OrtLeiste: View {
                 .padding(.top, 14).padding(.bottom, 10)
                 .accessibilityHidden(true)
             ForEach(Ort.allCases) { o in
-                knopf(o.rawValue, symbol: o.symbol, an: aktuell == o, punkt: o == .schreibtisch && ungelesen > 0) {
+                knopf(o.rawValue, symbol: o.symbol, an: aktuell == o, punkt: o == .schreibtisch && ungelesen > 0,
+                      farbe: Stil.aktuell.ortFarbe(o)) {
                     if aktuell != o { selection = o.teile[0] }
                 }
             }
@@ -211,14 +223,22 @@ struct OrtLeiste: View {
             }
             SyncStatusLeiste(kompakt: true)
                 .padding(.top, 2).padding(.bottom, 10)
+                .environment(\.colorScheme, Stil.aktuell.leisteDunkel ? .dark : farbschema)
         }
         .frame(width: 92)
         .frame(maxHeight: .infinity)
-        .background(Palette.kachel.ignoresSafeArea())
+        .background((Stil.aktuell.leisteGrund ?? Palette.kachel).ignoresSafeArea())
         .overlay(alignment: .trailing) { Rectangle().fill(.quaternary).frame(width: 0.5).ignoresSafeArea() }
     }
 
-    private func knopf(_ name: String, symbol: String, an: Bool, punkt: Bool, aktion: @escaping () -> Void) -> some View {
+    private func knopf(_ name: String, symbol: String, an: Bool, punkt: Bool, farbe: Color? = nil,
+                       aktion: @escaping () -> Void) -> some View {
+        let stil = Stil.aktuell
+        // Zirkus: Ortsfarbe; Retro: Schwarz/Weiß; sonst Hauptfarbe.
+        let aktivFlaeche: Color = farbe ?? (stil == .retro ? .white : Color.accentColor.opacity(0.12))
+        let aktivSchrift: Color = farbe != nil ? .white : (stil == .retro ? .black : Color.accentColor)
+        let ruhig: Color = stil.leisteDunkel ? (farbe ?? Color.white.opacity(0.7)) : Color.secondary
+        return 
         Button(action: aktion) {
             VStack(spacing: 4) {
                 Image(systemName: symbol)
@@ -233,10 +253,10 @@ struct OrtLeiste: View {
                     .font(.system(size: 11, weight: an ? .semibold : .regular))
                     .lineLimit(1).minimumScaleFactor(0.7)
             }
-            .foregroundStyle(an ? Color.accentColor : Color.secondary)
+            .foregroundStyle(an ? aktivSchrift : ruhig)
             .frame(width: 76, height: 60)
-            .background(an ? Color.accentColor.opacity(0.12) : .clear,
-                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(an ? aktivFlaeche : .clear,
+                        in: RoundedRectangle(cornerRadius: stil == .retro ? 4 : 14, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
