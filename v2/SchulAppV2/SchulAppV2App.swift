@@ -571,20 +571,93 @@ struct DockKnopf: View {
 }
 
 /// iPad-Dock: Klassen, Schule, Sync und Eigenschaften unter einem Eintrag.
+/// Einstellungen mit Hierarchie (Wunsch Manu 17.12.): wenige Hauptgruppen, Details auf Unterseiten.
 struct EinstellungenUebersicht: View {
     let eigenschaften: () -> Void
     @EnvironmentObject private var store: SyncStore
     @ObservedObject private var mail = MailBrowser.shared
-    @State private var blatt: Blatt?
 
-    /// Alle Einstellungen an einem Ort (Wunsch Manu 17.12.): die Module haben keine eigenen Einstellungs-Knöpfe mehr.
-    enum Blatt: String, Identifiable {
-        case stundenplan, zeiten, farben, klassenplan, kalender, zeugnis, direktlinks
-        var id: String { rawValue }
+    var body: some View {
+        List {
+            Section("Allgemein") {
+                NavigationLink { SchulEinstellungenView() } label: {
+                    EinstellungZeile("Schule", "Name, Ort und Logo für Ausdrucke", "building.columns", Palette.graublau)
+                }
+                NavigationLink { DarstellungEinstellungen(eigenschaften: eigenschaften) } label: {
+                    EinstellungZeile("Darstellung", "Design, Schriftgröße, Leiste und Module", "paintbrush", Palette.flieder)
+                }
+            }
+            Section("Schule & Unterricht") {
+                NavigationLink { KlassenView() } label: {
+                    EinstellungZeile("Klassen", "Klassen, Schüler und Fächer", "person.3", Palette.salbei)
+                }
+                NavigationLink { UnterrichtEinstellungen() } label: {
+                    EinstellungZeile("Stundenplan", "Stundenplan, Zeiten, Aufsichten, Fächerfarben", "tablecells", Palette.ocker)
+                }
+                NavigationLink { ZeugnisEinstellungen() } label: {
+                    EinstellungZeile("Zeugnisse", "Schule, Unterschriften und Bausteine", "doc.text", Palette.altrosa)
+                }
+            }
+            Section("Konten & Verbindungen") {
+                NavigationLink { DienstmailEinstellungen() } label: {
+                    EinstellungZeile("Dienstmail", mail.gespeicherteAnmeldung ? "Angemeldet als \(mail.gespeicherterBenutzer)" : "Anmeldung hinterlegen",
+                                     "envelope", Palette.blau)
+                }
+                NavigationLink { SyncEinstellungenView() } label: {
+                    EinstellungZeile("ByCS-Drive & Sync", "Abgleich, Schüler-App, Sync-Passwort", "arrow.triangle.2.circlepath.icloud", Palette.petrol)
+                }
+                NavigationLink { KalenderEinstellungen() } label: {
+                    EinstellungZeile("Kalender", "Abos aus dem Schulmanager und Kategorien", "calendar", Palette.terrakotta)
+                }
+                NavigationLink { DirektlinkEinstellungen() } label: {
+                    EinstellungZeile("Direktlinks", "Links auf der Jetzt-Seite", "arrow.up.forward.app", Palette.indigo)
+                }
+            }
+            Section {
+                NavigationLink { ImpressumView() } label: {
+                    EinstellungZeile("Impressum & Datenschutz", nil, "info.circle", Palette.grau)
+                }
+            } footer: {
+                Text(Copyright.text).frame(maxWidth: .infinity).padding(.top, 24)
+            }
+        }
+        .navigationTitle("Einstellungen")
     }
+}
 
-    private func zeile(_ titel: String, _ symbol: String, _ b: Blatt) -> some View {
-        Button { blatt = b } label: {
+/// Zeile mit farbigem Symbol, Titel und kurzer Beschreibung.
+struct EinstellungZeile: View {
+    let titel: String
+    let unter: String?
+    let symbol: String
+    let farbe: Color
+    init(_ titel: String, _ unter: String?, _ symbol: String, _ farbe: Color) {
+        self.titel = titel; self.unter = unter; self.symbol = symbol; self.farbe = farbe
+    }
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(farbe))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(titel)
+                if let unter { Text(unter).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+/// Unterseite: Zeile, die ein Blatt öffnet.
+private struct BlattZeile<Ziel: View>: View {
+    let titel: String
+    let symbol: String
+    @ViewBuilder var ziel: () -> Ziel
+    @State private var offen = false
+    var body: some View {
+        Button { offen = true } label: {
             HStack {
                 Label(titel, systemImage: symbol)
                 Spacer()
@@ -593,71 +666,130 @@ struct EinstellungenUebersicht: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .sheet(isPresented: $offen) { ziel() }
     }
+}
 
+struct DarstellungEinstellungen: View {
+    let eigenschaften: () -> Void
     var body: some View {
-        List {
-            Section("Schule & Klassen") {
-                NavigationLink { SchulEinstellungenView() } label: { Label("Schule", systemImage: "building.columns") }
-                NavigationLink { KlassenView() } label: { Label("Klassen", systemImage: "person.3") }
-            }
-            Section("Unterricht") {
-                zeile("Stundenplan und Pausenaufsichten", "tablecells", .stundenplan)
-                zeile("Stunden- und Pausenzeiten", "clock", .zeiten)
-                zeile("Fächerfarben", "paintpalette", .farben)
-                zeile("Klassenstundenplan fürs Schülerheft", "person.3.sequence", .klassenplan)
-            }
-            Section("Kalender") {
-                zeile("Kalender-Abos und Kategorien", "calendar.badge.plus", .kalender)
-            }
-            Section("Zeugnisse") {
-                zeile("Schule, Unterschriften und Bausteine", "doc.text", .zeugnis)
-            }
-            Section("Jetzt") {
-                zeile("Direktlinks", "arrow.up.forward.app", .direktlinks)
-            }
+        Form {
+            StilWahl()
+            SchriftgroesseWahl()
             #if os(iOS)
             ModulleisteWahl()
             #endif
-            StilWahl()
-            SchriftgroesseWahl()
             Section("Module") {
                 Button(action: eigenschaften) { Label("Module anordnen und ausblenden", systemImage: "slider.horizontal.3") }
             }
-            Section("Dienstmail") {
-                if mail.gespeicherteAnmeldung {
-                    Button("Gespeicherte Anmeldung löschen", systemImage: "key.slash", role: .destructive) { mail.anmeldungVergessen() }
-                } else {
-                    Label("Keine Anmeldung gespeichert", systemImage: "key").foregroundStyle(.secondary)
-                }
+        }
+        .navigationTitle("Darstellung")
+    }
+}
+
+struct UnterrichtEinstellungen: View {
+    var body: some View {
+        Form {
+            Section("Mein Stundenplan") {
+                BlattZeile(titel: "Stundenplan und Pausenaufsichten", symbol: "tablecells") { StundenplanVorlageView() }
+                BlattZeile(titel: "Stunden- und Pausenzeiten", symbol: "clock") { StundenzeitenView() }
+                BlattZeile(titel: "Fächerfarben", symbol: "paintpalette") { FachFarbenView() }
             }
-            Section("Sync") {
-                NavigationLink { SyncEinstellungenView() } label: { Label("ByCS-Drive, Schüler-App und Passwort", systemImage: "arrow.triangle.2.circlepath.icloud") }
-            }
-            Section {
-                NavigationLink { ImpressumView() } label: { Label("Impressum & Datenschutz", systemImage: "info.circle") }
-            } footer: {
-                Text(Copyright.text).frame(maxWidth: .infinity).padding(.top, 24)
+            Section("Für die Klasse") {
+                BlattZeile(titel: "Klassenstundenplan fürs Schülerheft", symbol: "person.3.sequence") { KlassenStundenplanView() }
             }
         }
-        .navigationTitle("Einstellungen")
-        .sheet(item: $blatt) { b in
-            switch b {
-            case .stundenplan: StundenplanVorlageView()
-            case .zeiten: StundenzeitenView()
-            case .farben: FachFarbenView()
-            case .klassenplan: KlassenStundenplanView()
-            case .kalender: KalenderAboView()
-            case .zeugnis: ZeugnisVorgabenView()
-            case .direktlinks:
-                DirektlinksBearbeiten(links: store.doc.einstellungen.direktlinks ?? Direktlink.standard) { neu in
-                    store.aendern { d in
-                        d.einstellungen.direktlinks = neu
-                        d.einstellungen.geaendert = Date()
+        .navigationTitle("Stundenplan")
+    }
+}
+
+struct ZeugnisEinstellungen: View {
+    var body: some View {
+        Form {
+            Section {
+                BlattZeile(titel: "Schule, Unterschriften und Bausteine", symbol: "doc.text") { ZeugnisVorgabenView() }
+            }
+        }
+        .navigationTitle("Zeugnisse")
+    }
+}
+
+struct KalenderEinstellungen: View {
+    var body: some View {
+        Form {
+            Section {
+                BlattZeile(titel: "Abos und Kategorien", symbol: "calendar.badge.plus") { KalenderAboView() }
+            }
+        }
+        .navigationTitle("Kalender")
+    }
+}
+
+struct DirektlinkEinstellungen: View {
+    @EnvironmentObject private var store: SyncStore
+    var body: some View {
+        Form {
+            Section {
+                BlattZeile(titel: "Direktlinks bearbeiten", symbol: "pencil") {
+                    DirektlinksBearbeiten(links: store.doc.einstellungen.direktlinks ?? Direktlink.standard) { neu in
+                        store.aendern { d in
+                            d.einstellungen.direktlinks = neu
+                            d.einstellungen.geaendert = Date()
+                        }
                     }
                 }
             }
         }
+        .navigationTitle("Direktlinks")
+    }
+}
+
+/// Dienstmail-Anmeldung hinterlegen. Gespeichert nur im Schlüsselbund dieses Geräts, nicht in der Sync-Datei.
+struct DienstmailEinstellungen: View {
+    @ObservedObject private var mail = MailBrowser.shared
+    @State private var benutzer = ""
+    @State private var passwort = ""
+    @State private var gespeichert = false
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Benutzername oder E-Mail", text: $benutzer)
+                    .textContentType(.username)
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    .keyboardType(.emailAddress)
+                    #endif
+                    .autocorrectionDisabled()
+                SecureField("Passwort", text: $passwort)
+                    .textContentType(.password)
+                Button(mail.gespeicherteAnmeldung ? "Anmeldung ändern" : "Anmeldung speichern", systemImage: "key") {
+                    mail.anmeldungSpeichern(benutzer: benutzer.trimmingCharacters(in: .whitespaces), passwort: passwort)
+                    passwort = ""
+                    gespeichert = true
+                }
+                .disabled(benutzer.trimmingCharacters(in: .whitespaces).isEmpty || passwort.isEmpty)
+                if gespeichert {
+                    Label("Gespeichert. Die Dienstmail meldet sich damit an.", systemImage: "checkmark.circle")
+                        .foregroundStyle(Palette.salbei)
+                }
+            } header: {
+                Text("Anmeldung mail.schule.bayern.de")
+            } footer: {
+                Text("Wird nur im Schlüsselbund dieses Geräts gespeichert, nicht im ByCS-Drive.")
+            }
+            if mail.gespeicherteAnmeldung {
+                Section {
+                    Button("Gespeicherte Anmeldung löschen", systemImage: "key.slash", role: .destructive) {
+                        mail.anmeldungVergessen()
+                        benutzer = ""
+                        gespeichert = false
+                    }
+                }
+            }
+        }
+        .navigationTitle("Dienstmail")
+        .onAppear { benutzer = mail.gespeicherterBenutzer }
     }
 }
 

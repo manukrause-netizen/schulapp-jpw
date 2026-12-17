@@ -81,6 +81,18 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
 
     var gespeicherteAnmeldung: Bool { !Keychain.get(Self.schluesselBenutzer).isEmpty }
 
+    var gespeicherterBenutzer: String { Keychain.get(Self.schluesselBenutzer) }
+
+    /// Anmeldung in den Einstellungen hinterlegen (Schlüsselbund dieses Geräts) und gleich anmelden.
+    func anmeldungSpeichern(benutzer: String, passwort: String) {
+        _ = Keychain.set(benutzer, for: Self.schluesselBenutzer)
+        _ = Keychain.set(passwort, for: Self.schluesselPasswort)
+        UserDefaults.standard.removeObject(forKey: Self.nieMerken)
+        autoAnmeldungVersucht = false
+        objectWillChange.send()
+        if geladen { posteingang() } else { ladeStart() }
+    }
+
     func anmeldungVergessen() {
         Keychain.entfernen(Self.schluesselBenutzer)
         Keychain.entfernen(Self.schluesselPasswort)
