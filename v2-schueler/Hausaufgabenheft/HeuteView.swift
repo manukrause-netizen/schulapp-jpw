@@ -72,7 +72,7 @@ struct HeuteView: View {
             Spacer(minLength: 8)
             // iPad: Einstellungen stehen in der Leiste, daher kein Knopf hier (Wunsch Manu).
             // iPhone (ohne Leiste): kleiner Knopf, sonst kämen Schüler nicht in die Einstellungen.
-            if sizeClass != .regular {
+            if breite != .regular {
                 Button { oeffnen(.mehr) } label: {
                     Image(systemName: "gearshape")
                         .font(.title3.weight(.semibold))
