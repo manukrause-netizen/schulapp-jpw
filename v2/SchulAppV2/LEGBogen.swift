@@ -68,6 +68,66 @@ enum LEGSaetze {
         return ich ? "Ich arbeite in \(n) aktiv mit und zeige, was ich gelernt habe."
                    : "Du arbeitest in \(n) aktiv mit und zeigst, was du gelernt hast."
     }
+
+    /// Standardliste: ein Satz je Teilbereich und je Kompetenzbereich (Deutsch, Mathematik, Englisch, DaZ).
+    static var standard: [LEGSatz] {
+        var l: [LEGSatz] = []
+        for t in Bausteine.sozial + Bausteine.lernArbeit {
+            if let sa = verhalten[t.id] { l.append(LEGSatz(bezug: t.id, ich: sa.ich, du: sa.du)) }
+        }
+        for f in ["Deutsch", "Mathematik", "Englisch", "Deutsch als Zweitsprache"] {
+            for (i, k) in (Bausteine.kompetenzen[f] ?? []).enumerated() {
+                l.append(LEGSatz(bezug: Bausteine.kompetenzID(f, i),
+                                 ich: satz(fach: f, kompetenz: k, ich: true), du: satz(fach: f, kompetenz: k, ich: false)))
+            }
+        }
+        return l
+    }
+}
+
+/// Ein Satz des Selbsteinschätzungsbogens (Ich-Form) mit seiner Entsprechung im Rückmeldebogen (Du-Form).
+/// `bezug` verbindet ihn mit der Einschätzung im LEG-Tool: Teilbereich (sv.*, lav.*), Kompetenzbereich (k.<Fach>.<i>)
+/// oder Fach (f.<Fach>). Mehrere Sätze dürfen denselben Bezug haben.
+struct LEGSatz: Codable, Equatable, Hashable, Identifiable {
+    var id = UUID()
+    var bezug: String
+    var ich: String
+    var du: String
+    var aktiv = true
+
+    /// Bereich des Bogens: „sv“, „lav“ oder der Fachname.
+    var bereich: String { Self.bereich(bezug) }
+
+    static func bereich(_ bezug: String) -> String {
+        if bezug.hasPrefix("sv.") { return "sv" }
+        if bezug.hasPrefix("lav.") { return "lav" }
+        if bezug.hasPrefix("f.") { return String(bezug.dropFirst(2)) }
+        if bezug.hasPrefix("k."), let punkt = bezug.lastIndex(of: ".") {
+            return String(bezug[bezug.index(bezug.startIndex, offsetBy: 2)..<punkt])
+        }
+        return bezug
+    }
+
+    static func bereichTitel(_ b: String) -> String {
+        switch b {
+        case "sv": return "Sozialverhalten"
+        case "lav": return "Lern- und Arbeitsverhalten"
+        default: return Zeugnis.fachName(b)
+        }
+    }
+
+    /// Mögliche Bezüge eines Bereichs (für die Auswahl beim Bearbeiten), mit Namen.
+    static func bezuege(_ b: String) -> [(id: String, name: String)] {
+        switch b {
+        case "sv": return Bausteine.sozial.map { ($0.id, $0.name) }
+        case "lav": return Bausteine.lernArbeit.map { ($0.id, $0.name) }
+        default:
+            if let ks = Bausteine.kompetenzen[b] {
+                return ks.enumerated().map { (Bausteine.kompetenzID(b, $0.offset), $0.element) }
+            }
+            return [(Bausteine.fachID(b), "Fach insgesamt")]
+        }
+    }
 }
 
 /// Inhalt eines Selbsteinschätzungs- oder Rückmeldebogens.
@@ -85,32 +145,122 @@ struct LEGBogen {
 }
 
 extension SyncStore {
-    /// Bogen für ein Kind. `ich` = Selbsteinschätzung (leer), sonst Rückmeldung mit den Stufen der Lehrkraft.
+    /// Bearbeitbare Sätze der LEG-Bögen.
+    var legSaetze: [LEGSatz] { zeugnisVorgaben.legSaetze ?? LEGSaetze.standard }
+
+    func setzeLEGSaetze(_ l: [LEGSatz]?) {
+        var v = zeugnisVorgaben
+        v.legSaetze = l
+        setzeZeugnisVorgaben(v)
+    }
+
+    /// Bogen für ein Kind. Beide Bögen haben dieselben Sätze (Selbsteinschätzung in Ich-Form, Rückmeldung in Du-Form);
+    /// im Rückmeldebogen ist der Smiley der Einschätzung aus dem LEG-Tool (Bezug des Satzes) markiert.
     func legBogen(_ e: ZeugnisEintrag, klasse k: Klasse, schueler s: Schueler, ich: Bool) -> LEGBogen {
-        func stufe(_ tb: String) -> Int? { ich ? nil : e.stufen[tb].map(Bausteine.legendeIndex) }
+        let saetze = legSaetze
+        func zeilen(_ l: [LEGSatz]) -> [LEGBogen.Zeile] {
+            l.filter(\.aktiv).map { LEGBogen.Zeile(text: ich ? $0.ich : $0.du, stufe: ich ? nil : e.stufen[$0.bezug].map(Bausteine.legendeIndex)) }
+        }
         var abschnitte: [LEGBogen.Abschnitt] = []
-        for (titel, teil) in [("Sozialverhalten", Bausteine.sozial), ("Lern- und Arbeitsverhalten", Bausteine.lernArbeit)] {
-            let z = teil.compactMap { t -> LEGBogen.Zeile? in
-                guard let sa = LEGSaetze.verhalten[t.id] else { return nil }
-                return LEGBogen.Zeile(text: ich ? sa.ich : sa.du, stufe: stufe(t.id))
-            }
-            abschnitte.append(.init(titel: titel, zeilen: ich ? z : z.filter { $0.stufe != nil }))
+        for b in ["sv", "lav"] {
+            abschnitte.append(.init(titel: LEGSatz.bereichTitel(b), zeilen: zeilen(saetze.filter { $0.bereich == b })))
         }
         for f in zeugnisFaecher(e) where !Faecher.ohneNoten.contains(f) && f != "Klassenrat" {
-            var z: [LEGBogen.Zeile] = []
-            if let ks = Bausteine.kompetenzen[f] {
-                for (i, kn) in ks.enumerated() {
-                    z.append(.init(text: LEGSaetze.satz(fach: f, kompetenz: kn, ich: ich), stufe: stufe(Bausteine.kompetenzID(f, i))))
-                }
-            } else {
-                z.append(.init(text: LEGSaetze.satz(fach: f, kompetenz: nil, ich: ich), stufe: stufe(Bausteine.fachID(f))))
-            }
-            if !ich { z = z.filter { $0.stufe != nil } }
-            if !z.isEmpty { abschnitte.append(.init(titel: Zeugnis.fachName(f), zeilen: z)) }
+            let eigene = saetze.filter { $0.bereich == f }
+            // Fach ohne eigene Sätze: ein allgemeiner Satz. Sind alle Sätze eines Fachs abgewählt, entfällt das Fach.
+            let l = eigene.isEmpty
+                ? [LEGSatz(bezug: Bausteine.fachID(f), ich: LEGSaetze.satz(fach: f, kompetenz: nil, ich: true),
+                           du: LEGSaetze.satz(fach: f, kompetenz: nil, ich: false))]
+                : eigene
+            abschnitte.append(.init(titel: LEGSatz.bereichTitel(f), zeilen: zeilen(l)))
         }
         return LEGBogen(ich: ich, schule: zeugnisVorgaben.schule, schuljahr: e.schuljahr, name: "\(s.vorname) \(s.nachname)",
                         klasse: k.name, klassenleitung: zeugnisVorgaben.klassenleitung,
                         abschnitte: abschnitte.filter { !$0.zeilen.isEmpty })
+    }
+}
+
+// MARK: - Sätze bearbeiten
+
+/// Bearbeiten der Sätze des Selbsteinschätzungsbogens (der Rückmeldebogen übernimmt dieselben Sätze in Du-Form).
+struct LEGSaetzeView: View {
+    @EnvironmentObject private var store: SyncStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var l: [LEGSatz] = []
+    @State private var geladen = false
+
+    private var bereiche: [String] {
+        var b = ["sv", "lav"]
+        for x in l.map(\.bereich) where !b.contains(x) { b.append(x) }
+        return b
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text("Diese Sätze stehen auf dem Selbsteinschätzungsbogen (Ich-Form). Der Rückmeldebogen enthält dieselben Sätze in Du-Form; markiert wird der Smiley deiner Einschätzung im LEG-Tool zum gewählten Bezug. Fächer ohne eigene Sätze erhalten einen allgemeinen Satz.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                ForEach(bereiche, id: \.self) { b in
+                    Section(LEGSatz.bereichTitel(b)) {
+                        ForEach($l) { $satz in
+                            if satz.bereich == b { zeile($satz, bereich: b) }
+                        }
+                        Button {
+                            let bezug = LEGSatz.bezuege(b).first?.id ?? Bausteine.fachID(b)
+                            l.append(LEGSatz(bezug: bezug, ich: "Ich ", du: "Du "))
+                        } label: { Label("Satz hinzufügen", systemImage: "plus") }
+                    }
+                }
+                Section {
+                    Menu {
+                        ForEach(Zeugnis.sortiert(Faecher.mitNoten.filter { !bereiche.contains($0) && $0 != "Klassenrat" }), id: \.self) { f in
+                            Button(Zeugnis.fachName(f)) {
+                                l.append(LEGSatz(bezug: LEGSatz.bezuege(f).first?.id ?? Bausteine.fachID(f),
+                                                 ich: LEGSaetze.satz(fach: f, kompetenz: nil, ich: true),
+                                                 du: LEGSaetze.satz(fach: f, kompetenz: nil, ich: false)))
+                            }
+                        }
+                    } label: { Label("Sätze für ein weiteres Fach", systemImage: "books.vertical") }
+                    Button("Auf Standard zurücksetzen", role: .destructive) { l = LEGSaetze.standard }
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Selbsteinschätzungsbogen")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig") {
+                        let bereinigt = l.filter { !$0.ich.trimmingCharacters(in: .whitespaces).isEmpty }
+                        let schluessel: ([LEGSatz]) -> [String] = { $0.map { "\($0.bezug)|\($0.ich)|\($0.du)|\($0.aktiv)" } }
+                        store.setzeLEGSaetze(schluessel(bereinigt) == schluessel(LEGSaetze.standard) ? nil : bereinigt)
+                        dismiss()
+                    }
+                }
+            }
+            .onAppear { if !geladen { l = store.legSaetze; geladen = true } }
+        }
+        .frame(minWidth: 620, minHeight: 640)
+    }
+
+    private func zeile(_ satz: Binding<LEGSatz>, bereich b: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Toggle("Auf dem Bogen", isOn: satz.aktiv).labelsHidden()
+                Picker("Bezug", selection: satz.bezug) {
+                    ForEach(LEGSatz.bezuege(b), id: \.id) { Text($0.name).tag($0.id) }
+                }
+                .pickerStyle(.menu).fixedSize()
+                Spacer()
+                Button(role: .destructive) { l.removeAll { $0.id == satz.wrappedValue.id } } label: { Image(systemName: "trash") }
+                    .buttonStyle(.borderless)
+            }
+            TextField("Ich-Satz (Selbsteinschätzung)", text: satz.ich, axis: .vertical).textFieldStyle(.roundedBorder)
+            TextField("Du-Satz (Rückmeldung)", text: satz.du, axis: .vertical).textFieldStyle(.roundedBorder)
+        }
+        .opacity(satz.wrappedValue.aktiv ? 1 : 0.5)
+        .padding(.vertical, 4)
     }
 }
 
