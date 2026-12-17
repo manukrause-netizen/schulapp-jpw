@@ -203,7 +203,7 @@ final class KlassenByCS: ObservableObject {
             letzterAbgleich = Date()
             var t: [String] = []
             if neueKlassen > 0 { t.append("\(neueKlassen) Klasse(n) aus ByCS übernommen") }
-            if noten > 0 { t.append("\(noten) Notenliste(n) eingegangen") }
+            if noten > 0 { t.append("\(noten) Notenliste(n) bzw. LEG-Beiträge eingegangen") }
             meldung = t.isEmpty ? nil : t.joined(separator: ", ")
         } catch {
             meldung = error.localizedDescription
@@ -311,7 +311,7 @@ final class KlassenByCS: ObservableObject {
         try await DriveAPI.dateiFreigebenLesend(drive: persoenlich.id, item: fileID, nutzer: kl)
     }
 
-    /// Klassenleitung: freigegebene Notenlisten lesen und als Noten übernehmen; gibt die Zahl geänderter Listen zurück.
+    /// Klassenleitung: freigegebene Notenlisten und LEG-Beiträge lesen und übernehmen; gibt die Zahl geänderter Dateien zurück.
     func notenlistenEmpfangen(_ store: SyncStore) async throws -> Int {
         let eigene = store.doc.klassen.aktiv.filter { $0.klassenleitung == true && $0.quelle == nil }
         guard !eigene.isEmpty else { return 0 }
@@ -320,7 +320,7 @@ final class KlassenByCS: ObservableObject {
         for w in j["value"] as? [[String: Any]] ?? [] {
             let remote = w["remoteItem"] as? [String: Any] ?? [:]
             let name = (w["name"] as? String) ?? (remote["name"] as? String) ?? ""
-            guard name.hasSuffix(".json"), name.hasPrefix("Noten ") else { continue }
+            guard name.hasSuffix(".json"), name.hasPrefix("Noten ") || name.hasPrefix(LEGBeitrag.praefix) else { continue }
             var kandidaten: [URL] = []
             for q in [w, remote] {
                 if let u = q["webDavUrl"] as? String, let url = URL(string: u) { kandidaten.append(url) }
@@ -330,15 +330,23 @@ final class KlassenByCS: ObservableObject {
                 kandidaten.append(u)
             }
             var liste: Notenliste?
+            var beitrag: LEGBeitrag?
             for u in kandidaten {
-                if let r = try? await DriveAPI.anfrage(u, erlaubt: [404]), r.1.statusCode == 200,
-                   let l = try? JSONDecoder().decode(Notenliste.self, from: r.0), l.typ == Notenliste.typWert {
+                guard let r = try? await DriveAPI.anfrage(u, erlaubt: [404]), r.1.statusCode == 200 else { continue }
+                if let l = try? JSONDecoder().decode(Notenliste.self, from: r.0), l.typ == Notenliste.typWert {
                     liste = l
                     break
                 }
+                if let b = try? JSONDecoder().decode(LEGBeitrag.self, from: r.0), b.typ == LEGBeitrag.typWert {
+                    beitrag = b
+                    break
+                }
             }
-            guard let l = liste, let k = eigene.first(where: { $0.id == l.klasse }) else { continue }
-            if importieren(l, in: k, store: store) { geaendert += 1 }
+            if let l = liste, let k = eigene.first(where: { $0.id == l.klasse }) {
+                if importieren(l, in: k, store: store) { geaendert += 1 }
+            } else if let b = beitrag, let k = eigene.first(where: { $0.id == b.klasse }) {
+                if legImportieren(b, in: k, store: store) { geaendert += 1 }
+            }
         }
         return geaendert
     }
