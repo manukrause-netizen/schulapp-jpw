@@ -66,6 +66,8 @@ struct SchuelerNotenView: View {
         }
         #if os(macOS)
         .frame(minWidth: 640, minHeight: 620)
+        #else
+        .grossesBlatt()
         #endif
     }
 

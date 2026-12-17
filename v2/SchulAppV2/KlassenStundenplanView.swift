@@ -68,6 +68,8 @@ struct KlassenStundenplanView: View {
         }
         #if os(macOS)
         .frame(minWidth: 860, idealWidth: 960, minHeight: 640, idealHeight: 720)
+        #else
+        .grossesBlatt()
         #endif
     }
 

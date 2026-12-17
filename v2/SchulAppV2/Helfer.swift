@@ -455,3 +455,19 @@ extension View {
         DropDown(picker: self, wert: wert, titel: titel)
     }
 }
+
+
+extension View {
+    /// iPad: Blatt mit viel Inhalt (Raster, Tabellen) groß statt als kleines Formular öffnen (Wunsch Manu).
+    @ViewBuilder func grossesBlatt() -> some View {
+        #if os(iOS)
+        if #available(iOS 18.0, *) {
+            self.presentationSizing(.page)
+        } else {
+            self.presentationDetents([.large])
+        }
+        #else
+        self
+        #endif
+    }
+}

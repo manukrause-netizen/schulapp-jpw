@@ -19,6 +19,10 @@ struct SchulAppV2App: App {
             .mitStartBild()
             .schriftgroesse()
             .mitStil(stil)
+            #if os(macOS)
+            // Formulare am Mac wie am iPad: gruppierte Abschnitte mit Zeilen und Pfeilen (Wunsch Manu).
+            .formStyle(.grouped)
+            #endif
             .environmentObject(store)
             .environmentObject(abo)
             .task { await store.start() }
@@ -578,7 +582,7 @@ struct EinstellungenUebersicht: View {
     @ObservedObject private var mail = MailBrowser.shared
 
     var body: some View {
-        List {
+        Form {
             Section("Allgemein") {
                 NavigationLink { SchulEinstellungenView() } label: {
                     EinstellungZeile("Schule", "Name, Ort und Logo für Ausdrucke", "building.columns", Palette.graublau)
@@ -621,6 +625,7 @@ struct EinstellungenUebersicht: View {
                 Text(Copyright.text).frame(maxWidth: .infinity).padding(.top, 24)
             }
         }
+        .formStyle(.grouped)
         .navigationTitle("Einstellungen")
     }
 }
@@ -707,7 +712,7 @@ struct ZeugnisEinstellungen: View {
     var body: some View {
         Form {
             Section {
-                BlattZeile(titel: "Schule, Unterschriften und Bausteine", symbol: "doc.text") { ZeugnisVorgabenView() }
+                BlattZeile(titel: "Schule, Unterschriften und Bausteine", symbol: "doc.text") { ZeugnisVorgabenView().grossesBlatt() }
             }
         }
         .navigationTitle("Zeugnisse")

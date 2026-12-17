@@ -805,6 +805,8 @@ struct NachweisBearbeiten: View {
         }
         #if os(macOS)
         .frame(minWidth: 620, idealWidth: 680, minHeight: 560, idealHeight: 720)
+        #else
+        .grossesBlatt()
         #endif
     }
 }

@@ -70,7 +70,7 @@ struct UnterrichtView: View {
             switch b {
             case .stunde(let s): StundeBearbeiten(auswahl: s)
             case .taetigkeit(let t, let neu): TaetigkeitBearbeiten(t: t, istNeu: neu)
-            case .nachweis: LehrnachweisView()
+            case .nachweis: LehrnachweisView().grossesBlatt()
             case .vorlage: StundenplanVorlageView()
             case .klassenplan: KlassenStundenplanView()
             case .farben: FachFarbenView()
