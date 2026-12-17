@@ -615,8 +615,9 @@ private struct KlassenEintraegeListe: View {
     var body: some View {
         let liste = eintraege
         if liste.isEmpty {
-            ContentUnavailableView("Keine Einträge", systemImage: teil.symbol)
-                .frame(maxWidth: .infinity, alignment: .top)
+            Label("Keine Einträge", systemImage: teil.symbol)
+                .font(.headline).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .padding(.top, 40)
         } else {
             List(liste) { e in
