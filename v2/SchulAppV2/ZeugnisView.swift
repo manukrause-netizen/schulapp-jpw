@@ -24,7 +24,12 @@ struct ZeugnisErstellungView: View {
             VStack(spacing: 0) {
                 kopf(k, arten: arten, art: a)
                 Divider()
-                if k.schuelerSortiert.isEmpty {
+                if a == .leg {
+                    // Lernentwicklungsgespräch wird neu konzipiert (Entscheidung Manu 17.12.2026).
+                    ContentUnavailableView("Inhalt folgt", systemImage: "person.2.wave.2",
+                                           description: Text("Das Lernentwicklungsgespräch wird gerade neu gestaltet."))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if k.schuelerSortiert.isEmpty {
                     ContentUnavailableView("Keine Schüler", systemImage: "person.3",
                                            description: Text("Trage die Schüler unter Einstellungen → Klassen → \(k.name) ein."))
                 } else {
@@ -67,6 +72,7 @@ struct ZeugnisErstellungView: View {
             Spacer()
             Menu {
                 Button("Alle Zeugnisse der Klasse (PDF)", systemImage: "doc.on.doc") {
+                    guard a != .leg else { return }
                     let inhalte = k.schuelerSortiert.map { store.zeugnisInhalt(store.zeugnis(klasse: k.id, schueler: $0.id, art: a), klasse: k, schueler: $0) }
                     vorschau = ZeugnisPDF.pdf(inhalte, name: "\(a.rawValue) \(k.name)")
                 }
@@ -712,7 +718,7 @@ struct ZeugnisVorgabenView: View {
                     TextField("Klassenleitung (Name)", text: $v.klassenleitung)
                 }
                 Section {
-                    ForEach([ZeugnisArt.zwischen, .leg, .jahres, .abschluss]) { a in
+                    ForEach([ZeugnisArt.zwischen, .jahres, .abschluss]) { a in
                         DatePicker(a.rawValue, selection: Binding(
                             get: { v.datum[a.rawValue].map(Tag.parse) ?? ZeugnisTermine.standardDatum(a) },
                             set: { v.datum[a.rawValue] = Tag.iso($0) }), displayedComponents: .date)
