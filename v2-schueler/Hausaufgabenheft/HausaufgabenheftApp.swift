@@ -96,7 +96,7 @@ struct HauptView: View {
     private func ansicht(_ r: Reiter) -> some View {
         ansichtInhalt(r)
             .scrollContentBackground(HeftStil.aktuell == .fokus ? .automatic : .hidden)
-            .background(HeftStil.aktuell.grund)
+            .heftHintergrund()
     }
 
     @ViewBuilder private func ansichtInhalt(_ r: Reiter) -> some View {
@@ -170,8 +170,8 @@ struct Karte<Inhalt: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let titel {
-                Label(titel, systemImage: symbol ?? "circle")
-                    .font(.subheadline.weight(.semibold))
+                Label(HeftStil.aktuell.titelGross ? titel.uppercased() : titel, systemImage: symbol ?? "circle")
+                    .font(HeftStil.aktuell == .fokus ? .subheadline.weight(.semibold) : HeftStil.aktuell.kachelTitel)
                     .foregroundStyle(.secondary)
                     .labelStyle(.titleAndIcon)
             }

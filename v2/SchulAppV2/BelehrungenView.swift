@@ -191,7 +191,7 @@ struct BelehrungenView: View {
                 inhalt(k)
                     .sheet(item: $detail) { b in BelehrungDetail(belehrung: b, klasse: k) }
                     .sheet(item: $neu) { b in BelehrungBearbeiten(b: b, istNeu: true) }
-                    .quickLookPreview($vorschau)
+                    .pdfVorschau($vorschau)
                     .toolbar {
                         ToolbarItem {
                             Button { neu = Belehrung(titel: "", kategorie: Belehrung.Kategorie.sonstiges.rawValue) } label: {

@@ -373,7 +373,7 @@ struct NotenVerwaltungView: View {
             .sheet(item: $info) { s in
                 SchuelerNotenView(klasse: k, schueler: s, fach: f.isEmpty || f == Self.uebersicht ? nil : f)
             }
-            .quickLookPreview($vorschau)
+            .pdfVorschau($vorschau)
             .fileExporter(isPresented: $csvExport, document: csv, contentType: .commaSeparatedText,
                           defaultFilename: "Notenliste \(k.name) \(f)") { _ in }
             .alert("ByCS-Drive", isPresented: Binding(get: { byCSMeldung != nil }, set: { if !$0 { byCSMeldung = nil } })) {
@@ -797,7 +797,7 @@ struct NachweisBearbeiten: View {
                     }
                 }
             }
-            .quickLookPreview($vorschau)
+            .pdfVorschau($vorschau)
             .confirmationDialog("Leistungsnachweis mit allen Noten löschen?", isPresented: $loeschenFragen, titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) { store.loesche(nachweis: nw); dismiss() }
             }

@@ -135,7 +135,7 @@ struct StundenplanView: View {
                     .padding(.horizontal, breite == .regular ? 24 : 16)
                     .padding(.vertical, 12)
                 }
-                .background(HeftStil.aktuell.grund)
+                .heftHintergrund()
             } else {
                 ContentUnavailableView("Noch kein Stundenplan", systemImage: "calendar",
                                        description: Text("Sobald eine Lehrkraft den Stundenplan deiner Klasse schickt, erscheint er hier."))

@@ -47,7 +47,7 @@ struct ZeugnisErstellungView: View {
                 ErklaerLeiste(text: "Zeugnistexte nach den Zeugnisvorgaben der JPW. Schuljahr \(ZeugnisTermine.schuljahr), \(a.rawValue) im \(a.praesens ? "Präsens" : "Präteritum").")
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .quickLookPreview($vorschau)
+            .pdfVorschau($vorschau)
             .sheet(isPresented: $vorgabenZeigen) { ZeugnisVorgabenView() }
         } else {
             ContentUnavailableView("Keine Klassen", systemImage: "person.3",
@@ -180,7 +180,7 @@ struct ZeugnisFormular: View {
             }
         }
         }
-        .quickLookPreview($vorschau)
+        .pdfVorschau($vorschau)
         .onAppear {
             let g = store.zeugnis(klasse: klasse.id, schueler: schueler.id, art: art)
             e = g

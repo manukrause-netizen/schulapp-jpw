@@ -94,7 +94,7 @@ struct LehrnachweisView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
             }
-            .quickLookPreview($vorschau)
+            .pdfVorschau($vorschau)
             .onChange(of: umfang) { _, _ in pdf = nil }
             .onChange(of: von) { _, _ in pdf = nil }
             .onChange(of: bis) { _, _ in pdf = nil }
