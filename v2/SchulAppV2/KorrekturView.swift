@@ -35,6 +35,7 @@ struct KorrekturView: View {
                     auswahl
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .navigationTitle(gestartet ? (datei.map { ($0 as NSString).lastPathComponent } ?? "Korrigieren") : "Korrigieren")
             .toolbar {
                 if gestartet || !imOrt {
@@ -264,8 +265,11 @@ struct KorrekturSitzung: View {
                 werkzeugleiste
                 Divider()
                 arbeit
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        // Leiste immer oben, auch solange die Arbeit noch lädt (Wunsch Manu).
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .task { await statusPruefen(); await laden() }
         .onKeyPress(.rightArrow) { Task { await wechseln(+1) }; return .handled }
         .onKeyPress(.leftArrow) { Task { await wechseln(-1) }; return .handled }
@@ -409,6 +413,8 @@ struct KorrekturSitzung: View {
                         }
                     }
                     .ignoresSafeArea(edges: .bottom)
+            } else {
+                ProgressView("Arbeit wird geladen …").frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             #else
             VStack(spacing: 0) {
