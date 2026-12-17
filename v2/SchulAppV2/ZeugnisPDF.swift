@@ -553,10 +553,18 @@ enum ZeugnisPDF {
             s.block(PDFSatz.text("Kenntnis genommen", groesse: 8.5, ausrichtung: .links))
             s.kenntnisZeilen(["Ort, Datum", "Unterschrift des/der Erziehungsberechtigten"])
         }
-        s.abstand(6 * e.abstand)
-        s.block(PDFSatz.text("Erläuterung zur Bewertung", groesse: 8.5, fett: true, ausrichtung: .mitte))
-        s.block(PDFSatz.text("1 = sehr gut; 2 = gut; 3 = befriedigend; 4 = ausreichend; 5 = mangelhaft; 6 = ungenügend\ni. L. = individuelle Leistungsbewertung",
-                             groesse: 6.5, ausrichtung: .mitte, abstand: 0.5))
+        // Erläuterung nur, wo Noten vergeben werden (Jahres- und Abschlusszeugnis) und auch welche stehen.
+        let noten = Set(z.faecher.map(\.note))
+        let ziffern = !noten.isDisjoint(with: ["1", "2", "3", "4", "5", "6"])
+        let il = noten.contains("i. L.")
+        if (z.art == .jahres || z.art == .abschluss) && (ziffern || il) {
+            var erl: [String] = []
+            if ziffern { erl.append("1 = sehr gut; 2 = gut; 3 = befriedigend; 4 = ausreichend; 5 = mangelhaft; 6 = ungenügend") }
+            if il { erl.append("i. L. = individuelle Leistungsbewertung") }
+            s.abstand(6 * e.abstand)
+            s.block(PDFSatz.text("Erläuterung zur Bewertung", groesse: 8.5, fett: true, ausrichtung: .mitte))
+            s.block(PDFSatz.text(erl.joined(separator: "\n"), groesse: 6.5, ausrichtung: .mitte, abstand: 0.5))
+        }
     }
 
     private static func leg(_ z: ZeugnisInhalt, _ s: PDFSatz) {
