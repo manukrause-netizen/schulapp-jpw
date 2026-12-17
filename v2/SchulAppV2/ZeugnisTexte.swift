@@ -364,6 +364,6 @@ extension Bausteine {
                 ($0.0.replacingOccurrences(of: "{F}", with: f), $0.1.replacingOccurrences(of: "{F}", with: f))
             }
         }
-        return weitere[id]?[stufe] ?? []
+        return (weitere[id]?[stufe] ?? []) + (weitere2[id]?[stufe] ?? [])
     }
 }
