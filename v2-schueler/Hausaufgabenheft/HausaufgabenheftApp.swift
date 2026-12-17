@@ -33,22 +33,24 @@ struct HauptView: View {
     /// Anmeldung abgebrochen: das Fenster nicht von selbst wieder öffnen (erst über Einstellungen).
     @State private var anmeldungAbgebrochen = false
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// iPad: gewählter Bereich in der blauen Leiste.
+    @State private var bereich: Reiter = .heute
+
     var body: some View {
-        // Keine Reiterleiste: Die Übersicht besteht aus großen Kacheln, jede öffnet ihren Bereich.
-        NavigationStack(path: $pfad) {
-            HeuteView()
-                .navigationDestination(for: Reiter.self) { r in
-                    switch r {
-                    case .hausaufgaben: HausaufgabenView()
-                    case .stundenplan: StundenplanView()
-                    case .proben: ProbenView()
-                    case .todo: ToDoView()
-                    case .mehr: MehrView()
-                    case .heute: HeuteView()
-                    }
+        Group {
+            if sizeClass == .regular {
+                // iPad: blaue Leiste links (Design „Fokus“), Inhalt rechts.
+                HStack(spacing: 0) {
+                    HeftLeiste(bereich: $bereich)
+                    NavigationStack { ansicht(bereich) }
+                        .id(bereich)
                 }
+                .environment(\.oeffnen) { bereich = $0 }
+            } else {
+                telefon
+            }
         }
-        .environment(\.oeffnen) { r in if pfad.last != r { pfad = r == .heute ? [] : [r] } }
         .mitStartBild()
         .overlay(alignment: .top) {
             if let meldung {
@@ -78,6 +80,26 @@ struct HauptView: View {
             Task { await abrufen(still: true) }
         }
         .environment(\.abrufen) { await abrufen(still: false) }
+    }
+
+    /// iPhone: Übersicht mit großen Kacheln, jede öffnet ihren Bereich.
+    private var telefon: some View {
+        NavigationStack(path: $pfad) {
+            HeuteView()
+                .navigationDestination(for: Reiter.self) { ansicht($0) }
+        }
+        .environment(\.oeffnen) { r in if pfad.last != r { pfad = r == .heute ? [] : [r] } }
+    }
+
+    @ViewBuilder private func ansicht(_ r: Reiter) -> some View {
+        switch r {
+        case .hausaufgaben: HausaufgabenView()
+        case .stundenplan: StundenplanView()
+        case .proben: ProbenView()
+        case .todo: ToDoView()
+        case .mehr: MehrView()
+        case .heute: HeuteView()
+        }
     }
 
     /// Holt die Dateien der Lehrkräfte. `still`: keine Meldung, wenn sich nichts geändert hat.
@@ -193,5 +215,49 @@ struct FachWahl: View {
             ForEach(Faecher.alle, id: \.self) { Text($0).tag($0) }
         }
         .pickerStyle(.menu)
+    }
+}
+
+/// iPad: schmale Leiste in Dunkelblau mit den Bereichen des Hefts.
+struct HeftLeiste: View {
+    @Binding var bereich: HauptView.Reiter
+    @EnvironmentObject private var heft: Heft
+
+    private let eintraege: [(HauptView.Reiter, String, String)] = [
+        (.heute, "Heute", "sun.max"),
+        (.hausaufgaben, "Aufgaben", "pencil.and.list.clipboard"),
+        (.stundenplan, "Woche", "calendar"),
+        (.proben, "Proben", "doc.text.magnifyingglass"),
+        (.todo, "To-do", "checklist"),
+    ]
+
+    var body: some View {
+        VStack(spacing: 6) {
+            AppSymbol(groesse: 44).padding(.top, 14).padding(.bottom, 10)
+            ForEach(eintraege, id: \.0) { e in knopf(e.0, e.1, e.2) }
+            Spacer(minLength: 12)
+            knopf(.mehr, "Einstellungen", "gearshape")
+                .padding(.bottom, 12)
+        }
+        .frame(width: 92)
+        .frame(maxHeight: .infinity)
+        .background(Color(hex: 0x22324F).ignoresSafeArea())
+    }
+
+    private func knopf(_ r: HauptView.Reiter, _ name: String, _ symbol: String) -> some View {
+        let an = bereich == r
+        return Button { bereich = r } label: {
+            VStack(spacing: 4) {
+                Image(systemName: symbol).font(.system(size: 20, weight: an ? .semibold : .regular)).frame(height: 24)
+                Text(name).font(.system(size: 11, weight: an ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(an ? Color(hex: 0x22324F) : Palette.symbolWeiss.opacity(0.75))
+            .frame(width: 76, height: 60)
+            .background(an ? Palette.symbolWeiss : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(an ? .isSelected : [])
     }
 }
