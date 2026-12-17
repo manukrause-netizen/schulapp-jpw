@@ -265,12 +265,6 @@ struct HeuteView: View {
     private var kopfzeile: some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 2) {
-                #if os(iOS)
-                // Titelleiste ist auf „Jetzt“ ausgeblendet: Lehrerpult-Symbol für die Leiste hier oben.
-                if sizeClass == .regular && !leisteImmer {
-                    ModulleisteKnopf(groesse: 40).padding(.bottom, 12)
-                }
-                #endif
                 Text(jetzt.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Self.de)).uppercased())
                     .font(.subheadline.weight(.semibold))
                     .tracking(0.3)
@@ -391,7 +385,7 @@ struct HeuteView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(n.titel).font(.footnote.weight(.semibold)).tracking(0.4).foregroundStyle(weiss.opacity(0.75))
                     Text("\(store.klassenNamen(s.alleKlassen)) · \(s.fachText)")
-                        .font(Stil.aktuell == .candlelight || (Stil.aktuell == .pult && Stil.pultVariante != "a") ? Stil.aktuell.titel(40) : .system(size: 40, weight: .bold)).foregroundStyle(weiss)
+                        .font(Stil.aktuell == .candlelight ? Stil.aktuell.titel(40) : .system(size: 40, weight: .bold)).foregroundStyle(weiss)
                         .lineLimit(1).minimumScaleFactor(0.6)
                     Text("\(s.stunde + 1). Stunde · \(Schuljahr.zeit(z.beginn))–\(Schuljahr.zeit(z.ende))\(s.raum.isEmpty ? "" : " · " + s.raum)\(s.thema.isEmpty ? "" : " · " + s.thema)")
                         .font(.title3).foregroundStyle(weiss.opacity(0.85))
@@ -424,20 +418,7 @@ struct HeuteView: View {
             }
             .padding(28)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                let form = RoundedRectangle(cornerRadius: Stil.aktuell.istHolzpult ? 12 : 28, style: .continuous)
-                if Stil.aktuell.istHolzpult {
-                    // Pultplatte aus Nussbaum mit Messingeinlage.
-                    HolzMaserung().clipShape(form)
-                        .overlay(form.inset(by: 7).strokeBorder(Color(hex: 0xE9C98F).opacity(0.55), lineWidth: 1))
-                        .shadow(color: Color(hex: 0x3B2A1E).opacity(0.35), radius: 0, x: 3, y: 4)
-                } else if Stil.aktuell.istKreidetafel {
-                    // Schiefertafel im Holzrahmen.
-                    KreideTafelFlaeche().clipShape(form).overlay(TafelRahmen(radius: 28))
-                } else {
-                    form.fill(Stil.aktuell.jetztKarteFlaeche ?? AnyShapeStyle(Color(hex: 0x1F5C57)))
-                }
-            }
+            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Stil.aktuell.jetztKarteFlaeche ?? AnyShapeStyle(Color(hex: 0x1F5C57))))
             .overlay(alignment: .topTrailing) {
                 if Stil.aktuell == .candlelight {
                     // Zarte Ranke mit Herzen und Blüten.
@@ -685,16 +666,8 @@ struct Karte<Inhalt: View>: View {
 
     private var kopf: some View {
         HStack(spacing: 6) {
-            if Stil.aktuell.ortPlaettchen {
-                // Pult Klassisch: Symbol auf farbigem Plättchen wie die früheren Modulsymbole.
-                Image(systemName: symbol ?? "circle").font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Palette.symbolWeiss)
-                    .frame(width: 24, height: 24)
-                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(farbe))
-            } else {
-                Image(systemName: symbol ?? "circle").font(.subheadline.weight(.semibold))
-            }
-            Text(titel ?? "").font(Stil.aktuell.kachelTitelSchrift)
+            Image(systemName: symbol ?? "circle").font(.subheadline.weight(.semibold))
+            Text(titel ?? "").font(.subheadline.weight(.semibold))
             Spacer()
         }
         .foregroundStyle(farbe)
@@ -730,26 +703,10 @@ struct Karte<Inhalt: View>: View {
                                                          startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.2)
                     } else if Stil.aktuell == .retro {
                         RoundedRectangle(cornerRadius: Stil.aktuell.kachelRadius, style: .continuous).strokeBorder(Color.primary, lineWidth: 1.5)
-                    } else if Stil.aktuell.istHolzpult {
-                        // Karteikarte: feiner Rand und rote Linie oben.
-                        RoundedRectangle(cornerRadius: Stil.aktuell.kachelRadius, style: .continuous)
-                            .strokeBorder(Color(hex: 0x8A5A2B).opacity(0.3), lineWidth: 0.8)
-                            .overlay(alignment: .top) {
-                                Rectangle().fill(Color(hex: 0xC0504D).opacity(0.5)).frame(height: 2)
-                                    .padding(.horizontal, 0.8).padding(.top, 0.8)
-                            }
-                            .clipShape(RoundedRectangle(cornerRadius: Stil.aktuell.kachelRadius, style: .continuous))
-                    } else if Stil.aktuell.istKreidetafel {
-                        // Mit Kreide umrandet.
-                        RoundedRectangle(cornerRadius: Stil.aktuell.kachelRadius, style: .continuous)
-                            .strokeBorder(Color(hex: 0x2F6B4F).opacity(0.55), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [7, 4]))
                     }
                 }
-                .shadow(color: Stil.aktuell == .candlelight ? Color(hex: 0xC97B92).opacity(0.18)
-                            : Stil.aktuell.istHolzpult ? Color(hex: 0x3B2A1E).opacity(0.16)
-                            : .black.opacity([.fokus, .retro].contains(Stil.aktuell) || Stil.aktuell.istKreidetafel ? 0 : 0.06),
-                        radius: Stil.aktuell == .candlelight ? 12 : Stil.aktuell.istHolzpult ? 4 : 3,
-                        y: Stil.aktuell == .candlelight ? 4 : Stil.aktuell.istHolzpult ? 2 : 1)
+                .shadow(color: Stil.aktuell == .candlelight ? Color(hex: 0xC97B92).opacity(0.18) : .black.opacity([.fokus, .retro].contains(Stil.aktuell) ? 0 : 0.06),
+                        radius: Stil.aktuell == .candlelight ? 12 : 3, y: Stil.aktuell == .candlelight ? 4 : 1)
         )
     }
 }

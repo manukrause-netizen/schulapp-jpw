@@ -5,7 +5,6 @@ struct SchulAppV2App: App {
     @StateObject private var store = SyncStore()
     @StateObject private var abo = KalenderAbo()
     @AppStorage(Stil.schluessel) private var stil: Stil = .fokus
-    @AppStorage(Stil.variantenSchluessel) private var pultVariante = "a"
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
@@ -20,7 +19,6 @@ struct SchulAppV2App: App {
             .mitStartBild()
             .schriftgroesse()
             .mitStil(stil)
-            .id(stil.rawValue + pultVariante)
             .environmentObject(store)
             .environmentObject(abo)
             .task { await store.start() }
@@ -160,14 +158,8 @@ struct RootView: View {
     @State private var leisteOffen = false
     /// Einstellung: Modulleiste immer zeigen (true) oder nur über das App-Symbol einblenden (false).
     @AppStorage(ModulleisteWahl.schluessel) private var leisteImmer = false
-    /// Mac: Modulleiste immer eingeblendet (Wunsch Manu). iPad: nach Einstellung.
-    private var leisteFest: Bool {
-        #if os(macOS)
-        true
-        #else
-        leisteImmer
-        #endif
-    }
+    /// Die Fokusleiste (Orte) steht immer am linken Rand (Wunsch Manu 17.12.: „muss überall hin“).
+    private var leisteFest: Bool { true }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Module in der gewählten Reihenfolge, ohne ausgeblendete.
@@ -204,9 +196,6 @@ struct RootView: View {
                                 reihenfolge: ReihenfolgeAnpassen.ordnen(Item.module.map(\.rawValue), gespeichert: e.modulReihenfolge),
                                 aus: Set(e.moduleAus ?? []),
                                 zusatz: AnyView(Group {
-                                    #if os(iOS)
-                                    ModulleisteWahl()
-                                    #endif
                                     StilWahl()
                                     SchriftgroesseWahl()
                                 })) { r, a in

@@ -211,7 +211,7 @@ struct OrtLeiste: View {
                 .accessibilityHidden(true)
             ForEach(Ort.allCases) { o in
                 knopf(o.rawValue, symbol: o.symbol, an: aktuell == o, punkt: o == .schreibtisch && ungelesen > 0,
-                      farbe: Stil.aktuell.ortFarbe(o), plaettchen: Stil.aktuell.ortPlaettchen ? Stil.aktuell.plaettchenFarbe(o) : nil) {
+                      farbe: Stil.aktuell.ortFarbe(o)) {
                     if aktuell != o { selection = o.teile[0] }
                 }
             }
@@ -228,42 +228,30 @@ struct OrtLeiste: View {
         .frame(width: 92)
         .frame(maxHeight: .infinity)
         // Oben nicht unter die Statuszeile ziehen: sonst ist Uhrzeit/Datum auf dunkler Leiste kaum lesbar.
-        .background(Stil.aktuell.leistenFlaeche.ignoresSafeArea(edges: [.bottom, .leading]))
+        .background((Stil.aktuell.leisteGrund ?? Palette.kachel).ignoresSafeArea(edges: [.bottom, .leading]))
         .overlay(alignment: .trailing) { Rectangle().fill(.quaternary).frame(width: 0.5).ignoresSafeArea() }
     }
 
-    private func knopf(_ name: String, symbol: String, an: Bool, punkt: Bool, farbe: Color? = nil, plaettchen: Color? = nil,
+    private func knopf(_ name: String, symbol: String, an: Bool, punkt: Bool, farbe: Color? = nil,
                        aktion: @escaping () -> Void) -> some View {
         let stil = Stil.aktuell
         // Zirkus: Ortsfarbe; Retro: Schwarz/Weiß; sonst Hauptfarbe.
-        let aktivFlaeche: Color = farbe ?? stil.leisteAktivFlaeche ?? (stil == .retro ? .white : Color.accentColor.opacity(0.12))
-        let aktivSchrift: Color = farbe != nil ? .white : (stil.leisteAktivSchrift ?? (stil == .retro ? .black : Color.accentColor))
+        let aktivFlaeche: Color = farbe ?? (stil.leisteDunkel && stil != .retro ? Color.white.opacity(0.92) : nil) ?? (stil == .retro ? .white : Color.accentColor.opacity(0.12))
+        let aktivSchrift: Color = farbe != nil ? .white : (stil.leisteDunkel && stil != .retro ? (stil.leisteGrund ?? .black) : (stil == .retro ? .black : Color.accentColor))
         let ruhig: Color = stil.leisteDunkel ? (farbe ?? Color.white.opacity(0.7)) : Color.secondary
         return 
         Button(action: aktion) {
             VStack(spacing: 4) {
-                Group {
-                    if let plaettchen {
-                        // Pult Klassisch: weißes Symbol auf gedecktem Farbplättchen.
-                        Image(systemName: symbol)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Palette.symbolWeiss)
-                            .frame(width: 32, height: 32)
-                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(plaettchen))
-                    } else {
-                        Image(systemName: symbol)
-                            .font(.system(size: 20, weight: an ? .semibold : .regular))
-                            .frame(height: 24)
-                    }
-                }
+                Image(systemName: symbol)
+                    .font(.system(size: 20, weight: an ? .semibold : .regular))
+                    .frame(height: 24)
                     .overlay(alignment: .topTrailing) {
                         if punkt {
                             Circle().fill(Palette.terrakotta).frame(width: 8, height: 8).offset(x: 6, y: -2)
                         }
                     }
                 Text(name)
-                    .font(stil.istKreidetafel ? .custom("ChalkboardSE-Regular", size: 11)
-                          : .system(size: 11, weight: an ? .semibold : .regular, design: stil.istHolzpult ? .serif : .default))
+                    .font(.system(size: 11, weight: an ? .semibold : .regular))
                     .lineLimit(1).minimumScaleFactor(0.7)
             }
             .foregroundStyle(an ? aktivSchrift : ruhig)
