@@ -411,7 +411,7 @@ struct ZeugnisFormular: View {
                 .lineLimit(1...8).textFieldStyle(.roundedBorder)
             HStack {
                 Menu {
-                    ForEach(Bausteine.engagement + Bausteine.engagement2, id: \.0) { m in
+                    ForEach(Bausteine.engagement, id: \.0) { m in
                         Button(m.0) { anhaengen(art.praesens ? m.1 : m.2, an: \.engagement) }
                     }
                     let eigene = store.eigeneBausteine.filter { $0.teilbereich == "engagement" }

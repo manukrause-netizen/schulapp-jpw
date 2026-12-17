@@ -128,11 +128,10 @@ enum ZeugnisTermine {
 
 // MARK: - Teilbereiche und Bausteine
 
-/// Ein Teilbereich mit Bausteinen je Stufe (Präsens, Präteritum).
+/// Ein Teilbereich des Sozial- oder Lern- und Arbeitsverhaltens (Kommentare in `Bausteine.verhalten`).
 struct Teilbereich: Identifiable {
     let id: String
     let name: String
-    let bausteine: [String: (String, String)]
 }
 
 /// Platzhalter in Bausteinen:
@@ -157,121 +156,17 @@ enum Bausteine {
     }
 
     static let sozial: [Teilbereich] = [
-        Teilbereich(id: "sv.verantwortung", name: "Soziale Verantwortung", bausteine: [
-            "1": ("[N] hält sich in vorbildlicher Weise an vereinbarte Regeln und übernimmt selbstständig Verantwortung für die Klassengemeinschaft.",
-                  "[N] hielt sich in vorbildlicher Weise an vereinbarte Regeln und übernahm selbstständig Verantwortung für die Klassengemeinschaft."),
-            "2": ("[N] hält sich zuverlässig an vereinbarte Regeln und geht achtsam mit Mitschülerinnen, Mitschülern und Material um.",
-                  "[N] hielt sich zuverlässig an vereinbarte Regeln und ging achtsam mit Mitschülerinnen, Mitschülern und Material um."),
-            "3": ("[N] hält sich meist an vereinbarte Regeln und ist hilfsbereit, wenn [er] darum gebeten wird.",
-                  "[N] hielt sich meist an vereinbarte Regeln und war hilfsbereit, wenn [er] darum gebeten wurde."),
-            "4": ("[N] hält sich teilweise an vereinbarte Regeln; Erinnerungen helfen [ihm], diese einzuhalten.",
-                  "[N] hielt sich teilweise an vereinbarte Regeln; Erinnerungen halfen [ihm], diese einzuhalten."),
-            "5a": ("[D] fällt es noch schwer, sich an vereinbarte Regeln zu halten. Es wird empfohlen, die Klassenregeln gemeinsam zu wiederholen.",
-                   "[D] fiel es noch schwer, sich an vereinbarte Regeln zu halten. Es wurde empfohlen, die Klassenregeln gemeinsam zu wiederholen."),
-            "5b": ("[N] hält sich bisher nicht an vereinbarte Regeln. Feste Absprachen mit der Klassenleitung können [ihm] helfen.",
-                   "[N] hielt sich bisher nicht an vereinbarte Regeln. Feste Absprachen mit der Klassenleitung konnten [ihm] helfen.")
-        ]),
-        Teilbereich(id: "sv.kooperation", name: "Kooperation", bausteine: [
-            "1": ("[N] arbeitet mit allen Mitschülerinnen und Mitschülern zielgerichtet zusammen und bringt die Gruppe durch eigene Ideen voran.",
-                  "[N] arbeitete mit allen Mitschülerinnen und Mitschülern zielgerichtet zusammen und brachte die Gruppe durch eigene Ideen voran."),
-            "2": ("[N] arbeitet in Partner- und Gruppenarbeiten verlässlich mit und übernimmt Aufgaben im Team.",
-                  "[N] arbeitete in Partner- und Gruppenarbeiten verlässlich mit und übernahm Aufgaben im Team."),
-            "3": ("[N] arbeitet in Gruppen meist konstruktiv mit.",
-                  "[N] arbeitete in Gruppen meist konstruktiv mit."),
-            "4": ("[N] beteiligt sich an Gruppenarbeiten, wenn die Aufgaben klar verteilt sind.",
-                  "[N] beteiligte sich an Gruppenarbeiten, wenn die Aufgaben klar verteilt waren."),
-            "5a": ("[D] gelingt die Zusammenarbeit in der Gruppe bisher selten; feste Rollen in der Gruppe können [ihm] helfen.",
-                   "[D] gelang die Zusammenarbeit in der Gruppe bisher selten; feste Rollen in der Gruppe konnten [ihm] helfen."),
-            "5b": ("[D] gelingt die Zusammenarbeit mit anderen noch nicht. Kleine Partneraufgaben mit klaren Absprachen werden empfohlen.",
-                   "[D] gelang die Zusammenarbeit mit anderen noch nicht. Kleine Partneraufgaben mit klaren Absprachen wurden empfohlen.")
-        ]),
-        Teilbereich(id: "sv.kommunikation", name: "Kommunikation", bausteine: [
-            "1": ("[N] hört anderen aufmerksam zu, äußert [sein]e Meinung sachlich und begründet sie überzeugend.",
-                  "[N] hörte anderen aufmerksam zu, äußerte [sein]e Meinung sachlich und begründete sie überzeugend."),
-            "2": ("[N] hält Gesprächsregeln ein und bringt sich mit passenden Beiträgen ein.",
-                  "[N] hielt Gesprächsregeln ein und brachte sich mit passenden Beiträgen ein."),
-            "3": ("[N] hält Gesprächsregeln meist ein.",
-                  "[N] hielt Gesprächsregeln meist ein."),
-            "4": ("[N] hält Gesprächsregeln teilweise ein; es fällt [ihm] noch schwer, andere ausreden zu lassen.",
-                  "[N] hielt Gesprächsregeln teilweise ein; es fiel [ihm] noch schwer, andere ausreden zu lassen."),
-            "5a": ("[N] braucht noch häufig Erinnerungen an die Gesprächsregeln.",
-                   "[N] brauchte noch häufig Erinnerungen an die Gesprächsregeln."),
-            "5b": ("[N] hält Gesprächsregeln noch nicht ein. Es wird empfohlen, die Gesprächsregeln gemeinsam zu üben.",
-                   "[N] hielt Gesprächsregeln noch nicht ein. Es wurde empfohlen, die Gesprächsregeln gemeinsam zu üben.")
-        ]),
-        Teilbereich(id: "sv.konflikt", name: "Konfliktverhalten", bausteine: [
-            "1": ("[N] löst Konflikte selbstständig und fair und vermittelt auch zwischen anderen.",
-                  "[N] löste Konflikte selbstständig und fair und vermittelte auch zwischen anderen."),
-            "2": ("[N] trägt Meinungsverschiedenheiten sachlich aus und sucht nach gemeinsamen Lösungen.",
-                  "[N] trug Meinungsverschiedenheiten sachlich aus und suchte nach gemeinsamen Lösungen."),
-            "3": ("[N] löst Konflikte meist friedlich; bei Bedarf nimmt [er] Hilfe an.",
-                  "[N] löste Konflikte meist friedlich; bei Bedarf nahm [er] Hilfe an."),
-            "4": ("[D] gelingt es mit Unterstützung, Konflikte friedlich zu lösen.",
-                  "[D] gelang es mit Unterstützung, Konflikte friedlich zu lösen."),
-            "5a": ("[N] braucht bei Konflikten noch häufig die Hilfe Erwachsener; ein ruhiges Gespräch nach dem Streit hilft [ihm].",
-                   "[N] brauchte bei Konflikten noch häufig die Hilfe Erwachsener; ein ruhiges Gespräch nach dem Streit half [ihm]."),
-            "5b": ("[D] gelingt es noch nicht, Konflikte friedlich zu lösen. Es wird empfohlen, Streitschlichtung in Anspruch zu nehmen.",
-                   "[D] gelang es noch nicht, Konflikte friedlich zu lösen. Es wurde empfohlen, Streitschlichtung in Anspruch zu nehmen.")
-        ])
+        Teilbereich(id: "sv.verantwortung", name: "Soziale Verantwortung"),
+        Teilbereich(id: "sv.kooperation", name: "Kooperation"),
+        Teilbereich(id: "sv.kommunikation", name: "Kommunikation"),
+        Teilbereich(id: "sv.konflikt", name: "Konfliktverhalten")
     ]
 
     static let lernArbeit: [Teilbereich] = [
-        Teilbereich(id: "lav.interesse", name: "Interesse und Motivation", bausteine: [
-            "1": ("[N] zeigt großes Interesse am Unterricht, stellt weiterführende Fragen und bringt sich mit eigenen Ideen ein.",
-                  "[N] zeigte großes Interesse am Unterricht, stellte weiterführende Fragen und brachte sich mit eigenen Ideen ein."),
-            "2": ("[N] arbeitet interessiert und aktiv im Unterricht mit.",
-                  "[N] arbeitete interessiert und aktiv im Unterricht mit."),
-            "3": ("[N] beteiligt sich meist interessiert am Unterricht.",
-                  "[N] beteiligte sich meist interessiert am Unterricht."),
-            "4": ("[N] beteiligt sich vor allem bei Themen, die [ihn] ansprechen.",
-                  "[N] beteiligte sich vor allem bei Themen, die [ihn] ansprachen."),
-            "5a": ("[N] lässt sich bisher nur selten zur Mitarbeit motivieren.",
-                   "[N] ließ sich bisher nur selten zur Mitarbeit motivieren."),
-            "5b": ("[N] beteiligt sich bisher nicht am Unterricht. Kleine, erreichbare Ziele können [ihm] helfen.",
-                   "[N] beteiligte sich bisher nicht am Unterricht. Kleine, erreichbare Ziele konnten [ihm] helfen.")
-        ]),
-        Teilbereich(id: "lav.konzentration", name: "Konzentration und Ausdauer", bausteine: [
-            "1": ("[N] arbeitet ausdauernd und hochkonzentriert, auch über längere Phasen.",
-                  "[N] arbeitete ausdauernd und hochkonzentriert, auch über längere Phasen."),
-            "2": ("[N] arbeitet konzentriert und bleibt bei Aufgaben dran.",
-                  "[N] arbeitete konzentriert und blieb bei Aufgaben dran."),
-            "3": ("[N] arbeitet meist konzentriert; bei längeren Aufgaben lässt die Ausdauer nach.",
-                  "[N] arbeitete meist konzentriert; bei längeren Aufgaben ließ die Ausdauer nach."),
-            "4": ("[N] lässt sich leicht ablenken; kurze Arbeitsphasen helfen [ihm].",
-                  "[N] ließ sich leicht ablenken; kurze Arbeitsphasen halfen [ihm]."),
-            "5a": ("[D] fällt es noch schwer, sich auf Aufgaben zu konzentrieren.",
-                   "[D] fiel es noch schwer, sich auf Aufgaben zu konzentrieren."),
-            "5b": ("[D] gelingt es noch nicht, sich auf Aufgaben zu konzentrieren. Ein ruhiger Arbeitsplatz wird empfohlen.",
-                   "[D] gelang es noch nicht, sich auf Aufgaben zu konzentrieren. Ein ruhiger Arbeitsplatz wurde empfohlen.")
-        ]),
-        Teilbereich(id: "lav.organisation", name: "Lernorganisation", bausteine: [
-            "1": ("[N] plant [sein]e Arbeit selbstständig, führt Hefte vorbildlich und hat Material stets vollständig dabei.",
-                  "[N] plante [sein]e Arbeit selbstständig, führte Hefte vorbildlich und hatte Material stets vollständig dabei."),
-            "2": ("[N] arbeitet sorgfältig und erledigt Hausaufgaben zuverlässig.",
-                  "[N] arbeitete sorgfältig und erledigte Hausaufgaben zuverlässig."),
-            "3": ("[N] erledigt Aufgaben meist vollständig und ordentlich.",
-                  "[N] erledigte Aufgaben meist vollständig und ordentlich."),
-            "4": ("[N] braucht Unterstützung beim Ordnen von Material und beim vollständigen Erledigen der Hausaufgaben.",
-                  "[N] brauchte Unterstützung beim Ordnen von Material und beim vollständigen Erledigen der Hausaufgaben."),
-            "5a": ("[N] hat Material und Hausaufgaben selten vollständig; ein täglicher Blick ins Hausaufgabenheft wird empfohlen.",
-                   "[N] hatte Material und Hausaufgaben selten vollständig; ein täglicher Blick ins Hausaufgabenheft wurde empfohlen."),
-            "5b": ("[N] hat Material und Hausaufgaben bisher nicht vollständig. Eine tägliche Kontrolle des Hausaufgabenhefts wird empfohlen.",
-                   "[N] hatte Material und Hausaufgaben bisher nicht vollständig. Eine tägliche Kontrolle des Hausaufgabenhefts wurde empfohlen.")
-        ]),
-        Teilbereich(id: "lav.reflexion", name: "Lernreflexion", bausteine: [
-            "1": ("[N] schätzt [sein]e Leistungen realistisch ein und leitet selbstständig nächste Lernschritte ab.",
-                  "[N] schätzte [sein]e Leistungen realistisch ein und leitete selbstständig nächste Lernschritte ab."),
-            "2": ("[N] kann [sein]e Stärken und Schwächen benennen.",
-                  "[N] konnte [sein]e Stärken und Schwächen benennen."),
-            "3": ("[N] schätzt [sein]e Leistungen meist zutreffend ein.",
-                  "[N] schätzte [sein]e Leistungen meist zutreffend ein."),
-            "4": ("[D] gelingt die Einschätzung der eigenen Leistung mit Unterstützung.",
-                  "[D] gelang die Einschätzung der eigenen Leistung mit Unterstützung."),
-            "5a": ("[D] fällt es noch schwer, das eigene Lernen einzuschätzen.",
-                   "[D] fiel es noch schwer, das eigene Lernen einzuschätzen."),
-            "5b": ("[D] gelingt es noch nicht, das eigene Lernen einzuschätzen. Gemeinsame Rückmeldegespräche werden empfohlen.",
-                   "[D] gelang es noch nicht, das eigene Lernen einzuschätzen. Gemeinsame Rückmeldegespräche wurden empfohlen.")
-        ])
+        Teilbereich(id: "lav.interesse", name: "Interesse und Motivation"),
+        Teilbereich(id: "lav.konzentration", name: "Konzentration und Ausdauer"),
+        Teilbereich(id: "lav.organisation", name: "Lernorganisation"),
+        Teilbereich(id: "lav.reflexion", name: "Lernreflexion")
     ]
 
     /// Kompetenzbereiche nach LehrplanPLUS Mittelschule.
@@ -342,16 +237,6 @@ enum Bausteine {
         return liste
     }
 
-    /// Muster für „Zusätzliches Engagement“ (Präsens, Präteritum).
-    static let engagement: [(String, String, String)] = [
-        ("Klassensprecher/in", "[N] engagiert sich als [Klassensprecher].", "[N] engagierte sich als [Klassensprecher]."),
-        ("Schülerrat", "[N] engagiert sich im Schülerrat.", "[N] engagierte sich im Schülerrat."),
-        ("Streitschlichter/in", "[N] übernimmt zuverlässig den Dienst als [Streitschlichter].", "[N] übernahm zuverlässig den Dienst als [Streitschlichter]."),
-        ("Pausenhelfer/in", "[N] übernimmt zuverlässig den Dienst als [Pausenhelfer].", "[N] übernahm zuverlässig den Dienst als [Pausenhelfer]."),
-        ("Busbegleiter/in", "[N] übernimmt zuverlässig den Dienst als [Busbegleiter].", "[N] übernahm zuverlässig den Dienst als [Busbegleiter]."),
-        ("Tutor/in 5. Klassen", "[N] übernimmt zuverlässig die Aufgabe als [Tutor] für die 5. Klassen.", "[N] übernahm zuverlässig die Aufgabe als [Tutor] für die 5. Klassen."),
-        ("Wettbewerb", "[N] vertritt die Schule beim …", "[N] vertrat die Schule beim …")
-    ]
 
     /// JPW: AGs ohne Wertung.
     static func ag(_ name: String, art: ZeugnisArt) -> String {
@@ -543,9 +428,8 @@ struct Kommentar: Identifiable, Hashable {
 extension Bausteine {
     /// Eingebaute Kommentare für eine Stufe (je Teilbereich mindestens drei).
     static func standard(_ tb: String, stufe: String) -> [(String, String)] {
-        if let t = (sozial + lernArbeit).first(where: { $0.id == tb }) {
-            let eigen: [Paar] = [t.bausteine[stufe], zusatz[tb]?[stufe]].compactMap { $0 }
-            return eigen + weitere(tb, stufe: stufe)
+        if (sozial + lernArbeit).contains(where: { $0.id == tb }) {
+            return verhalten[tb]?[stufe] ?? []
         }
         if tb.hasPrefix("k.") {
             let teile = tb.dropFirst(2).split(separator: ".")
@@ -566,73 +450,6 @@ extension Bausteine {
 
     /// Teilbereich, unter dem eigene Bausteine gespeichert sind.
     static func eigenerBereich(_ tb: String) -> String { tb.hasPrefix("f.") ? "f.alle" : tb }
-
-    static let zusatz: [String: [String: (String, String)]] = [
-        "sv.verantwortung": [
-            "1": ("[N] übernimmt gerne Aufgaben für die Klassengemeinschaft und erledigt sie stets äußerst zuverlässig.", "[N] übernahm gerne Aufgaben für die Klassengemeinschaft und erledigte sie stets äußerst zuverlässig."),
-            "2": ("[N] übernimmt bereitwillig Aufgaben für die Klasse und erledigt sie zuverlässig.", "[N] übernahm bereitwillig Aufgaben für die Klasse und erledigte sie zuverlässig."),
-            "3": ("[N] übernimmt Aufgaben für die Klasse, wenn [er] darum gebeten wird.", "[N] übernahm Aufgaben für die Klasse, wenn [er] darum gebeten wurde."),
-            "4": ("[N] übernimmt nur selten Verantwortung für gemeinsame Aufgaben.", "[N] übernahm nur selten Verantwortung für gemeinsame Aufgaben."),
-            "5a": ("[D] gelingt es kaum, Verantwortung für gemeinsame Aufgaben zu übernehmen.", "[D] gelang es kaum, Verantwortung für gemeinsame Aufgaben zu übernehmen."),
-            "5b": ("[N] übernimmt bisher keine Verantwortung für gemeinsame Aufgaben; klare Zuständigkeiten in der Klasse werden empfohlen.", "[N] übernahm bisher keine Verantwortung für gemeinsame Aufgaben; klare Zuständigkeiten in der Klasse wurden empfohlen.")
-        ],
-        "sv.kooperation": [
-            "1": ("[N] unterstützt Mitschülerinnen und Mitschüler bei Gruppenarbeiten stets hilfsbereit und rücksichtsvoll.", "[N] unterstützte Mitschülerinnen und Mitschüler bei Gruppenarbeiten stets hilfsbereit und rücksichtsvoll."),
-            "2": ("[N] arbeitet bereitwillig mit wechselnden Partnern zusammen.", "[N] arbeitete bereitwillig mit wechselnden Partnern zusammen."),
-            "3": ("[N] arbeitet mit vertrauten Mitschülerinnen und Mitschülern gut zusammen.", "[N] arbeitete mit vertrauten Mitschülerinnen und Mitschülern gut zusammen."),
-            "4": ("[N] arbeitet in Gruppen nur zeitweise mit und überlässt anderen oft die Arbeit.", "[N] arbeitete in Gruppen nur zeitweise mit und überließ anderen oft die Arbeit."),
-            "5a": ("[N] arbeitet in Gruppen kaum mit.", "[N] arbeitete in Gruppen kaum mit."),
-            "5b": ("[N] arbeitet bisher nicht mit anderen zusammen; Partnerarbeit mit festen Aufgaben wird empfohlen.", "[N] arbeitete bisher nicht mit anderen zusammen; Partnerarbeit mit festen Aufgaben wurde empfohlen.")
-        ],
-        "sv.kommunikation": [
-            "1": ("[N] bringt sich stets mit durchdachten Beiträgen in Gespräche ein und geht respektvoll auf andere ein.", "[N] brachte sich stets mit durchdachten Beiträgen in Gespräche ein und ging respektvoll auf andere ein."),
-            "2": ("[N] äußert sich sachlich und geht auf Beiträge anderer ein.", "[N] äußerte sich sachlich und ging auf Beiträge anderer ein."),
-            "3": ("[N] beteiligt sich an Gesprächen und hört anderen meist zu.", "[N] beteiligte sich an Gesprächen und hörte anderen meist zu."),
-            "4": ("[N] beteiligt sich selten an Gesprächen und hört anderen nicht immer zu.", "[N] beteiligte sich selten an Gesprächen und hörte anderen nicht immer zu."),
-            "5a": ("[N] beteiligt sich kaum an Gesprächen.", "[N] beteiligte sich kaum an Gesprächen."),
-            "5b": ("[N] beteiligt sich nicht an Gesprächen; das gemeinsame Üben von Gesprächsregeln wird empfohlen.", "[N] beteiligte sich nicht an Gesprächen; das gemeinsame Üben von Gesprächsregeln wurde empfohlen.")
-        ],
-        "sv.konflikt": [
-            "1": ("[N] geht mit Kritik stets offen um und trägt zu einem guten Klassenklima bei.", "[N] ging mit Kritik stets offen um und trug zu einem guten Klassenklima bei."),
-            "2": ("[N] bleibt in Streitsituationen ruhig und sucht das Gespräch.", "[N] blieb in Streitsituationen ruhig und suchte das Gespräch."),
-            "3": ("[N] lässt sich bei Konflikten meist auf eine gemeinsame Lösung ein.", "[N] ließ sich bei Konflikten meist auf eine gemeinsame Lösung ein."),
-            "4": ("[N] findet bei Konflikten nicht immer angemessene Lösungen.", "[N] fand bei Konflikten nicht immer angemessene Lösungen."),
-            "5a": ("[D] fällt es schwer, Konflikte ohne Hilfe zu lösen.", "[D] fiel es schwer, Konflikte ohne Hilfe zu lösen."),
-            "5b": ("[N] löst Konflikte bisher nicht friedlich; Gespräche mit der Streitschlichtung werden empfohlen.", "[N] löste Konflikte bisher nicht friedlich; Gespräche mit der Streitschlichtung wurden empfohlen.")
-        ],
-        "lav.interesse": [
-            "1": ("[N] verfolgt den Unterricht mit großem Interesse und hoher Lernbereitschaft.", "[N] verfolgte den Unterricht mit großem Interesse und hoher Lernbereitschaft."),
-            "2": ("[N] zeigt Interesse am Unterricht und arbeitet bereitwillig mit.", "[N] zeigte Interesse am Unterricht und arbeitete bereitwillig mit."),
-            "3": ("[N] arbeitet im Unterricht im Allgemeinen mit.", "[N] arbeitete im Unterricht im Allgemeinen mit."),
-            "4": ("[N] zeigt wechselndes Interesse am Unterricht.", "[N] zeigte wechselndes Interesse am Unterricht."),
-            "5a": ("[N] zeigt kaum Interesse am Unterricht.", "[N] zeigte kaum Interesse am Unterricht."),
-            "5b": ("[N] zeigt bisher kein Interesse am Unterricht; regelmäßige Rückmeldegespräche werden empfohlen.", "[N] zeigte bisher kein Interesse am Unterricht; regelmäßige Rückmeldegespräche wurden empfohlen.")
-        ],
-        "lav.konzentration": [
-            "1": ("[N] arbeitet stets zielstrebig und ausdauernd, auch bei schwierigen Aufgaben.", "[N] arbeitete stets zielstrebig und ausdauernd, auch bei schwierigen Aufgaben."),
-            "2": ("[N] arbeitet ausdauernd und lässt sich kaum ablenken.", "[N] arbeitete ausdauernd und ließ sich kaum ablenken."),
-            "3": ("[N] arbeitet überwiegend konzentriert.", "[N] arbeitete überwiegend konzentriert."),
-            "4": ("[N] braucht häufig Erinnerungen, um bei der Sache zu bleiben.", "[N] brauchte häufig Erinnerungen, um bei der Sache zu bleiben."),
-            "5a": ("[N] arbeitet nur kurze Zeit konzentriert.", "[N] arbeitete nur kurze Zeit konzentriert."),
-            "5b": ("[N] kann sich bisher nicht auf Aufgaben konzentrieren; kurze, klar begrenzte Arbeitsaufträge werden empfohlen.", "[N] konnte sich bisher nicht auf Aufgaben konzentrieren; kurze, klar begrenzte Arbeitsaufträge wurden empfohlen.")
-        ],
-        "lav.organisation": [
-            "1": ("[N] arbeitet äußerst sorgfältig und gut organisiert.", "[N] arbeitete äußerst sorgfältig und gut organisiert."),
-            "2": ("[N] hat Arbeitsmaterial vollständig dabei und führt Hefte ordentlich.", "[N] hatte Arbeitsmaterial vollständig dabei und führte Hefte ordentlich."),
-            "3": ("[N] hat Arbeitsmaterial meist dabei.", "[N] hatte Arbeitsmaterial meist dabei."),
-            "4": ("[N] hat Arbeitsmaterial nicht immer vollständig dabei.", "[N] hatte Arbeitsmaterial nicht immer vollständig dabei."),
-            "5a": ("[N] hat Arbeitsmaterial und Hausaufgaben kaum vollständig.", "[N] hatte Arbeitsmaterial und Hausaufgaben kaum vollständig."),
-            "5b": ("[N] erledigt Hausaufgaben bisher nicht; eine tägliche Kontrolle wird empfohlen.", "[N] erledigte Hausaufgaben bisher nicht; eine tägliche Kontrolle wurde empfohlen.")
-        ],
-        "lav.reflexion": [
-            "1": ("[N] beurteilt eigene Arbeitsergebnisse kritisch und zieht daraus sinnvolle Schlüsse.", "[N] beurteilte eigene Arbeitsergebnisse kritisch und zog daraus sinnvolle Schlüsse."),
-            "2": ("[N] schätzt eigene Arbeitsergebnisse zutreffend ein.", "[N] schätzte eigene Arbeitsergebnisse zutreffend ein."),
-            "3": ("[N] beurteilt eigene Arbeitsergebnisse im Allgemeinen angemessen.", "[N] beurteilte eigene Arbeitsergebnisse im Allgemeinen angemessen."),
-            "4": ("[D] gelingt es nur teilweise, eigene Arbeitsergebnisse einzuschätzen.", "[D] gelang es nur teilweise, eigene Arbeitsergebnisse einzuschätzen."),
-            "5a": ("[N] schätzt eigene Leistungen kaum zutreffend ein.", "[N] schätzte eigene Leistungen kaum zutreffend ein."),
-            "5b": ("[N] kann eigene Leistungen bisher nicht einschätzen; gemeinsame Rückblicke auf Arbeitsergebnisse werden empfohlen.", "[N] konnte eigene Leistungen bisher nicht einschätzen; gemeinsame Rückblicke auf Arbeitsergebnisse wurden empfohlen.")
-        ]
-    ]
 
     static let kompetenzSatz2: [String: (String, String)] = [
         "1": ("Im Bereich {K} arbeitet [N] stets sehr sicher und selbstständig.", "Im Bereich {K} arbeitete [N] stets sehr sicher und selbstständig."),

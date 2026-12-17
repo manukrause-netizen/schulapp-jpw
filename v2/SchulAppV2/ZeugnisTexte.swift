@@ -1,127 +1,14 @@
 import Foundation
 
 /// Schuleigene Zeugniskommentare der JPW (selbst formuliert nach Stufenmodell und LehrplanPLUS Mittelschule).
-/// Ergänzen die Bausteine in `Bausteine.sozial`, `Bausteine.lernArbeit`, `zusatz`, `kompetenzSatz` und `fachSatz`,
-/// damit je Teilbereich und Stufe mindestens drei Kommentare zur Auswahl stehen.
+/// Ergänzen die Bausteine in `kompetenzSatz` und `fachSatz`, damit je Kompetenzbereich/Fach und Stufe
+/// mindestens drei Kommentare zur Auswahl stehen. Sozial-, Lern- und Arbeitsverhalten: `ZeugnisTexte2.swift`.
 /// Je Eintrag: (Präsens für Zwischenzeugnis/LEG, Präteritum für Jahres- und Abschlusszeugnis).
 extension Bausteine {
     typealias Paar = (String, String)
 
-    /// Weitere Kommentare je Teilbereich (Sozial-, Lern- und Arbeitsverhalten) und Stufe.
+    /// Weitere Kommentare je Kompetenzbereich bzw. Fach und Stufe.
     static let weitere: [String: [String: [Paar]]] = [
-        "sv.verantwortung": [
-            "1": [("[N] geht mit Eigentum der Schule und anderer stets sorgsam um und achtet von sich aus auf ein gutes Miteinander.",
-                   "[N] ging mit Eigentum der Schule und anderer stets sorgsam um und achtete von sich aus auf ein gutes Miteinander.")],
-            "2": [("[N] verhält sich rücksichtsvoll und trägt zu einer angenehmen Atmosphäre in der Klasse bei.",
-                   "[N] verhielt sich rücksichtsvoll und trug zu einer angenehmen Atmosphäre in der Klasse bei.")],
-            "3": [("[N] verhält sich im Schulalltag überwiegend rücksichtsvoll.",
-                   "[N] verhielt sich im Schulalltag überwiegend rücksichtsvoll.")],
-            "4": [("[N] braucht gelegentlich Hinweise, um rücksichtsvoll mit anderen und mit Material umzugehen.",
-                   "[N] brauchte gelegentlich Hinweise, um rücksichtsvoll mit anderen und mit Material umzugehen.")],
-            "5a": [("[N] nimmt auf andere noch zu wenig Rücksicht; klare Absprachen zwischen Elternhaus und Schule werden empfohlen.",
-                    "[N] nahm auf andere noch zu wenig Rücksicht; klare Absprachen zwischen Elternhaus und Schule wurden empfohlen.")],
-            "5b": [("[N] stört das Miteinander in der Klasse bisher häufig. Eine enge Zusammenarbeit von Elternhaus und Schule ist notwendig.",
-                    "[N] störte das Miteinander in der Klasse bisher häufig. Eine enge Zusammenarbeit von Elternhaus und Schule war notwendig.")]
-        ],
-        "sv.kooperation": [
-            "1": [("[N] unterstützt Mitschülerinnen und Mitschüler von sich aus und erklärt Inhalte geduldig.",
-                   "[N] unterstützte Mitschülerinnen und Mitschüler von sich aus und erklärte Inhalte geduldig.")],
-            "2": [("[N] geht auf die Ideen anderer ein und hilft bereitwillig, wenn jemand Unterstützung braucht.",
-                   "[N] ging auf die Ideen anderer ein und half bereitwillig, wenn jemand Unterstützung brauchte.")],
-            "3": [("[N] arbeitet mit vertrauten Partnerinnen und Partnern gut zusammen.",
-                   "[N] arbeitete mit vertrauten Partnerinnen und Partnern gut zusammen.")],
-            "4": [("[N] überlässt in der Gruppe die Arbeit häufig anderen.",
-                   "[N] überließ in der Gruppe die Arbeit häufig anderen.")],
-            "5a": [("[N] hält sich in Gruppenarbeiten noch selten an gemeinsame Absprachen; ein fester Arbeitsauftrag hilft [ihm].",
-                    "[N] hielt sich in Gruppenarbeiten noch selten an gemeinsame Absprachen; ein fester Arbeitsauftrag half [ihm].")],
-            "5b": [("[N] lehnt die Zusammenarbeit mit anderen bisher meist ab. Es wird empfohlen, zunächst in kleinen Schritten mit einem festen Partner zu arbeiten.",
-                    "[N] lehnte die Zusammenarbeit mit anderen bisher meist ab. Es wurde empfohlen, zunächst in kleinen Schritten mit einem festen Partner zu arbeiten.")]
-        ],
-        "sv.kommunikation": [
-            "1": [("[N] drückt sich gegenüber Lehrkräften und Mitschülern stets höflich und treffend aus und geht auf Gesprächsbeiträge anderer ein.",
-                   "[N] drückte sich gegenüber Lehrkräften und Mitschülern stets höflich und treffend aus und ging auf Gesprächsbeiträge anderer ein.")],
-            "2": [("[N] begegnet Lehrkräften und Mitschülern freundlich und respektvoll.",
-                   "[N] begegnete Lehrkräften und Mitschülern freundlich und respektvoll.")],
-            "3": [("[N] verhält sich im Umgangston meist angemessen.",
-                   "[N] verhielt sich im Umgangston meist angemessen.")],
-            "4": [("[N] findet nicht immer den passenden Ton; Hinweise darauf nimmt [er] meist an.",
-                   "[N] fand nicht immer den passenden Ton; Hinweise darauf nahm [er] meist an.")],
-            "5a": [("[N] wählt im Umgang mit anderen häufig einen unangemessenen Ton. Ein höflicher Umgangston sollte gezielt geübt werden.",
-                    "[N] wählte im Umgang mit anderen häufig einen unangemessenen Ton. Ein höflicher Umgangston sollte gezielt geübt werden.")],
-            "5b": [("[N] verletzt im Gespräch bisher oft die Regeln eines respektvollen Umgangs. Regelmäßige Rückmeldegespräche werden empfohlen.",
-                    "[N] verletzte im Gespräch bisher oft die Regeln eines respektvollen Umgangs. Regelmäßige Rückmeldegespräche wurden empfohlen.")]
-        ],
-        "sv.konflikt": [
-            "1": [("[N] nimmt Kritik offen an, gesteht eigene Fehler ein und geht auf andere zu.",
-                   "[N] nahm Kritik offen an, gestand eigene Fehler ein und ging auf andere zu.")],
-            "2": [("[N] bleibt auch in Streitsituationen ruhig und kann Kritik annehmen.",
-                   "[N] blieb auch in Streitsituationen ruhig und konnte Kritik annehmen.")],
-            "3": [("[N] kann Kritik meist annehmen und regt sich nach einem Streit schnell wieder ab.",
-                   "[N] konnte Kritik meist annehmen und regte sich nach einem Streit schnell wieder ab.")],
-            "4": [("[N] reagiert in Konflikten manchmal unbeherrscht, ist aber zu einem klärenden Gespräch bereit.",
-                   "[N] reagierte in Konflikten manchmal unbeherrscht, war aber zu einem klärenden Gespräch bereit.")],
-            "5a": [("[N] gerät häufig in Streit und sieht eigene Anteile daran noch kaum. Ein gemeinsames Gespräch mit den Erziehungsberechtigten wird empfohlen.",
-                    "[N] geriet häufig in Streit und sah eigene Anteile daran noch kaum. Ein gemeinsames Gespräch mit den Erziehungsberechtigten wurde empfohlen.")],
-            "5b": [("[N] trägt Konflikte bisher oft mit Worten oder körperlich aus. Unterstützung durch Jugendsozialarbeit oder Schulpsychologie wird empfohlen.",
-                    "[N] trug Konflikte bisher oft mit Worten oder körperlich aus. Unterstützung durch Jugendsozialarbeit oder Schulpsychologie wurde empfohlen.")]
-        ],
-        "lav.interesse": [
-            "1": [("[N] beschäftigt sich auch über den Unterricht hinaus mit den Themen und bereichert den Unterricht mit [sein]em Wissen.",
-                   "[N] beschäftigte sich auch über den Unterricht hinaus mit den Themen und bereicherte den Unterricht mit [sein]em Wissen.")],
-            "2": [("[N] bringt sich regelmäßig mit überlegten Beiträgen in den Unterricht ein.",
-                   "[N] brachte sich regelmäßig mit überlegten Beiträgen in den Unterricht ein.")],
-            "3": [("[N] meldet sich vor allem dann, wenn [er] sich [sein]er Antwort sicher ist.",
-                   "[N] meldete sich vor allem dann, wenn [er] sich [sein]er Antwort sicher war.")],
-            "4": [("[N] arbeitet im Unterricht eher zurückhaltend mit und muss häufig zur Mitarbeit aufgefordert werden.",
-                   "[N] arbeitete im Unterricht eher zurückhaltend mit und musste häufig zur Mitarbeit aufgefordert werden.")],
-            "5a": [("[N] zeigt am Unterricht kaum Interesse und beteiligt sich nur nach Aufforderung.",
-                    "[N] zeigte am Unterricht kaum Interesse und beteiligte sich nur nach Aufforderung.")],
-            "5b": [("[N] verweigert die Mitarbeit bisher häufig. Gemeinsam vereinbarte Ziele mit Elternhaus und Schule werden empfohlen.",
-                    "[N] verweigerte die Mitarbeit bisher häufig. Gemeinsam vereinbarte Ziele mit Elternhaus und Schule wurden empfohlen.")]
-        ],
-        "lav.konzentration": [
-            "1": [("[N] arbeitet zügig, genau und lässt sich auch von Unruhe nicht ablenken.",
-                   "[N] arbeitete zügig, genau und ließ sich auch von Unruhe nicht ablenken.")],
-            "2": [("[N] bearbeitet Aufgaben in angemessenem Tempo und mit Ausdauer.",
-                   "[N] bearbeitete Aufgaben in angemessenem Tempo und mit Ausdauer.")],
-            "3": [("[N] arbeitet in kurzen Phasen konzentriert; bei Schwierigkeiten gibt [er] gelegentlich zu schnell auf.",
-                   "[N] arbeitete in kurzen Phasen konzentriert; bei Schwierigkeiten gab [er] gelegentlich zu schnell auf.")],
-            "4": [("[N] arbeitet oft flüchtig und beendet Aufgaben nicht immer.",
-                   "[N] arbeitete oft flüchtig und beendete Aufgaben nicht immer.")],
-            "5a": [("[N] bricht Aufgaben häufig vorzeitig ab; kleine Arbeitsschritte mit Kontrolle werden empfohlen.",
-                    "[N] brach Aufgaben häufig vorzeitig ab; kleine Arbeitsschritte mit Kontrolle wurden empfohlen.")],
-            "5b": [("[N] kann sich bisher kaum auf den Unterricht einlassen und lenkt sich und andere häufig ab. Eine enge Begleitung im Unterricht wird empfohlen.",
-                    "[N] konnte sich bisher kaum auf den Unterricht einlassen und lenkte sich und andere häufig ab. Eine enge Begleitung im Unterricht wurde empfohlen.")]
-        ],
-        "lav.organisation": [
-            "1": [("[N] arbeitet in offenen Lernphasen äußerst selbstständig und nutzt [sein]e Zeit sinnvoll.",
-                   "[N] arbeitete in offenen Lernphasen äußerst selbstständig und nutzte [sein]e Zeit sinnvoll.")],
-            "2": [("[N] arbeitet selbstständig und teilt sich [sein]e Zeit gut ein.",
-                   "[N] arbeitete selbstständig und teilte sich [sein]e Zeit gut ein.")],
-            "3": [("[N] arbeitet nach klaren Vorgaben selbstständig; Hefte führt [er] meist ordentlich.",
-                   "[N] arbeitete nach klaren Vorgaben selbstständig; Hefte führte [er] meist ordentlich.")],
-            "4": [("[N] vergisst Hausaufgaben und Arbeitsmaterial gelegentlich; [sein]e Hefte sind lückenhaft.",
-                   "[N] vergaß Hausaufgaben und Arbeitsmaterial gelegentlich; [sein]e Hefte waren lückenhaft.")],
-            "5a": [("[N] benötigt bei der Planung der Arbeit noch viel Hilfe; Hefte und Mappen sind häufig unvollständig.",
-                    "[N] benötigte bei der Planung der Arbeit noch viel Hilfe; Hefte und Mappen waren häufig unvollständig.")],
-            "5b": [("[N] bringt bisher kaum Material mit und erledigt Hausaufgaben nur selten. Ein fester Lernplatz und Lernzeiten zu Hause werden empfohlen.",
-                    "[N] brachte bisher kaum Material mit und erledigte Hausaufgaben nur selten. Ein fester Lernplatz und Lernzeiten zu Hause wurden empfohlen.")]
-        ],
-        "lav.reflexion": [
-            "1": [("[N] nutzt Rückmeldungen gezielt, um [sein]e Arbeit zu verbessern.",
-                   "[N] nutzte Rückmeldungen gezielt, um [sein]e Arbeit zu verbessern.")],
-            "2": [("[N] nimmt Hinweise zu [sein]er Arbeit an und setzt sie meist um.",
-                   "[N] nahm Hinweise zu [sein]er Arbeit an und setzte sie meist um.")],
-            "3": [("[N] erkennt Fehler bei der Kontrolle meist selbst.",
-                   "[N] erkannte Fehler bei der Kontrolle meist selbst.")],
-            "4": [("[N] überprüft [sein]e Ergebnisse nur nach Aufforderung.",
-                   "[N] überprüfte [sein]e Ergebnisse nur nach Aufforderung.")],
-            "5a": [("[N] überschätzt [sein]e Leistungen häufig; regelmäßige Selbstkontrolle wird empfohlen.",
-                    "[N] überschätzte [sein]e Leistungen häufig; regelmäßige Selbstkontrolle wurde empfohlen.")],
-            "5b": [("[N] nimmt Rückmeldungen zu [sein]er Arbeit bisher kaum an. Regelmäßige Lerngespräche werden empfohlen.",
-                    "[N] nahm Rückmeldungen zu [sein]er Arbeit bisher kaum an. Regelmäßige Lerngespräche wurden empfohlen.")]
-        ],
-
         // MARK: Deutsch (auch Deutsch als Zweitsprache)
         "k.Deutsch.0": [
             "1": [("[N] spricht frei, sachlich und gut verständlich und geht in Gesprächen gezielt auf andere ein.",
@@ -364,6 +251,6 @@ extension Bausteine {
                 ($0.0.replacingOccurrences(of: "{F}", with: f), $0.1.replacingOccurrences(of: "{F}", with: f))
             }
         }
-        return (weitere[id]?[stufe] ?? []) + (weitere2[id]?[stufe] ?? [])
+        return weitere[id]?[stufe] ?? []
     }
 }
