@@ -70,14 +70,17 @@ struct HeuteView: View {
                 kopfText
             }
             Spacer(minLength: 8)
-            // Einstellungen nur als kleiner Knopf, keine eigene Kachel.
-            Button { oeffnen(.mehr) } label: {
-                Image(systemName: "ellipsis")
-                    .font(.title3.weight(.bold))
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(HeftStil.aktuell.kachel))
+            // iPad: Einstellungen stehen in der Leiste, daher kein Knopf hier (Wunsch Manu).
+            // iPhone (ohne Leiste): kleiner Knopf, sonst kämen Schüler nicht in die Einstellungen.
+            if sizeClass != .regular {
+                Button { oeffnen(.mehr) } label: {
+                    Image(systemName: "gearshape")
+                        .font(.title3.weight(.semibold))
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(HeftStil.aktuell.kachel))
+                }
+                .accessibilityLabel("Einstellungen")
             }
-            .accessibilityLabel("Einstellungen")
         }
     }
 
