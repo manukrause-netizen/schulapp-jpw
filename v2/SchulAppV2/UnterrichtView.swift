@@ -66,18 +66,6 @@ struct UnterrichtView: View {
             }
         }
         .navigationTitle("Unterricht")
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button("Stundenplan festlegen …", systemImage: "tablecells") { blatt = .vorlage }
-                    Button("Klassenstundenplan …", systemImage: "person.3.sequence") { blatt = .klassenplan }
-                    Button("Fächerfarben …", systemImage: "paintpalette") { blatt = .farben }
-                    Button("Lehrnachweis …", systemImage: "doc.richtext") { blatt = .nachweis }
-                } label: {
-                    Label("Mehr", systemImage: "ellipsis.circle")
-                }
-            }
-        }
         .sheet(item: $blatt) { b in
             switch b {
             case .stunde(let s): StundeBearbeiten(auswahl: s)

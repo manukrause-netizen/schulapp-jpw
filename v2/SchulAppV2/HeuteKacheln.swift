@@ -412,9 +412,6 @@ struct DirektlinksKachel: View {
                     .help(l.url)
                 }
             }
-            Button("Links bearbeiten", systemImage: "pencil") { bearbeiten = true }
-                .font(.callout)
-                .buttonStyle(.borderless)
         }
         .sheet(isPresented: $bearbeiten) {
             DirektlinksBearbeiten(links: links) { neu in

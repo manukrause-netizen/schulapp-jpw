@@ -197,17 +197,11 @@ struct RootView: View {
         .task { if module.contains(.mail) { mail.ladeStart() } }
         .sheet(isPresented: $anpassen) {
             let e = store.doc.einstellungen
-            ReihenfolgeAnpassen(titel: "Eigenschaften: Module",
+            ReihenfolgeAnpassen(titel: "Module",
                                 eintraege: Item.module.map { .init(id: $0.rawValue, name: $0.rawValue, symbol: $0.symbol) },
                                 reihenfolge: ReihenfolgeAnpassen.ordnen(Item.module.map(\.rawValue), gespeichert: e.modulReihenfolge),
                                 aus: Set(e.moduleAus ?? []),
-                                zusatz: AnyView(Group {
-                                    #if os(iOS)
-                                    ModulleisteWahl()
-                                    #endif
-                                    StilWahl()
-                                    SchriftgroesseWahl()
-                                })) { r, a in
+                                zusatz: nil) { r, a in
                 store.aendern { d in
                     d.einstellungen.modulReihenfolge = r
                     d.einstellungen.moduleAus = a
@@ -579,13 +573,67 @@ struct DockKnopf: View {
 /// iPad-Dock: Klassen, Schule, Sync und Eigenschaften unter einem Eintrag.
 struct EinstellungenUebersicht: View {
     let eigenschaften: () -> Void
+    @EnvironmentObject private var store: SyncStore
+    @ObservedObject private var mail = MailBrowser.shared
+    @State private var blatt: Blatt?
+
+    /// Alle Einstellungen an einem Ort (Wunsch Manu 17.12.): die Module haben keine eigenen Einstellungs-Knöpfe mehr.
+    enum Blatt: String, Identifiable {
+        case stundenplan, zeiten, farben, klassenplan, kalender, zeugnis, direktlinks
+        var id: String { rawValue }
+    }
+
+    private func zeile(_ titel: String, _ symbol: String, _ b: Blatt) -> some View {
+        Button { blatt = b } label: {
+            HStack {
+                Label(titel, systemImage: symbol)
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
 
     var body: some View {
         List {
-            NavigationLink { KlassenView() } label: { Label("Klassen", systemImage: "person.3") }
-            NavigationLink { SchulEinstellungenView() } label: { Label("Schule", systemImage: "building.columns") }
-            NavigationLink { SyncEinstellungenView() } label: { Label("Sync", systemImage: "arrow.triangle.2.circlepath.icloud") }
-            Button(action: eigenschaften) { Label("Eigenschaften", systemImage: "slider.horizontal.3") }
+            Section("Schule & Klassen") {
+                NavigationLink { SchulEinstellungenView() } label: { Label("Schule", systemImage: "building.columns") }
+                NavigationLink { KlassenView() } label: { Label("Klassen", systemImage: "person.3") }
+            }
+            Section("Unterricht") {
+                zeile("Stundenplan und Pausenaufsichten", "tablecells", .stundenplan)
+                zeile("Stunden- und Pausenzeiten", "clock", .zeiten)
+                zeile("Fächerfarben", "paintpalette", .farben)
+                zeile("Klassenstundenplan fürs Schülerheft", "person.3.sequence", .klassenplan)
+            }
+            Section("Kalender") {
+                zeile("Kalender-Abos und Kategorien", "calendar.badge.plus", .kalender)
+            }
+            Section("Zeugnisse") {
+                zeile("Schule, Unterschriften und Bausteine", "doc.text", .zeugnis)
+            }
+            Section("Jetzt") {
+                zeile("Direktlinks", "arrow.up.forward.app", .direktlinks)
+            }
+            #if os(iOS)
+            ModulleisteWahl()
+            #endif
+            StilWahl()
+            SchriftgroesseWahl()
+            Section("Module") {
+                Button(action: eigenschaften) { Label("Module anordnen und ausblenden", systemImage: "slider.horizontal.3") }
+            }
+            Section("Dienstmail") {
+                if mail.gespeicherteAnmeldung {
+                    Button("Gespeicherte Anmeldung löschen", systemImage: "key.slash", role: .destructive) { mail.anmeldungVergessen() }
+                } else {
+                    Label("Keine Anmeldung gespeichert", systemImage: "key").foregroundStyle(.secondary)
+                }
+            }
+            Section("Sync") {
+                NavigationLink { SyncEinstellungenView() } label: { Label("ByCS-Drive, Schüler-App und Passwort", systemImage: "arrow.triangle.2.circlepath.icloud") }
+            }
             Section {
                 NavigationLink { ImpressumView() } label: { Label("Impressum & Datenschutz", systemImage: "info.circle") }
             } footer: {
@@ -593,6 +641,23 @@ struct EinstellungenUebersicht: View {
             }
         }
         .navigationTitle("Einstellungen")
+        .sheet(item: $blatt) { b in
+            switch b {
+            case .stundenplan: StundenplanVorlageView()
+            case .zeiten: StundenzeitenView()
+            case .farben: FachFarbenView()
+            case .klassenplan: KlassenStundenplanView()
+            case .kalender: KalenderAboView()
+            case .zeugnis: ZeugnisVorgabenView()
+            case .direktlinks:
+                DirektlinksBearbeiten(links: store.doc.einstellungen.direktlinks ?? Direktlink.standard) { neu in
+                    store.aendern { d in
+                        d.einstellungen.direktlinks = neu
+                        d.einstellungen.geaendert = Date()
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -70,8 +70,6 @@ struct ZeugnisErstellungView: View {
                     let inhalte = k.schuelerSortiert.map { store.zeugnisInhalt(store.zeugnis(klasse: k.id, schueler: $0.id, art: a), klasse: k, schueler: $0) }
                     vorschau = ZeugnisPDF.pdf(inhalte, name: "\(a.rawValue) \(k.name)")
                 }
-                Divider()
-                Button("Schule, Unterschriften und Bausteine …", systemImage: "slider.horizontal.3") { vorgabenZeigen = true }
             } label: { Label("Mehr", systemImage: "ellipsis.circle") }
                 .fixedSize()
         }

@@ -580,14 +580,6 @@ struct MailView: View {
                 ToolbarItemGroup {
                     Button { browser.posteingang() } label: { Label("Posteingang", systemImage: "tray") }
                     Button { browser.webView.reload() } label: { Label("Neu laden", systemImage: "arrow.clockwise") }
-                    if browser.gespeicherteAnmeldung {
-                        Menu {
-                            Button("Gespeicherte Anmeldung löschen", systemImage: "key.slash", role: .destructive) {
-                                browser.anmeldungVergessen()
-                            }
-                        } label: { Label("Anmeldung", systemImage: "key") }
-                        .help("Anmeldedaten der Dienstmail im Schlüsselbund dieses Geräts")
-                    }
                 }
             }
     }

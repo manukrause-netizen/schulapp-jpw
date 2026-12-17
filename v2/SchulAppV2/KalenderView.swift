@@ -56,7 +56,6 @@ struct KalenderView: View {
         .toolbar {
             ToolbarItem {
                 Menu {
-                    Button("Einstellungen …") { aboZeigen = true }
                     Button("Neu laden") { Task { await abo.laden(store.doc.einstellungen.aktiveAbos, erzwingen: true) } }
                 } label: { Label("Optionen", systemImage: "ellipsis.circle") }
             }

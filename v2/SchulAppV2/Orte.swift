@@ -221,7 +221,7 @@ struct OrtLeiste: View {
             Spacer(minLength: 12)
             knopf("Suche", symbol: "magnifyingglass", an: false, punkt: false, aktion: suche)
                 .keyboardShortcut("k", modifiers: .command)
-            knopf("Eigenschaften", symbol: "gearshape", an: selection == .einstellungen, punkt: false) {
+            knopf("Einstellungen", symbol: "gearshape", an: selection == .einstellungen, punkt: false) {
                 selection = .einstellungen
             }
             SyncStatusLeiste(kompakt: true)
