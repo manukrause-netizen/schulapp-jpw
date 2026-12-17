@@ -130,7 +130,7 @@ final class PDFSatz {
     var fusszeile: String?
     /// Kopfzeile ab der 2. Seite eines Dokuments (z. B. „2. Seite des Zwischenzeugnisses … für Name“).
     var folgeKopf: ((Int) -> NSAttributedString)?
-    private var seiteImDokument = 0
+    private(set) var seiteImDokument = 0
 
     /// Beginnt ein neues Dokument (Seitenzählung für die Folgeseiten-Kopfzeile).
     func neuesDokument() {
@@ -428,13 +428,41 @@ enum ZeugnisPDF {
     }
 
     /// Fließtext mit grauem „-/-“.
-    private static func absatz(_ t: String, _ z: ZeugnisInhalt, _ s: PDFSatz, groesse: CGFloat = 10.5) {
-        s.block(PDFSatz.strichGrau(PDFSatz.text(z.absatz(t), groesse: groesse, abstand: 3)))
+    private static func absatz(_ t: String, _ z: ZeugnisInhalt, _ s: PDFSatz, groesse: CGFloat = 10.5, zeile: CGFloat = 3) {
+        s.block(PDFSatz.strichGrau(PDFSatz.text(z.absatz(t), groesse: groesse, abstand: zeile)))
+    }
+
+    /// Wie eng das Zeugnis gesetzt wird: Abstände (Faktor), Schriftgröße der Texte, Zeilenabstand.
+    struct Enge {
+        var abstand: CGFloat = 1, text: CGFloat = 10.5, zeile: CGFloat = 3
+        /// Von locker nach eng; die erste Stufe, mit der das Zeugnis auf eine Seite passt, wird genommen.
+        static let stufen: [Enge] = [
+            Enge(),
+            Enge(abstand: 0.75),
+            Enge(abstand: 0.55, zeile: 2),
+            Enge(abstand: 0.5, text: 10, zeile: 1.5),
+            Enge(abstand: 0.4, text: 9.5, zeile: 1)
+        ]
+    }
+
+    /// Zeugnis nur dann zweiseitig, wenn es auch eng gesetzt nicht auf eine Seite passt.
+    private static func zeugnis(_ z: ZeugnisInhalt, _ s: PDFSatz) {
+        let probe = FileManager.default.temporaryDirectory.appendingPathComponent("zeugnis-probe-\(UUID().uuidString).pdf")
+        defer { try? FileManager.default.removeItem(at: probe) }
+        var wahl = Enge()
+        for e in Enge.stufen {
+            guard let p = PDFSatz(url: probe) else { break }
+            zeugnis(z, p, e)
+            let seiten = p.seiteImDokument
+            p.schliessen()
+            if seiten <= 1 { wahl = e; break }
+        }
+        zeugnis(z, s, wahl)
     }
 
     /// Zeugnis im Aufbau des bisherigen Schulzeugnisses: Kopf zentriert, Text ohne Überschriften,
     /// Fächer ohne Linien, Noten in grau hinterlegten Feldern, Folgeseiten mit Kopfzeile.
-    private static func zeugnis(_ z: ZeugnisInhalt, _ s: PDFSatz) {
+    private static func zeugnis(_ z: ZeugnisInhalt, _ s: PDFSatz, _ e: Enge) {
         let art: String
         switch z.art {
         case .zwischen: art = "Zwischenzeugnisses"
@@ -453,10 +481,10 @@ enum ZeugnisPDF {
         s.neuesDokument()
         s.block(PDFSatz.text(z.schule, groesse: 15, ausrichtung: .mitte))
         s.block(PDFSatz.text(z.ortDatum.components(separatedBy: ",").first ?? "", groesse: 9.5, ausrichtung: .mitte))
-        s.abstand(14)
+        s.abstand(14 * e.abstand)
         s.zeile(PDFSatz.text("Schuljahr \(z.schuljahr)", groesse: 10.5, ausrichtung: .links),
                 PDFSatz.text(z.jahrgang.map { "Jahrgangsstufe \($0)" } ?? "Klasse \(z.klasse)", groesse: 10.5, ausrichtung: .rechts))
-        s.abstand(14)
+        s.abstand(14 * e.abstand)
         s.block(PDFSatz.text(z.titel.uppercased(), groesse: z.titel.count > 30 ? 14 : 17, fett: true, ausrichtung: .mitte))
         if let u = z.untertitel { s.block(PDFSatz.text(u, groesse: 11, fett: true, ausrichtung: .mitte)) }
         s.block(PDFSatz.text("für", groesse: 9.5, ausrichtung: .mitte))
@@ -464,13 +492,13 @@ enum ZeugnisPDF {
         if let g = z.geboren, z.art == .abschluss {
             s.block(PDFSatz.text("geboren am \(g)", groesse: 10, ausrichtung: .mitte))
         }
-        s.abstand(22)
+        s.abstand(22 * e.abstand)
 
         let verhalten = [z.sozial, z.lav].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }.joined(separator: " ")
         if !verhalten.isEmpty {
-            absatz(verhalten, z, s)
-            s.abstand(12)
+            absatz(verhalten, z, s, groesse: e.text, zeile: e.zeile)
+            s.abstand(12 * e.abstand)
         }
 
         func gruppe(_ titel: String, _ faecher: [ZeugnisInhalt.Fach]) {
@@ -480,19 +508,19 @@ enum ZeugnisPDF {
             let erstes = s.hoehe(PDFSatz.text(faecher[0].name), breite: s.innen - 60) + 30
             s.brauche(s.hoehe(kopf, breite: s.innen) + erstes)
             s.block(kopf)
-            s.abstand(12)
+            s.abstand(12 * e.abstand)
             for f in faecher {
                 let text = f.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                let th = text.isEmpty ? 0 : s.hoehe(PDFSatz.text(z.absatz(text), groesse: 10.5, abstand: 3), breite: s.innen) + 8
+                let th = text.isEmpty ? 0 : s.hoehe(PDFSatz.text(z.absatz(text), groesse: e.text, abstand: e.zeile), breite: s.innen) + 8 * e.abstand
                 s.brauche(20 + th)
                 s.fachZeile(PDFSatz.text(f.name, groesse: 9.5, fett: true, ausrichtung: .links), note: f.note)
                 if !text.isEmpty {
-                    s.abstand(8)
-                    absatz(text, z, s)
+                    s.abstand(8 * e.abstand)
+                    absatz(text, z, s, groesse: e.text, zeile: e.zeile)
                 }
-                s.abstand(text.isEmpty ? 14 : 12)
+                s.abstand((text.isEmpty ? 14 : 12) * e.abstand)
             }
-            s.abstand(6)
+            s.abstand(6 * e.abstand)
         }
         gruppe("Pflichtfächer", z.faecher.filter { !$0.wahlpflicht })
         let wp = z.faecher.enumerated().filter { $0.element.wahlpflicht }
@@ -506,29 +534,37 @@ enum ZeugnisPDF {
         if rest.isEmpty {
             if z.strich { s.block(PDFSatz.text("-/-", groesse: 10.5, ausrichtung: .links, grau: true)) }
         } else {
-            for t in rest { absatz(t, z, s); s.abstand(6) }
+            for t in rest { absatz(t, z, s, groesse: e.text, zeile: e.zeile); s.abstand(6 * e.abstand) }
         }
 
         // Schluss: Gefährdung, Ort/Datum, Unterschriften, Kenntnisnahme, Erläuterung – zusammen unten
-        let schluss: CGFloat = 230 + (z.gefaehrdung == nil ? 0 : 30)
+        let schluss: CGFloat = 200 + 30 * e.abstand + (z.gefaehrdung == nil ? 0 : 30)
         s.brauche(schluss)
         let frei = s.hoehe - s.unten - s.y - schluss
         if frei > 0 { s.abstand(frei) }
         if let g = z.gefaehrdung {
             s.block(PDFSatz.text(g, groesse: 10.5, ausrichtung: .mitte))
-            s.abstand(12)
+            s.abstand(12 * e.abstand)
         }
         s.block(PDFSatz.text(z.ortDatum, groesse: 10.5, ausrichtung: .mitte))
         s.unterschriftenMitte([("Schulleiterin/Schulleiter", z.schulleitung), ("Klassenleiterin/Klassenleiter", z.klassenleitung)])
-        s.abstand(20)
+        s.abstand(20 * e.abstand)
         if z.art == .zwischen || z.art == .jahres {
             s.block(PDFSatz.text("Kenntnis genommen", groesse: 8.5, ausrichtung: .links))
             s.kenntnisZeilen(["Ort, Datum", "Unterschrift des/der Erziehungsberechtigten"])
         }
-        s.abstand(6)
-        s.block(PDFSatz.text("Erläuterung zur Bewertung", groesse: 8.5, fett: true, ausrichtung: .mitte))
-        s.block(PDFSatz.text("1 = sehr gut; 2 = gut; 3 = befriedigend; 4 = ausreichend; 5 = mangelhaft; 6 = ungenügend\ni. L. = individuelle Leistungsbewertung",
-                             groesse: 6.5, ausrichtung: .mitte, abstand: 0.5))
+        // Erläuterung nur, wo Noten vergeben werden (Jahres- und Abschlusszeugnis) und auch welche stehen.
+        let noten = Set(z.faecher.map(\.note))
+        let ziffern = !noten.isDisjoint(with: ["1", "2", "3", "4", "5", "6"])
+        let il = noten.contains("i. L.")
+        if (z.art == .jahres || z.art == .abschluss) && (ziffern || il) {
+            var erl: [String] = []
+            if ziffern { erl.append("1 = sehr gut; 2 = gut; 3 = befriedigend; 4 = ausreichend; 5 = mangelhaft; 6 = ungenügend") }
+            if il { erl.append("i. L. = individuelle Leistungsbewertung") }
+            s.abstand(6 * e.abstand)
+            s.block(PDFSatz.text("Erläuterung zur Bewertung", groesse: 8.5, fett: true, ausrichtung: .mitte))
+            s.block(PDFSatz.text(erl.joined(separator: "\n"), groesse: 6.5, ausrichtung: .mitte, abstand: 0.5))
+        }
     }
 
     private static func leg(_ z: ZeugnisInhalt, _ s: PDFSatz) {
