@@ -10,7 +10,7 @@ struct EinrichtungView: View {
     /// Infoscreen und Datenschutzhinweise wurden auf diesem Gerät schon bestätigt.
     static let hinweiseKey = "v2.einrichtungHinweiseGelesen"
     /// Mindestlänge eines neuen Sync-Passworts.
-    static let mindestlaenge = 8
+    static var mindestlaenge: Int { SyncStore.passwortMindestlaenge }
 
     enum Schritt: Int, CaseIterable {
         case willkommen, datenschutz, ordner, passwort
@@ -238,6 +238,8 @@ struct EinrichtungView: View {
             InfoKarte(symbol: "lock.shield", farbe: Palette.gruen, titel: "So schützt die App deine Daten") {
                 Punkt("Alles wird mit AES-256 verschlüsselt, bevor es ins ByCS-Drive gelangt. Auch die Kopie auf dem Gerät ist verschlüsselt.")
                 Punkt("Der Schlüssel entsteht aus deinem Sync-Passwort. Das Passwort liegt nur im Schlüsselbund dieses Geräts, nie im ByCS-Drive.")
+                Punkt("Die App sperrt sich beim Start und wenn du sie eine Weile verlässt. Entsperrt wird mit Face ID, Touch ID oder Gerätecode. Die Zeit stellst du unter Einstellungen → Sync ein.")
+                Punkt("Exporte wie Zeugnis- oder Notenlisten-PDFs werden nur kurz geschützt zwischengespeichert und beim Sperren gelöscht.")
                 Punkt("Es gibt keinen Server des Entwicklers, kein Benutzerkonto, kein Tracking und keine Werbung. Verbindungen bestehen nur zu ByCS-Drive, Dienstmail und deinen Kalender-Abos.")
             }
 

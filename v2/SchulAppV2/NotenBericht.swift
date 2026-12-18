@@ -34,8 +34,7 @@ enum NotenBericht {
     static func pdf(store: SyncStore, klasse: Klasse, schueler: [Schueler]) -> URL? {
         let breite: CGFloat = 595, hoehe: CGFloat = 842
         let name = schueler.count == 1 ? "\(schueler[0].nachname) \(schueler[0].vorname)" : klasse.name
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("Notenbericht \(name).pdf".replacingOccurrences(of: "/", with: "-"))
+        let url = ExportOrdner.datei("Notenbericht \(name).pdf".replacingOccurrences(of: "/", with: "-"))
         var box = CGRect(x: 0, y: 0, width: breite, height: hoehe)
         guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else { return nil }
         for s in schueler {

@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-/// Zugangsdaten im Schlüsselbund (nur dieses Gerät, nicht über iCloud).
+/// Zugangsdaten im Schlüsselbund (nur dieses Gerät, nicht über iCloud, nur lesbar solange das Gerät entsperrt ist).
 /// Auf dem Mac wird der moderne Schlüsselbund wie auf dem iPad verwendet; der alte
 /// Anmelde-Schlüsselbund fragt sonst bei jedem neuen Build nach dem Mac-Passwort.
 enum Keychain {
@@ -23,7 +23,7 @@ enum Keychain {
         guard !value.isEmpty else { return true }
         var add = basis(account)
         add[kSecValueData as String] = Data(value.utf8)
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         let st = SecItemAdd(add as CFDictionary, nil)
         #if os(macOS)
         if st == errSecMissingEntitlement {
@@ -48,6 +48,20 @@ enum Keychain {
         }
         #endif
         return ""
+    }
+
+    /// Hebt ältere Einträge („nach erster Entsperrung“) einmalig auf „nur wenn entsperrt“ an.
+    static func schutzAnheben() {
+        let merker = "v2.schluesselbundSchutz2"
+        guard !UserDefaults.standard.bool(forKey: merker) else { return }
+        var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+                                kSecAttrService as String: service]
+        #if os(macOS)
+        q[kSecUseDataProtectionKeychain as String] = true
+        #endif
+        let neu: [String: Any] = [kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
+        let st = SecItemUpdate(q as CFDictionary, neu as CFDictionary)
+        if st == errSecSuccess || st == errSecItemNotFound { UserDefaults.standard.set(true, forKey: merker) }
     }
 
     /// Löscht den Eintrag in beiden Schlüsselbünden.
