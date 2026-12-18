@@ -268,9 +268,9 @@ struct EinrichtungView: View {
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
 
             InfoKarte(symbol: "list.number", farbe: Palette.himmel, titel: "So geht’s") {
-                Punkt("1. Tippe auf „Mit ByCS anmelden“. Es öffnet sich die Seite von ByCS.")
-                Punkt("2. Gib deinen Benutzernamen und dein Passwort ein und tippe auf „Anmelden“.")
-                Punkt("3. Das Fenster schließt sich von selbst, wenn es geklappt hat.")
+                Punkt(zeichen: "1.", "Tippe auf „Mit ByCS anmelden“. Es öffnet sich die Seite von ByCS.")
+                Punkt(zeichen: "2.", "Gib deinen Benutzernamen und dein Passwort ein und tippe auf „Anmelden“.")
+                Punkt(zeichen: "3.", "Das Fenster schließt sich von selbst, wenn es geklappt hat.")
             }
 
             Text("Du hast deinen Zugang gerade nicht da? Tippe auf „Später anmelden“. Du kannst dich jederzeit in den Einstellungen anmelden.")
@@ -451,11 +451,13 @@ struct InfoKarte<Inhalt: View>: View {
 /// Aufzählungspunkt in einer InfoKarte.
 struct Punkt: View {
     let text: String
-    init(_ text: String) { self.text = text }
+    /// Aufzählungszeichen, für nummerierte Schritte z. B. „1.“.
+    var zeichen = "•"
+    init(zeichen: String = "•", _ text: String) { self.zeichen = zeichen; self.text = text }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("•").foregroundStyle(.secondary)
+            Text(zeichen).foregroundStyle(.secondary)
             Text(text).fixedSize(horizontal: false, vertical: true)
         }
         .font(.callout)
