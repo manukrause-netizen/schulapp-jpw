@@ -112,11 +112,17 @@ final class SyncStore: ObservableObject {
             throw NSError(domain: "SchulApp", code: 1, userInfo: [NSLocalizedDescriptionKey: fehler])
         }
         UserDefaults.standard.set(lesezeichen, forKey: Self.bookmarkKey)
-        Keychain.set(pw, for: Self.passwortKey)
+        passwortMerken(pw)
         ordnerName = url.lastPathComponent
         zustand = .bereit
         lokalSpeichern()
         alteLoeschvermerkeLeeren()
+    }
+
+    /// Speichert das Sync-Passwort im Schlüsselbund und meldet es, wenn das nicht klappt.
+    private func passwortMerken(_ pw: String) {
+        guard !Keychain.set(pw, for: Self.passwortKey) else { return }
+        syncFehler = "Das Sync-Passwort ließ sich nicht im Schlüsselbund speichern. Nach dem nächsten Start musst du es noch einmal eingeben."
     }
 
     /// Mindestlänge für neue Sync-Passwörter (die Datei liegt im ByCS-Drive und könnte offline angegriffen werden).
@@ -167,7 +173,7 @@ final class SyncStore: ObservableObject {
         }
         passwort = pw
         key = neuerKey
-        Keychain.set(pw, for: Self.passwortKey)
+        passwortMerken(pw)
         lokalSpeichern()
         letzterSync = Date()
     }
