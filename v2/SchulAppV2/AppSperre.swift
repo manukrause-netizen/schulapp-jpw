@@ -193,8 +193,10 @@ final class AppSperre: ObservableObject {
     private var ausgeblendet: [NSWindow] = []
 
     func aktualisieren() {
+        // Beim App-Start gibt es NSApp noch nicht (Aufruf aus init): dann nichts auszublenden.
+        guard let app = NSApp else { return }
         if gesperrt && an {
-            for w in NSApp.windows where w.isVisible && (w.isSheet || w is NSPanel) && w.alphaValue > 0 {
+            for w in app.windows where w.isVisible && (w.isSheet || w is NSPanel) && w.alphaValue > 0 {
                 w.alphaValue = 0
                 w.ignoresMouseEvents = true
                 ausgeblendet.append(w)
