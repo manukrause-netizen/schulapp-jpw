@@ -68,12 +68,12 @@ final class AppSperre: ObservableObject {
         guard ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &fehler) else {
             let code = fehler.map { LAError.Code(rawValue: $0.code) } ?? nil
             if code == .passcodeNotSet {
-                // Nur wenn wirklich kein Code eingerichtet ist, darf man ohne Sperre öffnen.
+                // Ohne Geräte-Code bleibt die App gesperrt (Wunsch Manu): Daten nie ungeschützt zeigen.
                 ohneGeraeteCode = true
                 #if os(iOS)
-                meldung = "Auf diesem iPad ist kein Code eingerichtet. Für den Schutz der Schülerdaten bitte unter Einstellungen → Face ID & Code einen Code festlegen."
+                meldung = "Lehrerpult braucht einen Gerätecode und Face ID, um die Schülerdaten zu schützen. Bitte unter Einstellungen → Face ID & Code einen Code festlegen und Face ID einrichten, dann hier auf „Entsperren“ tippen."
                 #else
-                meldung = "Auf diesem Mac ist kein Anmeldepasswort eingerichtet. Bitte in den Systemeinstellungen festlegen."
+                meldung = "Lehrerpult braucht ein Anmeldepasswort (und am besten Touch ID), um die Schülerdaten zu schützen. Bitte in den Systemeinstellungen einrichten, dann hier auf „Entsperren“ klicken."
                 #endif
             } else {
                 meldung = "Entsperren gerade nicht möglich (\(fehler?.localizedDescription ?? "unbekannter Fehler"), Code \(fehler?.code ?? 0)). Bitte noch einmal versuchen."
@@ -96,22 +96,15 @@ final class AppSperre: ObservableObject {
         }
     }
 
-    /// Nur wenn das Gerät keinen Code hat: ohne Sperre öffnen (sonst käme man nicht mehr an die Daten).
-    func ohneCodeOeffnen() {
-        guard ohneGeraeteCode else { return }
-        gesperrt = false
-        aktualisieren()
-    }
-
     /// Sperre ein- oder ausschalten. Ausschalten verlangt Face ID / Code.
     func setzeAn(_ neu: Bool) async -> Bool {
         if !neu {
             let ctx = LAContext()
             var fehler: NSError?
-            if ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &fehler) {
-                guard (try? await ctx.evaluatePolicy(.deviceOwnerAuthentication,
-                                                     localizedReason: "App-Sperre ausschalten")) == true else { return false }
-            }
+            // Ohne Geräte-Code lässt sich die Sperre nicht ausschalten (sonst wären die Daten ungeschützt).
+            guard ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &fehler),
+                  (try? await ctx.evaluatePolicy(.deviceOwnerAuthentication,
+                                                 localizedReason: "App-Sperre ausschalten")) == true else { return false }
         }
         UserDefaults.standard.set(neu, forKey: Self.schluesselAn)
         if !neu { gesperrt = false; aktualisieren() }
@@ -272,10 +265,6 @@ struct SperrAnsicht: View {
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                             .frame(maxWidth: 420)
-                    }
-                    if sperre.ohneGeraeteCode {
-                        Button("Ohne Sperre öffnen") { sperre.ohneCodeOeffnen() }
-                            .buttonStyle(.bordered)
                     }
                 }
             }
