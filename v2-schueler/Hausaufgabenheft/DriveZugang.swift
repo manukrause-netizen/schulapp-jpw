@@ -54,6 +54,13 @@ final class DriveZugang: NSObject, ObservableObject, WKNavigationDelegate, WKUID
         return nil
     }
 
+    /// Nur nachsehen, ob schon jemand angemeldet ist (Ersteinrichtung), ohne Dateien zu laden.
+    func pruefen() async {
+        guard zustand != .angemeldet, !laedt else { return }
+        zustand = .pruefe
+        zustand = await warteAufToken(8) != nil ? .angemeldet : .abgemeldet
+    }
+
     /// Nach dem Anmelden im Fenster: Token abwarten, Fenster schließen.
     func anmeldungBeobachten() async {
         while anmeldungZeigen {

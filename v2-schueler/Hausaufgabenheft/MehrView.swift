@@ -6,6 +6,7 @@ struct MehrView: View {
     @Environment(\.abrufen) private var abrufen
     @State private var abmeldenFragen = false
     @AppStorage(SpruchArt.schluessel) private var spruchArt: SpruchArt = .sport
+    @AppStorage(EinrichtungView.fertigKey) private var eingerichtet = true
 
     /// Name der Schule, wie ihn die Lehrkräfte in Lehrerpult eingetragen haben (aus den Klassen-Dateien).
     private var schule: String? {
@@ -78,6 +79,7 @@ struct MehrView: View {
             }
 
             Section {
+                Button { eingerichtet = false } label: { Label("Einführung noch einmal ansehen", systemImage: "sparkles") }
                 NavigationLink { ImpressumView() } label: { Label("Impressum & Datenschutz", systemImage: "info.circle") }
             } footer: {
                 Text(Impressum.copyright).frame(maxWidth: .infinity).padding(.top, 24)

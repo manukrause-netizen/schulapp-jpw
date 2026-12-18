@@ -88,6 +88,8 @@ final class Heft: ObservableObject {
     init() {
         if let d = try? Data(contentsOf: Self.datei), let h = try? JSONDecoder().decode(HeftDaten.self, from: d) {
             daten = h
+            // Wer die App schon benutzt hat, braucht die Ersteinrichtung nicht.
+            if h.letzterAbruf != nil { UserDefaults.standard.set(true, forKey: EinrichtungView.fertigKey) }
         }
     }
 
