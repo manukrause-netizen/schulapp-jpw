@@ -185,9 +185,10 @@ struct AusteilenView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var m = Austeilen()
     @State private var bereich: Bereich = .austeilen
+    @Environment(\.imOrt) private var imOrt
 
     var body: some View {
-        NavigationStack {
+        NavHuelle {
             Group {
                 if m.laedt && m.spaces.isEmpty {
                     ProgressView("ByCS-Drive wird gelesen …").frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -223,8 +224,10 @@ struct AusteilenView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { dismiss() }.disabled(m.laeuft)
+                if !imOrt {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Fertig") { dismiss() }.disabled(m.laeuft)
+                    }
                 }
             }
             .onChange(of: bereich) { _, _ in m.log = []; m.fortschritt = nil }

@@ -7,25 +7,31 @@ import AppKit
 
 /// Gedeckte Farben (Designvorschlag 2): Modulsymbole im Dock, Kacheltitel auf „Heute“, warmer Hintergrund.
 enum Palette {
-    static let grund = Color(hell: 0xF3F2EF, dunkel: 0x1C1C1E)
-    static let kachel = Color(hell: 0xFFFFFF, dunkel: 0x2C2C2E)
+    static var grund: Color { farbe(\.grund) }
+    static var kachel: Color { farbe(\.kachel) }
 
     // Gedeckte, dunkle Töne in der Welt des App-Icons (dunkles Petrol #1B3638).
     // Hell = kräftig-dunkel für helles Erscheinungsbild, dunkel = aufgehellt für den Dunkelmodus.
-    static let ocker = Color(hell: 0x8A6A3E, dunkel: 0xC9A877)
-    static let graublau = Color(hell: 0x3E5468, dunkel: 0x8EA6BC)
-    static let petrol = Color(hell: 0x24524F, dunkel: 0x6FB3AE)
-    static let salbei = Color(hell: 0x4E6650, dunkel: 0x9DB59F)
-    static let gruen = Color(hell: 0x2E4F42, dunkel: 0x7FAE98)
-    static let flieder = Color(hell: 0x5E5068, dunkel: 0xB3A3C0)
-    static let indigo = Color(hell: 0x45466A, dunkel: 0xA0A2CC)
-    static let altrosa = Color(hell: 0x7A4F58, dunkel: 0xCC9DA7)
-    static let terrakotta = Color(hell: 0x8A4A43, dunkel: 0xD69A90)
-    static let senf = Color(hell: 0x7A6A33, dunkel: 0xC9B776)
-    static let blau = Color(hell: 0x2F4A66, dunkel: 0x86A6C6)
-    static let himmel = Color(hell: 0x3B6178, dunkel: 0x8DB5CC)
-    static let kupfer = Color(hell: 0x80592E, dunkel: 0xCFA172)
-    static let grau = Color(hell: 0x5F6366, dunkel: 0xA3A6A9)
+    static var ocker: Color { farbe(\.ocker) }
+    static var graublau: Color { farbe(\.graublau) }
+    static var petrol: Color { farbe(\.petrol) }
+    static var salbei: Color { farbe(\.salbei) }
+    static var gruen: Color { farbe(\.gruen) }
+    static var flieder: Color { farbe(\.flieder) }
+    static var indigo: Color { farbe(\.indigo) }
+    static var altrosa: Color { farbe(\.altrosa) }
+    static var terrakotta: Color { farbe(\.terrakotta) }
+    static var senf: Color { farbe(\.senf) }
+    static var blau: Color { farbe(\.blau) }
+    static var himmel: Color { farbe(\.himmel) }
+    static var kupfer: Color { farbe(\.kupfer) }
+    static var grau: Color { farbe(\.grau) }
+    /// Farbe aus dem gewählten Design (Eigenschaften → Design).
+    private static func farbe(_ k: KeyPath<Stil.Farben, (UInt32, UInt32)>) -> Color {
+        let w = Stil.aktuell.farben[keyPath: k]
+        return Color(hell: w.0, dunkel: w.1)
+    }
+
     /// Schriftfarbe des App-Icons (fast weiß), für Symbole auf den dunklen Flächen.
     static let symbolWeiss = Color(hex: 0xF5F5F2)
 }

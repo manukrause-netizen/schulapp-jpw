@@ -5,27 +5,74 @@ import QuickLook
 /// sowie die sonstigen Tätigkeiten (Elterngespräche, Vertretungen …) als PDF mit Deckblatt
 /// (A4 quer) zum Teilen, Drucken oder Ablegen im ByCS-Drive.
 struct LehrnachweisView: View {
+    enum Umfang: String, CaseIterable, Identifiable {
+        case schuljahr = "Ganzes Schuljahr", wochen = "Bestimmte Wochen", zeitraum = "Von – bis"
+        var id: String { rawValue }
+    }
+
     @EnvironmentObject private var store: SyncStore
     @Environment(\.dismiss) private var dismiss
     @AppStorage("v2.lehrkraftName") private var lehrkraft = ""
+    @State private var umfang: Umfang = .schuljahr
     @State private var von = Schuljahr.beginn
     @State private var bis = Tag.start(Date())
+    @State private var gewaehlt: Set<Date> = [Tag.montag(Date())]
     @State private var pdf: URL?
     /// Nach dem Erstellen sofort in der Vorschau öffnen.
     @State private var vorschau: URL?
 
+    /// Alle Schulwochen (Montage) vom Schuljahresbeginn bis heute.
+    private var alleWochen: [Date] {
+        var out: [Date] = []
+        var mo = Tag.montag(Schuljahr.beginn)
+        let ende = Tag.montag(Date())
+        while mo <= ende {
+            if (0..<5).contains(where: { Schuljahr.istSchultag(Tag.plus(mo, $0)) }) { out.append(mo) }
+            mo = Tag.plus(mo, 7)
+        }
+        return out
+    }
+
+    private var daten: LehrnachweisDaten {
+        switch umfang {
+        case .schuljahr:
+            return LehrnachweisDaten(store: store, von: Schuljahr.beginn, bis: Tag.start(Date()), lehrkraft: lehrkraft)
+        case .zeitraum:
+            return LehrnachweisDaten(store: store, von: von, bis: bis, lehrkraft: lehrkraft)
+        case .wochen:
+            let w = gewaehlt.sorted()
+            let a = w.first ?? Tag.montag(Date()), e = Tag.plus(w.last ?? a, 4)
+            return LehrnachweisDaten(store: store, von: max(a, Schuljahr.beginn), bis: e, lehrkraft: lehrkraft, nurWochen: gewaehlt)
+        }
+    }
+
     var body: some View {
-        let d = LehrnachweisDaten(store: store, von: von, bis: bis, lehrkraft: lehrkraft)
+        let d = daten
         let eintraege = d.eintraege
         NavigationStack {
             Form {
                 Section {
-                    DatePicker("Von", selection: $von, displayedComponents: .date)
-                    DatePicker("Bis", selection: $bis, in: von..., displayedComponents: .date)
+                    Picker("Zeitraum", selection: $umfang) {
+                        ForEach(Umfang.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    switch umfang {
+                    case .schuljahr:
+                        LabeledContent("Zeitraum", value: "\(Schuljahr.beginn.formatted(.dateTime.day().month().year())) bis heute")
+                    case .zeitraum:
+                        DatePicker("Von", selection: $von, displayedComponents: .date)
+                        DatePicker("Bis", selection: $bis, in: von..., displayedComponents: .date)
+                    case .wochen:
+                        wochenWahl
+                    }
                     TextField("Lehrkraft (für die Kopfzeile, optional)", text: $lehrkraft)
+                } footer: {
+                    if umfang == .wochen { Text("Woche antippen zum An- oder Abwählen. Ferienwochen fehlen in der Liste.") }
                 }
                 Section {
                     let stunden = eintraege.filter { !$0.istTaetigkeit }
+                    if umfang == .wochen { LabeledContent("Wochen", value: "\(gewaehlt.count)") }
                     LabeledContent("Gehaltene Stunden", value: "\(stunden.filter { !$0.ausgefallen }.count)")
                     LabeledContent("Ausgefallen", value: "\(stunden.filter(\.ausgefallen).count)")
                     LabeledContent("Ohne Thema", value: "\(stunden.filter { !$0.ausgefallen && $0.thema.isEmpty }.count)")
@@ -47,14 +94,58 @@ struct LehrnachweisView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
             }
-            .quickLookPreview($vorschau)
+            .pdfVorschau($vorschau)
+            .onChange(of: umfang) { _, _ in pdf = nil }
             .onChange(of: von) { _, _ in pdf = nil }
             .onChange(of: bis) { _, _ in pdf = nil }
+            .onChange(of: gewaehlt) { _, _ in pdf = nil }
             .onChange(of: store.doc) { _, _ in pdf = nil }
         }
         #if os(macOS)
-        .frame(minWidth: 560, idealWidth: 640, minHeight: 600, idealHeight: 720)
+        .frame(minWidth: 560, idealWidth: 680, minHeight: 600, idealHeight: 760)
         #endif
+    }
+
+    /// Kalenderwochen als Kacheln, dazu Schnellwahl.
+    @ViewBuilder private var wochenWahl: some View {
+        let alle = alleWochen
+        let jetzt = Tag.montag(Date())
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                schnell("Diese Woche") { gewaehlt = [jetzt] }
+                schnell("Letzte 4 Wochen") { gewaehlt = Set(alle.suffix(4)) }
+                schnell("Alle") { gewaehlt = Set(alle) }
+                schnell("Keine") { gewaehlt = [] }
+            }
+        }
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], spacing: 8) {
+            ForEach(alle, id: \.self) { mo in
+                let an = gewaehlt.contains(mo)
+                Button {
+                    if an { gewaehlt.remove(mo) } else { gewaehlt.insert(mo) }
+                } label: {
+                    VStack(spacing: 2) {
+                        Text("KW \(Tag.cal.component(.weekOfYear, from: mo))").font(.subheadline.bold())
+                        Text("\(mo.formatted(.dateTime.day().month(.defaultDigits)))–\(Tag.plus(mo, 4).formatted(.dateTime.day().month(.defaultDigits)))")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .foregroundStyle(an ? Color.accentColor : .primary)
+                    .background(an ? Color.accentColor.opacity(0.12) : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(an ? Color.accentColor : Color.secondary.opacity(0.3), lineWidth: an ? 1.5 : 1))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(an ? .isSelected : [])
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func schnell(_ t: String, _ a: @escaping () -> Void) -> some View {
+        Button(t, action: a).buttonStyle(.bordered).controlSize(.small)
     }
 }
 
@@ -64,6 +155,8 @@ struct LehrnachweisDaten {
     let von: Date
     let bis: Date
     let lehrkraft: String
+    /// Nur diese Wochen (Montage); nil = ganzer Zeitraum.
+    var nurWochen: Set<Date>? = nil
 
     /// Eine Zeile des Nachweises: Unterrichtsstunde oder sonstige Tätigkeit.
     struct Eintrag: Identifiable, Hashable {
@@ -88,6 +181,7 @@ struct LehrnachweisDaten {
         var d = Tag.start(von)
         let ende = min(Tag.start(bis), Tag.start(Date()))
         while d <= ende {
+            if let w = nurWochen, !w.contains(Tag.montag(d)) { d = Tag.plus(d, 1); continue }
             for u in store.unterricht(am: d, index: idx) {
                 out.append(Eintrag(id: u.id, datum: u.datum, sortStunde: u.stunde * 2, std: "\(u.stunde + 1). Std.",
                                    klasse: store.klassenNamen(u.alleKlassen), fach: u.fachText, thema: u.thema,
@@ -132,6 +226,7 @@ struct LehrnachweisDaten {
         var out: [WocheDaten] = []
         var mo = Tag.montag(start)
         while mo <= ende {
+            if let w = nurWochen, !w.contains(mo) { mo = Tag.plus(mo, 7); continue }
             let tage = (0..<5).map { Tag.plus(mo, $0) }
             let im = tage.map { $0 >= start && $0 <= ende }
             if zip(tage, im).contains(where: { $1 && Schuljahr.istSchultag($0) }) {

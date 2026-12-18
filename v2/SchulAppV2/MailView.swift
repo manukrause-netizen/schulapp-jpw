@@ -81,6 +81,22 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
 
     var gespeicherteAnmeldung: Bool { !Keychain.get(Self.schluesselBenutzer).isEmpty }
 
+    var gespeicherterBenutzer: String {
+        // Demo-Screenshots: keine echte Adresse aus dem Schlüsselbund zeigen.
+        if UserDefaults.standard.bool(forKey: "demo") { return "lehrkraft@schule.example" }
+        return Keychain.get(Self.schluesselBenutzer)
+    }
+
+    /// Anmeldung in den Einstellungen hinterlegen (Schlüsselbund dieses Geräts) und gleich anmelden.
+    func anmeldungSpeichern(benutzer: String, passwort: String) {
+        _ = Keychain.set(benutzer, for: Self.schluesselBenutzer)
+        _ = Keychain.set(passwort, for: Self.schluesselPasswort)
+        UserDefaults.standard.removeObject(forKey: Self.nieMerken)
+        autoAnmeldungVersucht = false
+        objectWillChange.send()
+        if geladen { posteingang() } else { ladeStart() }
+    }
+
     func anmeldungVergessen() {
         Keychain.entfernen(Self.schluesselBenutzer)
         Keychain.entfernen(Self.schluesselPasswort)
@@ -580,14 +596,6 @@ struct MailView: View {
                 ToolbarItemGroup {
                     Button { browser.posteingang() } label: { Label("Posteingang", systemImage: "tray") }
                     Button { browser.webView.reload() } label: { Label("Neu laden", systemImage: "arrow.clockwise") }
-                    if browser.gespeicherteAnmeldung {
-                        Menu {
-                            Button("Gespeicherte Anmeldung löschen", systemImage: "key.slash", role: .destructive) {
-                                browser.anmeldungVergessen()
-                            }
-                        } label: { Label("Anmeldung", systemImage: "key") }
-                        .help("Anmeldedaten der Dienstmail im Schlüsselbund dieses Geräts")
-                    }
                 }
             }
     }

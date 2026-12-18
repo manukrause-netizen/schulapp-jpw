@@ -4,6 +4,7 @@ import SwiftUI
 struct SchulAppV2App: App {
     @StateObject private var store = SyncStore()
     @StateObject private var abo = KalenderAbo()
+    @AppStorage(Stil.schluessel) private var stil: Stil = .fokus
     @Environment(\.scenePhase) private var phase
 
     init() {
@@ -25,6 +26,11 @@ struct SchulAppV2App: App {
             .mitStartBild()
             .mitAppSperre()
             .schriftgroesse()
+            .mitStil(stil)
+            #if os(macOS)
+            // Formulare am Mac wie am iPad: gruppierte Abschnitte mit Zeilen und Pfeilen (Wunsch Manu).
+            .formStyle(.grouped)
+            #endif
             .environmentObject(store)
             .environmentObject(abo)
             .task { await store.start() }
@@ -101,6 +107,7 @@ struct RootView: View {
         case heute = "Heute", unterricht = "Unterricht", schueler = "Schüler", noten = "Noten", hausaufgaben = "Hausaufgaben",
              proben = "Probentermine", listen = "Listen", tafel = "Tafel", kalender = "Kalender",
              belehrungen = "Belehrungen", drive = "ByCS-Drive", mail = "Dienstmail", klassen = "Klassen", schule = "Schule", sync = "Sync",
+             austeilen = "Austeilen", korrigieren = "Korrigieren", zeugnisse = "Zeugnisse",
              einstellungen = "Einstellungen"
         var id: String { rawValue }
         var symbol: String {
@@ -121,6 +128,9 @@ struct RootView: View {
             case .schule: return "building.columns"
             case .sync: return "arrow.triangle.2.circlepath.icloud"
             case .einstellungen: return "gearshape"
+            case .austeilen: return "square.and.arrow.up.on.square"
+            case .korrigieren: return "pencil.and.scribble"
+            case .zeugnisse: return "doc.text"
             }
         }
         /// Gedeckte Farbe des Symbols im iPad-Dock.
@@ -138,6 +148,8 @@ struct RootView: View {
             case .belehrungen: return Palette.senf
             case .drive: return Palette.blau
             case .mail: return Palette.himmel
+            case .austeilen, .korrigieren: return Palette.blau
+            case .zeugnisse: return Palette.gruen
             case .klassen, .schule, .sync, .einstellungen: return Palette.grau
             }
         }
@@ -148,15 +160,22 @@ struct RootView: View {
     @EnvironmentObject private var store: SyncStore
     @EnvironmentObject private var abo: KalenderAbo
     @ObservedObject private var mail = MailBrowser.shared
-    @State private var selection: Item? = .heute
+    @State private var selection: Item? = {
+        #if DEBUG
+        // Für Screenshots im Simulator: Startmodul per Startargument „-demo.modul Noten“.
+        if let m = UserDefaults.standard.string(forKey: "demo.modul"), let i = Item(rawValue: m) { return i }
+        #endif
+        return .heute
+    }()
     @State private var anpassen = false
+    @State private var sucheOffen = false
     /// Geführte Ersteinrichtung (nach dem ersten Einrichten oder über Einstellungen → Ersteinrichtung).
     @AppStorage(ErsteinrichtungAssistent.offenKey) private var ersteinrichtung = false
     /// Modulleiste eingeblendet (nur iPad und Mac, über das App-Symbol oben links).
     @State private var leisteOffen = false
     /// Einstellung: Modulleiste immer zeigen (true) oder nur über das App-Symbol einblenden (false).
     @AppStorage(ModulleisteWahl.schluessel) private var leisteImmer = false
-    /// Mac: Modulleiste immer eingeblendet (Wunsch Manu). iPad: nach Einstellung.
+    /// Mac: Leiste immer eingeblendet (Wunsch Manu). iPad: nach Einstellung (Standard flexibel).
     private var leisteFest: Bool {
         #if os(macOS)
         true
@@ -182,13 +201,13 @@ struct RootView: View {
         Group {
             #if os(iOS)
             if sizeClass == .regular {
-                // iPad: schmales Dock statt breiter Seitenleiste – mehr Platz für den Inhalt.
-                dockLayout
+                // iPad: vier Orte in einer schmalen Leiste, Inhalt im Vollbild.
+                ortLayout
             } else {
                 splitView
             }
             #else
-            dockLayout
+            ortLayout
             #endif
         }
         // Dienstmail im Hintergrund laden, damit der Zähler ungelesener Mails stimmt.
@@ -200,16 +219,11 @@ struct RootView: View {
         }
         .sheet(isPresented: $anpassen) {
             let e = store.doc.einstellungen
-            ReihenfolgeAnpassen(titel: "Eigenschaften: Module",
+            ReihenfolgeAnpassen(titel: "Module",
                                 eintraege: Item.module.map { .init(id: $0.rawValue, name: $0.rawValue, symbol: $0.symbol) },
                                 reihenfolge: ReihenfolgeAnpassen.ordnen(Item.module.map(\.rawValue), gespeichert: e.modulReihenfolge),
                                 aus: Set(e.moduleAus ?? []),
-                                zusatz: AnyView(Group {
-                                    #if os(iOS)
-                                    ModulleisteWahl()
-                                    #endif
-                                    SchriftgroesseWahl()
-                                })) { r, a in
+                                zusatz: nil) { r, a in
                 store.aendern { d in
                     d.einstellungen.modulReihenfolge = r
                     d.einstellungen.moduleAus = a
@@ -219,7 +233,45 @@ struct RootView: View {
         }
     }
 
-    /// iPad und Mac: Module im Vollbild. Die Modulleiste schwebt erst ein, wenn man oben links
+    /// iPad und Mac: Leiste mit den vier Orten (Jetzt, Unterricht, Klassen, Schreibtisch), Suche (⌘K) und Eigenschaften.
+    @ViewBuilder private var ortLayout: some View {
+        Group {
+            if leisteFest {
+                HStack(spacing: 0) {
+                    OrtLeiste(selection: $selection, ungelesen: mail.ungelesen ?? 0) { sucheOffen = true }
+                    detail(vollbild: true)
+                }
+            } else {
+                // Flexibel: Inhalt im Vollbild, die Leiste schwebt über das Lehrerpult-Symbol oben links ein.
+                ZStack(alignment: .leading) {
+                    detail(vollbild: true)
+                        .environment(\.modulleisteZeigen) { leisteOffen.toggle() }
+                    if leisteOffen {
+                        Color.black.opacity(0.16)
+                            .ignoresSafeArea()
+                            .contentShape(Rectangle())
+                            .onTapGesture { leisteOffen = false }
+                            .accessibilityLabel("Leiste schließen")
+                            .accessibilityAddTraits(.isButton)
+                            .transition(.opacity)
+                        OrtLeiste(selection: Binding(get: { selection }, set: { selection = $0; leisteOffen = false }),
+                                  ungelesen: mail.ungelesen ?? 0) { leisteOffen = false; sucheOffen = true }
+                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                            .shadow(color: .black.opacity(0.14), radius: 24, x: 4, y: 8)
+                            .padding(.vertical, 10).padding(.leading, 10)
+                            .transition(reduceMotion ? .opacity : .move(edge: .leading).combined(with: .opacity))
+                            .background { Button("") { leisteOffen = false }.keyboardShortcut(.cancelAction).opacity(0) }
+                    }
+                }
+                .animation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.3), value: leisteOffen)
+            }
+        }
+        .environment(\.sucheOeffnen) { sucheOffen = true }
+        .background(Palette.grund.ignoresSafeArea())
+        .sheet(isPresented: $sucheOffen) { SucheBlatt { selection = $0 } }
+    }
+
+    /// Bisheriges Layout: Module im Vollbild. Die Modulleiste schwebt erst ein, wenn man oben links
     /// auf das Lehrerpult-Symbol tippt, und verschwindet nach der Auswahl wieder.
     @ViewBuilder private var dockLayout: some View {
         if leisteFest {
@@ -296,6 +348,8 @@ struct RootView: View {
         [.tafel, .drive, .mail].contains(selection ?? .heute)
     }
 
+    private var ort: Ort? { Ort.von(selection ?? .heute) }
+
     private func detail(vollbild: Bool) -> some View {
         NavigationStack {
             Group {
@@ -303,7 +357,10 @@ struct RootView: View {
             case .heute: HeuteView()
             case .unterricht: UnterrichtView()
             case .schueler: SchuelerModulView()
-            case .noten: NotenModulView()
+            case .noten: if vollbild { NotenVerwaltungView() } else { NotenModulView() }
+            case .zeugnisse: ZeugnisseTeil()
+            case .austeilen: AusteilenView()
+            case .korrigieren: KorrekturView()
             case .listen: ListenView()
             case .tafel: TafelView()
             case .hausaufgaben: HausaufgabenView()
@@ -321,18 +378,29 @@ struct RootView: View {
                                        description: Text("Kommt in einer der nächsten Phasen."))
             }
             }
+            // Inhalt immer oben beginnen: auch leere Bereiche nicht senkrecht mittig (Wunsch Manu).
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .environment(\.modulOeffnen) { selection = $0 }
+            .environment(\.imOrt, vollbild && ort != nil)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if vollbild, let o = ort, o != .jetzt { OrtKopf(ort: o, selection: $selection) }
+            }
             .toolbar {
-                if vollbild && !leisteFest {
-                    // Lehrerpult-Symbol oben links: blendet die Modulleiste ein.
+                if vollbild && !leisteFest && selection != .heute {
+                    // Lehrerpult-Symbol oben links: blendet die Leiste ein (⌘0).
                     ToolbarItem(placement: .navigation) { ModulleisteKnopf() }
                 }
             }
             #if os(iOS)
-            // Großer Titel wie in Apples Apps; Tafel, Drive und Mail behalten die kleine Leiste.
-            .navigationBarTitleDisplayMode(vollbild && !kleineTitelleiste ? .large : (vollbild ? .inline : .automatic))
+            .toolbar {
+                // Im Ort steht der Titel groß im Kopf; die Leiste darüber trägt nur die Knöpfe.
+                if vollbild, let o = ort, o != .jetzt { ToolbarItem(placement: .principal) { Text("") } }
+            }
+            .navigationBarTitleDisplayMode(vollbild && (ort == nil || ort == .jetzt) && !kleineTitelleiste ? .large : (vollbild ? .inline : .automatic))
             #endif
         }
+        // Neuer Ort oder Bereich: geöffnete Unterseiten (z. B. Einstellungen → Dienstmail) schließen.
+        .id(selection)
     }
 }
 
@@ -469,6 +537,12 @@ struct DockKnopf: View {
     @ViewBuilder private var symbolBild: some View {
         if appIcon {
             AppSymbol(groesse: symbolGroesse)
+        } else if Stil.aktuell == .fokus {
+            // Fokus: Liniensymbol ohne Farbfläche, das aktive Modul in der Hauptfarbe.
+            Image(systemName: symbol)
+                .font(.system(size: symbolGroesse * 0.52, weight: aktiv ? .semibold : .regular))
+                .foregroundStyle(aktiv ? Color.accentColor : Color.secondary)
+                .frame(width: symbolGroesse, height: symbolGroesse)
         } else {
             RoundedRectangle(cornerRadius: symbolGroesse / 4, style: .continuous)
                 .fill(farbe)
@@ -522,23 +596,235 @@ struct DockKnopf: View {
 }
 
 /// iPad-Dock: Klassen, Schule, Sync und Eigenschaften unter einem Eintrag.
+/// Einstellungen mit Hierarchie (Wunsch Manu 17.12.): wenige Hauptgruppen, Details auf Unterseiten.
 struct EinstellungenUebersicht: View {
     let eigenschaften: () -> Void
+    @EnvironmentObject private var store: SyncStore
+    @ObservedObject private var mail = MailBrowser.shared
 
     var body: some View {
-        List {
-            NavigationLink { KlassenView() } label: { Label("Klassen", systemImage: "person.3") }
-            NavigationLink { SchulEinstellungenView() } label: { Label("Schule", systemImage: "building.columns") }
-            NavigationLink { SyncEinstellungenView() } label: { Label("Sync", systemImage: "arrow.triangle.2.circlepath.icloud") }
-            Button(action: eigenschaften) { Label("Eigenschaften", systemImage: "slider.horizontal.3") }
-            ErsteinrichtungKnopf()
+        Form {
+            Section("Allgemein") {
+                NavigationLink { SchulEinstellungenView() } label: {
+                    EinstellungZeile("Schule", "Name, Ort und Logo für Ausdrucke", "building.columns", Palette.graublau)
+                }
+                NavigationLink { DarstellungEinstellungen(eigenschaften: eigenschaften) } label: {
+                    EinstellungZeile("Darstellung", "Design, Schriftgröße, Leiste und Module", "paintbrush", Palette.flieder)
+                }
+            }
+            Section("Schule & Unterricht") {
+                NavigationLink { KlassenView() } label: {
+                    EinstellungZeile("Klassen", "Klassen, Schüler und Fächer", "person.3", Palette.salbei)
+                }
+                NavigationLink { UnterrichtEinstellungen() } label: {
+                    EinstellungZeile("Stundenplan", "Stundenplan, Zeiten, Aufsichten, Fächerfarben", "tablecells", Palette.ocker)
+                }
+                NavigationLink { ZeugnisEinstellungen() } label: {
+                    EinstellungZeile("Zeugnisse", "Schule, Unterschriften und Bausteine", "doc.text", Palette.altrosa)
+                }
+            }
+            Section("Konten & Verbindungen") {
+                NavigationLink { DienstmailEinstellungen() } label: {
+                    EinstellungZeile("Dienstmail", mail.gespeicherteAnmeldung ? "Angemeldet als \(mail.gespeicherterBenutzer)" : "Anmeldung hinterlegen",
+                                     "envelope", Palette.blau)
+                }
+                NavigationLink { SyncEinstellungenView() } label: {
+                    EinstellungZeile("ByCS-Drive & Sync", "Abgleich, Schüler-App, Sync-Passwort", "arrow.triangle.2.circlepath.icloud", Palette.petrol)
+                }
+                NavigationLink { KalenderEinstellungen() } label: {
+                    EinstellungZeile("Kalender", "Kalenderabos hinzufügen (z. B. offizieller Schulkalender)", "calendar", Palette.terrakotta)
+                }
+                NavigationLink { DirektlinkEinstellungen() } label: {
+                    EinstellungZeile("Direktlinks", "Links auf der Jetzt-Seite", "arrow.up.forward.app", Palette.indigo)
+                }
+            }
             Section {
-                NavigationLink { ImpressumView() } label: { Label("Impressum & Datenschutz", systemImage: "info.circle") }
+                Button { ErsteinrichtungAssistent.starten(erstesGeraet: true) } label: {
+                    EinstellungZeile("Ersteinrichtung", "Alle Schritte noch einmal durchgehen", "list.bullet.clipboard", Palette.petrol)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                NavigationLink { ImpressumView() } label: {
+                    EinstellungZeile("Impressum & Datenschutz", nil, "info.circle", Palette.grau)
+                }
             } footer: {
                 Text(Copyright.text).frame(maxWidth: .infinity).padding(.top, 24)
             }
         }
+        .formStyle(.grouped)
         .navigationTitle("Einstellungen")
+    }
+}
+
+/// Zeile mit farbigem Symbol, Titel und kurzer Beschreibung.
+struct EinstellungZeile: View {
+    let titel: String
+    let unter: String?
+    let symbol: String
+    let farbe: Color
+    init(_ titel: String, _ unter: String?, _ symbol: String, _ farbe: Color) {
+        self.titel = titel; self.unter = unter; self.symbol = symbol; self.farbe = farbe
+    }
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(farbe))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(titel)
+                if let unter { Text(unter).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+/// Unterseite: Zeile, die ein Blatt öffnet.
+private struct BlattZeile<Ziel: View>: View {
+    let titel: String
+    let symbol: String
+    @ViewBuilder var ziel: () -> Ziel
+    @State private var offen = false
+    var body: some View {
+        Button { offen = true } label: {
+            HStack {
+                Label(titel, systemImage: symbol)
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .sheet(isPresented: $offen) { ziel() }
+    }
+}
+
+struct DarstellungEinstellungen: View {
+    let eigenschaften: () -> Void
+    var body: some View {
+        Form {
+            StilWahl()
+            SchriftgroesseWahl()
+            #if os(iOS)
+            ModulleisteWahl()
+            #endif
+            Section("Module") {
+                Button(action: eigenschaften) { Label("Module anordnen und ausblenden", systemImage: "slider.horizontal.3") }
+            }
+        }
+        .navigationTitle("Darstellung")
+    }
+}
+
+struct UnterrichtEinstellungen: View {
+    var body: some View {
+        Form {
+            Section("Mein Stundenplan") {
+                BlattZeile(titel: "Stundenplan und Pausenaufsichten", symbol: "tablecells") { StundenplanVorlageView() }
+                BlattZeile(titel: "Stunden- und Pausenzeiten", symbol: "clock") { StundenzeitenView() }
+                BlattZeile(titel: "Fächerfarben", symbol: "paintpalette") { FachFarbenView() }
+            }
+            Section("Für die Klasse") {
+                BlattZeile(titel: "Klassenstundenplan fürs Schülerheft", symbol: "person.3.sequence") { KlassenStundenplanView() }
+            }
+        }
+        .navigationTitle("Stundenplan")
+    }
+}
+
+struct ZeugnisEinstellungen: View {
+    var body: some View {
+        Form {
+            Section {
+                BlattZeile(titel: "Schule, Unterschriften und Bausteine", symbol: "doc.text") { ZeugnisVorgabenView().grossesBlatt() }
+            }
+        }
+        .navigationTitle("Zeugnisse")
+    }
+}
+
+struct KalenderEinstellungen: View {
+    var body: some View {
+        Form {
+            Section {
+                BlattZeile(titel: "Abos und Kategorien", symbol: "calendar.badge.plus") { KalenderAboView() }
+            }
+        }
+        .navigationTitle("Kalender")
+    }
+}
+
+struct DirektlinkEinstellungen: View {
+    @EnvironmentObject private var store: SyncStore
+    var body: some View {
+        Form {
+            Section {
+                BlattZeile(titel: "Direktlinks bearbeiten", symbol: "pencil") {
+                    DirektlinksBearbeiten(links: store.doc.einstellungen.direktlinks ?? Direktlink.standard) { neu in
+                        store.aendern { d in
+                            d.einstellungen.direktlinks = neu
+                            d.einstellungen.geaendert = Date()
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Direktlinks")
+    }
+}
+
+/// Dienstmail-Anmeldung hinterlegen. Gespeichert nur im Schlüsselbund dieses Geräts, nicht in der Sync-Datei.
+struct DienstmailEinstellungen: View {
+    @ObservedObject private var mail = MailBrowser.shared
+    @State private var benutzer = ""
+    @State private var passwort = ""
+    @State private var gespeichert = false
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Benutzername oder E-Mail", text: $benutzer)
+                    .textContentType(.username)
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    .keyboardType(.emailAddress)
+                    #endif
+                    .autocorrectionDisabled()
+                SecureField("Passwort", text: $passwort)
+                    .textContentType(.password)
+                Button(mail.gespeicherteAnmeldung ? "Anmeldung ändern" : "Anmeldung speichern", systemImage: "key") {
+                    mail.anmeldungSpeichern(benutzer: benutzer.trimmingCharacters(in: .whitespaces), passwort: passwort)
+                    passwort = ""
+                    gespeichert = true
+                }
+                .disabled(benutzer.trimmingCharacters(in: .whitespaces).isEmpty || passwort.isEmpty)
+                if passwort.isEmpty {
+                    Text("Zum Speichern das Passwort eingeben.").font(.caption).foregroundStyle(.secondary)
+                }
+                if gespeichert {
+                    Label("Gespeichert. Die Dienstmail meldet sich damit an.", systemImage: "checkmark.circle")
+                        .foregroundStyle(Palette.salbei)
+                }
+            } header: {
+                Text("Anmeldung mail.schule.bayern.de")
+            } footer: {
+                Text("Wird nur im Schlüsselbund dieses Geräts gespeichert, nicht im ByCS-Drive.")
+            }
+            if mail.gespeicherteAnmeldung {
+                Section {
+                    Button("Gespeicherte Anmeldung löschen", systemImage: "key.slash", role: .destructive) {
+                        mail.anmeldungVergessen()
+                        benutzer = ""
+                        gespeichert = false
+                    }
+                }
+            }
+        }
+        .navigationTitle("Dienstmail")
+        .onAppear { benutzer = mail.gespeicherterBenutzer }
     }
 }
 

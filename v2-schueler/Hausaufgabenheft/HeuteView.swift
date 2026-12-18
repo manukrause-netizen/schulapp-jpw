@@ -54,7 +54,7 @@ struct HeuteView: View {
                 .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
             }
         }
-        .background(Color(.systemGroupedBackground))
+        .heftHintergrund()
         .refreshable { await abrufen() }
         .navigationTitle("Übersicht")
         .toolbar(.hidden, for: .navigationBar)
@@ -70,20 +70,26 @@ struct HeuteView: View {
                 kopfText
             }
             Spacer(minLength: 8)
-            // Einstellungen nur als kleiner Knopf, keine eigene Kachel.
-            Button { oeffnen(.mehr) } label: {
-                Image(systemName: "ellipsis")
-                    .font(.title3.weight(.bold))
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(Color(.secondarySystemGroupedBackground)))
+            // iPad: Einstellungen stehen in der Leiste, daher kein Knopf hier (Wunsch Manu).
+            // iPhone (ohne Leiste): kleiner Knopf, sonst kämen Schüler nicht in die Einstellungen.
+            if breite != .regular {
+                Button { oeffnen(.mehr) } label: {
+                    Image(systemName: "gearshape")
+                        .font(.title3.weight(.semibold))
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(HeftStil.aktuell.kachel))
+                }
+                .accessibilityLabel("Einstellungen")
             }
-            .accessibilityLabel("Einstellungen")
         }
     }
 
     private var kopfText: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(begruessung).font(.largeTitle.bold())
+            Text(HeftStil.aktuell.titelGross ? begruessung.uppercased() : begruessung)
+                .font(HeftStil.aktuell.titel).foregroundStyle(HeftStil.aktuell.titelFarbe)
+                .shadow(color: HeftStil.aktuell == .neon ? .black : (HeftStil.aktuell == .anime ? Color(hex: 0x1B1B2F).opacity(0.25) : .clear),
+                        radius: 0, x: HeftStil.aktuell == .fokus ? 0 : 3, y: HeftStil.aktuell == .fokus ? 0 : 3)
             Text([Date().formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "de_DE"))),
                   heft.daten.klasse.map { "Klasse \($0)" }].compactMap { $0 }.joined(separator: " · "))
                 .font(.subheadline).foregroundStyle(.secondary)
@@ -246,7 +252,7 @@ struct Kachel<Inhalt: View>: View {
                     .frame(width: 28, height: 28)
                     .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(farbe)
                         .environment(\.colorScheme, .light))
-                Text(titel).font(.headline)
+                Text(HeftStil.aktuell.titelGross ? titel.uppercased() : titel).font(HeftStil.aktuell.kachelTitel)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 if ziel != nil {
@@ -257,7 +263,7 @@ struct Kachel<Inhalt: View>: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+        .kachelHintergrund(20)
         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .onTapGesture { if let ziel { oeffnen(ziel) } }
         .accessibilityElement(children: .contain)

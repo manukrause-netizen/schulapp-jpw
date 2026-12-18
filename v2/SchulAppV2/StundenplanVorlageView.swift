@@ -92,6 +92,8 @@ struct StundenplanVorlageView: View {
         }
         #if os(macOS)
         .frame(minWidth: 820, idealWidth: 900, minHeight: 620, idealHeight: 700)
+        #else
+        .grossesBlatt()
         #endif
     }
 

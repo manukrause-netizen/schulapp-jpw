@@ -31,6 +31,13 @@ final class AppSperre: ObservableObject {
     /// Auf dem Gerät ist weder Face ID/Touch ID noch ein Code eingerichtet.
     @Published private(set) var ohneGeraeteCode = false
 
+    /// Während der Ersteinrichtung (noch keine Daten) greift die Sperre nicht; dort gibt es einen
+    /// eigenen Schritt, der Gerätecode und Face ID verlangt.
+    @Published private(set) var einrichtungAktiv = false
+
+    /// Die Sperre ist gerade wirksam (Daten verdeckt).
+    var aktivGesperrt: Bool { gesperrt && an && !einrichtungAktiv }
+
     private var hintergrundSeit: Date?
     /// Face ID nur einmal je Rückkehr von selbst anbieten (Abbrechen löst sonst gleich die nächste Abfrage aus).
     private var automatischGefragt = false
@@ -40,11 +47,13 @@ final class AppSperre: ObservableObject {
         UserDefaults.standard.object(forKey: Self.schluesselAn) as? Bool ?? true
     }
     var minuten: Int {
-        UserDefaults.standard.object(forKey: Self.schluesselMinuten) as? Int ?? 5
+        UserDefaults.standard.object(forKey: Self.schluesselMinuten) as? Int ?? 1
     }
 
     private init() {
-        gesperrt = UserDefaults.standard.object(forKey: Self.schluesselAn) as? Bool ?? true
+        // Noch nie eingerichtet (keine Daten): nicht sperren, die Einrichtung prüft Gerätecode und Face ID selbst.
+        gesperrt = (UserDefaults.standard.object(forKey: Self.schluesselAn) as? Bool ?? true)
+            && UserDefaults.standard.data(forKey: "v2.syncOrdner") != nil
         beobachten()
         aktualisieren()
     }
@@ -64,9 +73,20 @@ final class AppSperre: ObservableObject {
         guard gesperrt, !pruefeGerade else { return }
         let ctx = LAContext()
         var fehler: NSError?
+        ohneGeraeteCode = false
         guard ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &fehler) else {
-            ohneGeraeteCode = true
-            meldung = "Auf diesem Gerät ist kein Code eingerichtet. Für den Schutz der Schülerdaten bitte in den Systemeinstellungen einen Code festlegen."
+            let code = fehler.flatMap { LAError.Code(rawValue: $0.code) }
+            if code == .passcodeNotSet {
+                // Ohne Geräte-Code bleibt die App gesperrt (Wunsch Manu): Daten nie ungeschützt zeigen.
+                ohneGeraeteCode = true
+                #if os(iOS)
+                meldung = "Lehrerpult braucht einen Gerätecode und Face ID, um die Schülerdaten zu schützen. Bitte unter Einstellungen → Face ID & Code einen Code festlegen und Face ID einrichten, dann hier auf „Entsperren“ tippen."
+                #else
+                meldung = "Lehrerpult braucht ein Anmeldepasswort (und am besten Touch ID), um die Schülerdaten zu schützen. Bitte in den Systemeinstellungen einrichten, dann hier auf „Entsperren“ klicken."
+                #endif
+            } else {
+                meldung = "Entsperren gerade nicht möglich (\(fehler?.localizedDescription ?? "unbekannter Fehler"), Code \(fehler?.code ?? 0)). Bitte noch einmal versuchen."
+            }
             return
         }
         pruefeGerade = true
@@ -85,11 +105,45 @@ final class AppSperre: ObservableObject {
         }
     }
 
-    /// Nur wenn das Gerät keinen Code hat: ohne Sperre öffnen (sonst käme man nicht mehr an die Daten).
-    func ohneCodeOeffnen() {
-        guard ohneGeraeteCode else { return }
-        gesperrt = false
+    // MARK: Ersteinrichtung
+
+    /// Nur bei der allerersten Einrichtung (noch nie eingerichtet, also keine Daten) ruht die Sperre.
+    /// Bei „Neu einrichten“ auf einem eingerichteten Gerät bleibt sie wirksam.
+    func setzeEinrichtung(_ aktiv: Bool) {
+        einrichtungAktiv = aktiv && UserDefaults.standard.data(forKey: "v2.syncOrdner") == nil
         aktualisieren()
+    }
+
+    /// Schritt „Gerätecode und Face ID“ der Einrichtung: prüft, ob ein Code eingerichtet ist,
+    /// und lässt Face ID / Code einmal bestätigen. Bei Erfolg ist die App danach entsperrt.
+    func geraetPruefen() async -> (ok: Bool, meldung: String?) {
+        let ctx = LAContext()
+        var fehler: NSError?
+        guard ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &fehler) else {
+            if fehler.flatMap({ LAError.Code(rawValue: $0.code) }) == .passcodeNotSet {
+                #if os(iOS)
+                return (false, "Auf diesem iPad ist noch kein Gerätecode eingerichtet.")
+                #else
+                return (false, "Auf diesem Mac ist noch kein Anmeldepasswort eingerichtet.")
+                #endif
+            }
+            return (false, "Prüfen gerade nicht möglich (\(fehler?.localizedDescription ?? "unbekannter Fehler"), Code \(fehler?.code ?? 0)).")
+        }
+        do {
+            guard try await ctx.evaluatePolicy(.deviceOwnerAuthentication,
+                                               localizedReason: "Gerätecode und Face ID für Lehrerpult bestätigen") else {
+                return (false, nil)
+            }
+        } catch let e as LAError where e.code == .userCancel || e.code == .appCancel || e.code == .systemCancel {
+            return (false, nil)
+        } catch {
+            return (false, "Bestätigen fehlgeschlagen. Bitte noch einmal versuchen.")
+        }
+        // Gerade bestätigt: nach der Einrichtung nicht gleich noch einmal fragen.
+        gesperrt = false
+        meldung = nil
+        aktualisieren()
+        return (true, nil)
     }
 
     /// Sperre ein- oder ausschalten. Ausschalten verlangt Face ID / Code.
@@ -97,10 +151,10 @@ final class AppSperre: ObservableObject {
         if !neu {
             let ctx = LAContext()
             var fehler: NSError?
-            if ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &fehler) {
-                guard (try? await ctx.evaluatePolicy(.deviceOwnerAuthentication,
-                                                     localizedReason: "App-Sperre ausschalten")) == true else { return false }
-            }
+            // Ohne Geräte-Code lässt sich die Sperre nicht ausschalten (sonst wären die Daten ungeschützt).
+            guard ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &fehler),
+                  (try? await ctx.evaluatePolicy(.deviceOwnerAuthentication,
+                                                 localizedReason: "App-Sperre ausschalten")) == true else { return false }
         }
         UserDefaults.standard.set(neu, forKey: Self.schluesselAn)
         if !neu { gesperrt = false; aktualisieren() }
@@ -115,19 +169,40 @@ final class AppSperre: ObservableObject {
 
     // MARK: Ereignisse
 
+    #if os(iOS)
+    /// Hält die App nach dem Wechsel in den Hintergrund noch kurz wach, damit sie das Sperren des iPads
+    /// mitbekommt (eine ruhende App erhält diese Meldung nicht) und sich dann sofort selbst sperrt.
+    private var wachHalten: UIBackgroundTaskIdentifier = .invalid
+
+    private func wachHaltenBeenden() {
+        guard wachHalten != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(wachHalten)
+        wachHalten = .invalid
+    }
+    #endif
+
     private func inDenHintergrund() {
+        #if os(iOS)
+        wachHaltenBeenden()
+        wachHalten = UIApplication.shared.beginBackgroundTask(withName: "AppSperre") { [weak self] in
+            MainActor.assumeIsolated { self?.wachHaltenBeenden() }
+        }
+        #endif
         hintergrundSeit = Date()
         automatischGefragt = false
         if an && minuten == 0 { sperren() }
     }
 
     private func automatischEntsperren() {
-        guard gesperrt && an && !automatischGefragt else { return }
+        guard aktivGesperrt && !automatischGefragt else { return }
         automatischGefragt = true
         entsperren()
     }
 
     private func zurueck() {
+        #if os(iOS)
+        wachHaltenBeenden()
+        #endif
         if let seit = hintergrundSeit, Date().timeIntervalSince(seit) >= Double(minuten * 60) { sperren() }
         hintergrundSeit = nil
     }
@@ -148,7 +223,10 @@ final class AppSperre: ObservableObject {
         }
         wenn(UIApplication.didEnterBackgroundNotification) { $0.inDenHintergrund() }
         wenn(UIApplication.willEnterForegroundNotification) { $0.zurueck() }
-        wenn(UIApplication.protectedDataWillBecomeUnavailableNotification) { $0.sperren() }
+        wenn(UIApplication.protectedDataWillBecomeUnavailableNotification) { s in
+            s.sperren()
+            s.wachHaltenBeenden()
+        }
         wenn(UIScene.didActivateNotification) { $0.aktualisieren() }
         #else
         wenn(NSApplication.didResignActiveNotification) { $0.inDenHintergrund() }
@@ -161,6 +239,10 @@ final class AppSperre: ObservableObject {
         wenn(NSWorkspace.screensDidSleepNotification, ws) { $0.sperren() }
         wenn(NSWorkspace.sessionDidResignActiveNotification, ws) { $0.sperren() }
         wenn(Notification.Name("com.apple.screenIsLocked"), DistributedNotificationCenter.default()) { $0.sperren() }
+        // Blätter und Fenster, die während der Sperre neu aufgehen (z. B. Ersteinrichtung), gleich mit ausblenden.
+        for n in [NSWindow.willBeginSheetNotification, NSWindow.didBecomeKeyNotification, NSWindow.didBecomeMainNotification] {
+            wenn(n) { s in DispatchQueue.main.async { MainActor.assumeIsolated { s.aktualisieren() } } }
+        }
         #endif
     }
 
@@ -171,7 +253,7 @@ final class AppSperre: ObservableObject {
 
     /// Zeigt bzw. entfernt das Sperrfenster über allen Fenstern der App.
     func aktualisieren() {
-        let zeigen = (gesperrt && an) || verdeckt
+        let zeigen = aktivGesperrt || verdeckt
         if !zeigen {
             fenster.forEach { $0.isHidden = true }
             fenster = []
@@ -195,7 +277,7 @@ final class AppSperre: ObservableObject {
     func aktualisieren() {
         // Beim App-Start gibt es NSApp noch nicht (Aufruf aus init): dann nichts auszublenden.
         guard let app = NSApp else { return }
-        if gesperrt && an {
+        if aktivGesperrt {
             for w in app.windows where w.isVisible && (w.isSheet || w is NSPanel) && w.alphaValue > 0 {
                 w.alphaValue = 0
                 w.ignoresMouseEvents = true
@@ -218,7 +300,7 @@ struct SperrAnsicht: View {
             Color(white: 0.97).ignoresSafeArea()
             VStack(spacing: 22) {
                 AppSymbol(groesse: 120)
-                if sperre.gesperrt && sperre.an {
+                if sperre.aktivGesperrt {
                     Text("Lehrerpult ist gesperrt")
                         .font(.title2.weight(.semibold))
                         .foregroundStyle(.primary)
@@ -238,10 +320,6 @@ struct SperrAnsicht: View {
                             .multilineTextAlignment(.center)
                             .frame(maxWidth: 420)
                     }
-                    if sperre.ohneGeraeteCode {
-                        Button("Ohne Sperre öffnen") { sperre.ohneCodeOeffnen() }
-                            .buttonStyle(.bordered)
-                    }
                 }
             }
             .padding(30)
@@ -257,7 +335,7 @@ struct AppSperreModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         #if os(macOS)
-        let zu = sperre.gesperrt && sperre.an
+        let zu = sperre.aktivGesperrt
         ZStack {
             content
                 .accessibilityHidden(zu)

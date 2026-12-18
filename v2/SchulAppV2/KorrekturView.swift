@@ -23,8 +23,10 @@ struct KorrekturView: View {
         spaces.filter { $0.klasse == klasse }.sorted { $0.schueler.localizedStandardCompare($1.schueler) == .orderedAscending }
     }
 
+    @Environment(\.imOrt) private var imOrt
+
     var body: some View {
-        NavigationStack {
+        NavHuelle {
             Group {
                 if gestartet, let datei {
                     KorrekturSitzung(schueler: schueler, datei: datei, klasse: klasse,
@@ -33,14 +35,17 @@ struct KorrekturView: View {
                     auswahl
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .navigationTitle(gestartet ? (datei.map { ($0 as NSString).lastPathComponent } ?? "Korrigieren") : "Korrigieren")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(gestartet ? "Andere Datei" : "Schließen") {
-                        if gestartet { gestartet = false } else { dismiss() }
+                if gestartet || !imOrt {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(gestartet ? "Andere Datei" : "Schließen") {
+                            if gestartet { gestartet = false } else { dismiss() }
+                        }
                     }
                 }
-                if gestartet {
+                if gestartet && !imOrt {
                     ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
                 }
             }
@@ -260,8 +265,11 @@ struct KorrekturSitzung: View {
                 werkzeugleiste
                 Divider()
                 arbeit
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        // Leiste immer oben, auch solange die Arbeit noch lädt (Wunsch Manu).
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .task { await statusPruefen(); await laden() }
         .onKeyPress(.rightArrow) { Task { await wechseln(+1) }; return .handled }
         .onKeyPress(.leftArrow) { Task { await wechseln(-1) }; return .handled }
@@ -405,6 +413,8 @@ struct KorrekturSitzung: View {
                         }
                     }
                     .ignoresSafeArea(edges: .bottom)
+            } else {
+                ProgressView("Arbeit wird geladen …").frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             #else
             VStack(spacing: 0) {

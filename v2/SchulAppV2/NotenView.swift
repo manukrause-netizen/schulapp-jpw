@@ -322,6 +322,7 @@ struct CSVDatei: FileDocument {
 struct NotenVerwaltungView: View {
     @EnvironmentObject private var store: SyncStore
     @AppStorage("v2.notenKlasse") private var klasseID = ""
+    @Environment(\.imOrt) private var imOrt
     @AppStorage("v2.notenFach") private var fachWahl = ""
     @State private var bearbeiten: Leistungsnachweis?
     @State private var istNeu = false
@@ -371,7 +372,7 @@ struct NotenVerwaltungView: View {
             .sheet(item: $info) { s in
                 SchuelerNotenView(klasse: k, schueler: s, fach: f.isEmpty || f == Self.uebersicht ? nil : f)
             }
-            .quickLookPreview($vorschau)
+            .pdfVorschau($vorschau)
             .fileExporter(isPresented: $csvExport, document: csv, contentType: .commaSeparatedText,
                           defaultFilename: "Notenliste \(k.name) \(f)") { _ in }
             .alert("ByCS-Drive", isPresented: Binding(get: { byCSMeldung != nil }, set: { if !$0 { byCSMeldung = nil } })) {
@@ -389,11 +390,13 @@ struct NotenVerwaltungView: View {
         return HStack(alignment: .center, spacing: 12) {
             // Bricht bei wenig Platz um (iPad hochkant), statt dass Auswahl und Knopf übereinander laufen.
             FlussLayout(abstand: 12) {
-                Picker("Klasse", selection: Binding(get: { k.id.uuidString },
-                                                    set: { klasseID = $0; fachWahl = "" })) {
-                    ForEach(klassen) { Text($0.name).tag($0.id.uuidString) }
+                if !imOrt {
+                    Picker("Klasse", selection: Binding(get: { k.id.uuidString },
+                                                        set: { klasseID = $0; fachWahl = "" })) {
+                        ForEach(klassen) { Text($0.name).tag($0.id.uuidString) }
+                    }
+                    .dropDown(k.name, titel: "Klasse")
                 }
-                .pickerStyle(.menu).fixedSize()
                 Picker("Fach", selection: Binding(get: { f }, set: { fachWahl = $0 })) {
                     if f.isEmpty { Text("Bitte wählen").tag("") }
                     Text(Self.uebersicht).tag(Self.uebersicht)
@@ -404,7 +407,7 @@ struct NotenVerwaltungView: View {
                         ForEach(Faecher.mitNoten.filter { !unterrichtet.contains($0) }, id: \.self) { Text($0).tag($0) }
                     }
                 }
-                .pickerStyle(.menu).fixedSize()
+                .dropDown(f, titel: "Fach")
             }
             Spacer(minLength: 8)
             // Aktionen rechts, nur als Symbole: „+“ (neuer Leistungsnachweis) links von „…“ (Mehr).
@@ -602,8 +605,7 @@ struct NotenVerwaltungView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            ErklaerLeiste(text: u.faecher.isEmpty ? "In dieser Klasse gibt es noch keine Noten."
-                          : "Gewichtete Schnitte je Fach. „Ø alle“ ist das Mittel der Fachschnitte. Fach antippen öffnet die Notenliste.")
+            if u.faecher.isEmpty { ErklaerLeiste(text: "In dieser Klasse gibt es noch keine Noten.") }
         }
     }
 
@@ -616,9 +618,6 @@ struct NotenVerwaltungView: View {
                         .font(.callout).foregroundStyle(.secondary).frame(maxWidth: 420, alignment: .leading)
                 }
             }
-        }
-        .safeAreaInset(edge: .bottom) {
-            ErklaerLeiste(text: "Gewichtung steht im Spaltenkopf (×2 = 2-fach) und wird beim Eintragen festgelegt. Standard: Probe \(t.probe)-fach, Kurzprobe und Mündlich 1-fach, Sonstiges 0,5-fach. Spaltenkopf antippen zum Bearbeiten, Notenspiegel und Löschen.")
         }
     }
 
@@ -793,7 +792,7 @@ struct NachweisBearbeiten: View {
                     }
                 }
             }
-            .quickLookPreview($vorschau)
+            .pdfVorschau($vorschau)
             .confirmationDialog("Leistungsnachweis mit allen Noten löschen?", isPresented: $loeschenFragen, titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) { store.loesche(nachweis: nw); dismiss() }
             }
@@ -805,6 +804,8 @@ struct NachweisBearbeiten: View {
         }
         #if os(macOS)
         .frame(minWidth: 620, idealWidth: 680, minHeight: 560, idealHeight: 720)
+        #else
+        .grossesBlatt()
         #endif
     }
 }
@@ -1188,6 +1189,14 @@ struct ListenTrenner: View {
 /// Grauer Grund wie bei gruppierten Listen (Schülerliste der Zeugniserstellung).
 struct NotenGrund: View {
     var body: some View {
+        if Stil.aktuell != .pult {
+            Palette.grund.ignoresSafeArea()
+        } else {
+            systemGrund
+        }
+    }
+
+    @ViewBuilder private var systemGrund: some View {
         #if os(iOS)
         Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
         #else

@@ -325,21 +325,40 @@ extension View {
     /// damit sie sich nicht mit Titel und Knöpfen überlagert.
     /// `titel`: am iPad als großer Titel direkt über dem Segment (die Navigationsleiste zeigt dann keinen eigenen Titel,
     /// sonst bliebe über dem Segment eine leere Fläche).
-    @ViewBuilder func bereichsWahl<P: View>(titel: String? = nil, @ViewBuilder _ picker: () -> P) -> some View {
+    func bereichsWahl<P: View>(titel: String? = nil, @ViewBuilder _ picker: () -> P) -> some View {
+        modifier(BereichsWahl(titel: titel, picker: picker()))
+    }
+}
+
+/// Auswahl der Bereiche eines Moduls oben. Im Ort (neue Struktur) steht der Titel schon im Kopf.
+private struct BereichsWahl<P: View>: ViewModifier {
+    let titel: String?
+    let picker: P
+    @Environment(\.imOrt) private var imOrt
+
+    func body(content: Content) -> some View {
         #if os(macOS)
-        self.toolbar { ToolbarItem(placement: .principal) { picker().fixedSize() } }
+        if imOrt {
+            content.safeAreaInset(edge: .top, spacing: 0) {
+                picker.fixedSize()
+                    .padding(.horizontal, 20).padding(.bottom, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else {
+            content.toolbar { ToolbarItem(placement: .principal) { picker.fixedSize() } }
+        }
         #else
-        self
+        content
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { if titel != nil { ToolbarItem(placement: .principal) { Text("") } } }
+            .toolbar { if titel != nil && !imOrt { ToolbarItem(placement: .principal) { Text("") } } }
             .safeAreaInset(edge: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 10) {
-                    if let titel { Text(titel).font(.largeTitle.bold()) }
-                    picker().frame(maxWidth: 520)
+                    if let titel, !imOrt { Text(titel).font(Stil.aktuell.titel()) }
+                    picker.frame(maxWidth: 520)
                 }
-                .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 10)
+                .padding(.horizontal, 20).padding(.top, imOrt ? 0 : 4).padding(.bottom, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.background)
+                .background(imOrt ? AnyShapeStyle(Palette.grund) : AnyShapeStyle(.background))
             }
         #endif
     }
@@ -390,5 +409,65 @@ struct ListeMitDetail<Liste: View, Detail: View>: View {
                 }
             }
         }
+    }
+}
+
+/// Einheitliches Auswahlmenü (Wunsch Manu): Wert fett in einer hellen Kapsel mit Pfeil nach unten.
+/// Statt `.pickerStyle(.menu)` an frei stehenden Pickern (nicht in Formularen) verwenden:
+/// `Picker(…) { … }.dropDown(wertText)`. `titel` steht klein davor (z. B. „Fach“).
+struct DropDown<P: View>: View {
+    let picker: P
+    let wert: String
+    var titel: String? = nil
+
+    var body: some View {
+        Menu {
+            picker.pickerStyle(.inline).labelsHidden()
+        } label: {
+            HStack(spacing: 6) {
+                if let titel {
+                    Text(titel).foregroundStyle(.secondary)
+                }
+                Text(wert.isEmpty ? "Bitte wählen" : wert)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Color.accentColor)
+            }
+            .font(.subheadline)
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(Palette.kachel, in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08)))
+            .contentShape(Capsule())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityValue(wert)
+    }
+}
+
+extension View {
+    /// Siehe `DropDown`. Nur an einem Picker ohne eigenen `.pickerStyle` verwenden.
+    func dropDown(_ wert: String, titel: String? = nil) -> some View {
+        DropDown(picker: self, wert: wert, titel: titel)
+    }
+}
+
+
+extension View {
+    /// iPad: Blatt mit viel Inhalt (Raster, Tabellen) groß statt als kleines Formular öffnen (Wunsch Manu).
+    @ViewBuilder func grossesBlatt() -> some View {
+        #if os(iOS)
+        if #available(iOS 18.0, *) {
+            self.presentationSizing(.page)
+        } else {
+            self.presentationDetents([.large])
+        }
+        #else
+        self
+        #endif
     }
 }

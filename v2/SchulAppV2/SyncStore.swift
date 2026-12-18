@@ -46,11 +46,22 @@ final class SyncStore: ObservableObject {
     private var key: SyncCrypto.Key?
     private var ordner: URL?
     private var geplant: Task<Void, Never>?
+    /// Beispieldaten aktiv: nichts speichern, nichts abgleichen.
+    private var demo = false
 
     // MARK: Start
 
     func start() async {
         guard zustand == .startet else { return }
+        #if DEBUG
+        // Nur Simulator/Debug: erfundene Beispieldaten für Screenshots (Startargument „-demo YES“), kein Abgleich.
+        if UserDefaults.standard.bool(forKey: "demo") {
+            demo = true
+            doc = Demo.dokument()
+            zustand = .bereit
+            return
+        }
+        #endif
         Keychain.entfernen("webdav")   // Eintrag aus dem ersten WebDAV-Test entfernen
         passwort = Keychain.get(Self.passwortKey)
         guard !passwort.isEmpty, let url = Self.ordnerAusLesezeichen() else {
@@ -101,11 +112,17 @@ final class SyncStore: ObservableObject {
             throw NSError(domain: "SchulApp", code: 1, userInfo: [NSLocalizedDescriptionKey: fehler])
         }
         UserDefaults.standard.set(lesezeichen, forKey: Self.bookmarkKey)
-        Keychain.set(pw, for: Self.passwortKey)
+        passwortMerken(pw)
         ordnerName = url.lastPathComponent
         zustand = .bereit
         lokalSpeichern()
         alteLoeschvermerkeLeeren()
+    }
+
+    /// Speichert das Sync-Passwort im Schlüsselbund und meldet es, wenn das nicht klappt.
+    private func passwortMerken(_ pw: String) {
+        guard !Keychain.set(pw, for: Self.passwortKey) else { return }
+        syncFehler = "Das Sync-Passwort ließ sich nicht im Schlüsselbund speichern. Nach dem nächsten Start musst du es noch einmal eingeben."
     }
 
     /// Mindestlänge für neue Sync-Passwörter (die Datei liegt im ByCS-Drive und könnte offline angegriffen werden).
@@ -156,7 +173,7 @@ final class SyncStore: ObservableObject {
         }
         passwort = pw
         key = neuerKey
-        Keychain.set(pw, for: Self.passwortKey)
+        passwortMerken(pw)
         lokalSpeichern()
         letzterSync = Date()
     }
@@ -204,6 +221,7 @@ final class SyncStore: ObservableObject {
     // MARK: Abgleich
 
     func sync() async {
+        if demo { return }
         guard let ordner, !passwort.isEmpty, !syncLaeuft else { return }
         syncLaeuft = true
         defer { syncLaeuft = false }
@@ -373,6 +391,7 @@ final class SyncStore: ObservableObject {
     }
 
     private func lokalSpeichern() {
+        if demo { return }
         guard let key, let plain = try? SyncDocument.encoder().encode(doc),
               let enc = try? SyncCrypto.encrypt(plain, with: key) else { return }
         #if os(iOS)

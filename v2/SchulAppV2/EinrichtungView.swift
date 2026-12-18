@@ -13,13 +13,18 @@ struct EinrichtungView: View {
     static var mindestlaenge: Int { SyncStore.passwortMindestlaenge }
 
     enum Schritt: Int, CaseIterable {
-        case willkommen, datenschutz, ordner, passwort
+        case willkommen, datenschutz, ordner, passwort, geraet
         var titel: String {
             switch self {
             case .willkommen: return "Was du brauchst"
             case .datenschutz: return "Datenschutz und Sicherheit"
             case .ordner: return "Ordner im ByCS-Drive"
             case .passwort: return "Sync-Passwort"
+            #if os(iOS)
+            case .geraet: return "Gerätecode und Face ID"
+            #else
+            case .geraet: return "Anmeldepasswort und Touch ID"
+            #endif
             }
         }
     }
@@ -40,6 +45,10 @@ struct EinrichtungView: View {
     @State private var laeuft = false
     @State private var fehler: String?
     @State private var impressum = false
+    /// Schritt Gerätecode: Code vorhanden und Face ID / Code einmal bestätigt.
+    @State private var geraetOK = false
+    @State private var geraetPruefe = false
+    @State private var geraetMeldung: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var passwortOK: Bool {
@@ -56,7 +65,8 @@ struct EinrichtungView: View {
         case .willkommen: return true
         case .datenschutz: return gelesen
         case .ordner: return ordnerOK
-        case .passwort: return ordnerOK && passwortOK && !laeuft
+        case .passwort: return ordnerOK && passwortOK
+        case .geraet: return ordnerOK && passwortOK && geraetOK && !laeuft
         }
     }
 
@@ -70,6 +80,7 @@ struct EinrichtungView: View {
                     case .datenschutz: datenschutz
                     case .ordner: ordnerSchritt
                     case .passwort: passwortSchritt
+                    case .geraet: geraetSchritt
                     }
                 }
                 .frame(maxWidth: 680, alignment: .leading)
@@ -93,6 +104,9 @@ struct EinrichtungView: View {
                 pruefe = false
             }
         }
+        // Erste Einrichtung: Sperre ruht (noch keine Daten); der Schritt Gerätecode ersetzt sie.
+        .onAppear { AppSperre.shared.setzeEinrichtung(true) }
+        .onDisappear { AppSperre.shared.setzeEinrichtung(false) }
         .sheet(isPresented: $impressum) {
             NavigationStack {
                 ImpressumView()
@@ -133,7 +147,7 @@ struct EinrichtungView: View {
 
     private var fuss: some View {
         VStack(spacing: 8) {
-            if let fehler, schritt == .passwort {
+            if let fehler, schritt == .passwort || schritt == .geraet {
                 Label(fehler, systemImage: "exclamationmark.triangle")
                     .font(.callout).foregroundStyle(Palette.terrakotta)
                     .frame(maxWidth: 680, alignment: .leading)
@@ -150,8 +164,8 @@ struct EinrichtungView: View {
                 Button { weiter() } label: {
                     HStack(spacing: 8) {
                         if laeuft { ProgressView().controlSize(.small) }
-                        Text(schritt == .passwort ? "Einrichten" : (schritt == .willkommen ? "Los geht’s" : "Weiter"))
-                        if schritt != .passwort { Image(systemName: "chevron.right") }
+                        Text(schritt == .geraet ? "Einrichten" : (schritt == .willkommen ? "Los geht’s" : "Weiter"))
+                        if schritt != .geraet { Image(systemName: "chevron.right") }
                     }
                     .frame(minWidth: 140)
                 }
@@ -175,7 +189,7 @@ struct EinrichtungView: View {
 
     private func weiter() {
         if schritt == .datenschutz { UserDefaults.standard.set(true, forKey: Self.hinweiseKey) }
-        if schritt == .passwort {
+        if schritt == .geraet {
             Task { await einrichten() }
         } else if let s = Schritt(rawValue: schritt.rawValue + 1) {
             schritt = s
@@ -383,6 +397,59 @@ struct EinrichtungView: View {
             }
         } catch {
             fehler = error.localizedDescription
+            // Meist ein falsches Sync-Passwort: zurück zu diesem Schritt.
+            schritt = .passwort
+        }
+    }
+
+    // MARK: Schritt 5 – Gerätecode und Face ID
+
+    private var geraetSchritt: some View {
+        Group {
+            #if os(iOS)
+            Text("Lehrerpult enthält sensible Schülerdaten. Deshalb lässt sich die App nur mit Gerätecode und Face ID öffnen. Ohne Gerätecode kommt niemand an die Daten, auch du nicht.")
+                .foregroundStyle(.secondary)
+            InfoKarte(symbol: "faceid", farbe: Palette.petrol, titel: "So richtest du es ein") {
+                Punkt("Einstellungen → Face ID & Code → Code aktivieren (am besten 6 Ziffern oder mehr).")
+                Punkt("Danach dort Face ID einrichten.")
+                Punkt("Zurück zu Lehrerpult und unten auf „Prüfen“ tippen.")
+            }
+            #else
+            Text("Lehrerpult enthält sensible Schülerdaten. Deshalb lässt sich die App nur nach Anmeldung mit Touch ID oder deinem Mac-Passwort öffnen.")
+                .foregroundStyle(.secondary)
+            InfoKarte(symbol: "touchid", farbe: Palette.petrol, titel: "So richtest du es ein") {
+                Punkt("Systemeinstellungen → Touch ID & Passwort: Anmeldepasswort festlegen und Touch ID einrichten.")
+                Punkt("Zurück zu Lehrerpult und unten auf „Prüfen“ klicken.")
+            }
+            #endif
+
+            HStack(spacing: 12) {
+                Button {
+                    geraetPruefe = true
+                    geraetMeldung = nil
+                    Task {
+                        let r = await AppSperre.shared.geraetPruefen()
+                        geraetOK = r.ok
+                        geraetMeldung = r.meldung
+                        geraetPruefe = false
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        if geraetPruefe { ProgressView().controlSize(.small) }
+                        Label(geraetOK ? "Bestätigt" : "Prüfen", systemImage: geraetOK ? "checkmark.circle.fill" : "lock.shield")
+                    }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .disabled(geraetPruefe || geraetOK)
+                if geraetOK {
+                    Text("Alles bereit. Jetzt „Einrichten“ wählen.").font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            if let m = geraetMeldung {
+                Label(m, systemImage: "exclamationmark.triangle")
+                    .font(.callout).foregroundStyle(Palette.terrakotta)
+            }
         }
     }
 }

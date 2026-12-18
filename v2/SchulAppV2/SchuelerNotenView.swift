@@ -60,12 +60,14 @@ struct SchuelerNotenView: View {
             .sheet(isPresented: $einzel) {
                 if let fach { EinzelnotenView(klasse: klasse.id, fach: fach, schueler: schueler) }
             }
-            .quickLookPreview($vorschau)
+            .pdfVorschau($vorschau)
             .fileExporter(isPresented: $csvExport, document: csv, contentType: .commaSeparatedText,
                           defaultFilename: "Noten \(schueler.nachname) \(schueler.vorname)") { _ in }
         }
         #if os(macOS)
         .frame(minWidth: 640, minHeight: 620)
+        #else
+        .grossesBlatt()
         #endif
     }
 
