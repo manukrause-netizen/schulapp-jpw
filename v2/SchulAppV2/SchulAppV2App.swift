@@ -136,9 +136,12 @@ struct RootView: View {
     }
 
     @EnvironmentObject private var store: SyncStore
+    @EnvironmentObject private var abo: KalenderAbo
     @ObservedObject private var mail = MailBrowser.shared
     @State private var selection: Item? = .heute
     @State private var anpassen = false
+    /// Geführte Ersteinrichtung (nach dem ersten Einrichten oder über Einstellungen → Ersteinrichtung).
+    @AppStorage(ErsteinrichtungAssistent.offenKey) private var ersteinrichtung = false
     /// Modulleiste eingeblendet (nur iPad und Mac, über das App-Symbol oben links).
     @State private var leisteOffen = false
     /// Einstellung: Modulleiste immer zeigen (true) oder nur über das App-Symbol einblenden (false).
@@ -180,6 +183,11 @@ struct RootView: View {
         }
         // Dienstmail im Hintergrund laden, damit der Zähler ungelesener Mails stimmt.
         .task { if module.contains(.mail) { mail.ladeStart() } }
+        .sheet(isPresented: $ersteinrichtung) {
+            ErsteinrichtungAssistent()
+                .environmentObject(store)
+                .environmentObject(abo)
+        }
         .sheet(isPresented: $anpassen) {
             let e = store.doc.einstellungen
             ReihenfolgeAnpassen(titel: "Eigenschaften: Module",
@@ -256,6 +264,7 @@ struct RootView: View {
                     ForEach(Item.einstellungsEintraege) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
                     Button { anpassen = true } label: { Label("Eigenschaften", systemImage: "slider.horizontal.3") }
                         .buttonStyle(.plain)
+                    ErsteinrichtungKnopf().buttonStyle(.plain)
                 }
             }
             .navigationTitle("Lehrerpult")
@@ -512,6 +521,7 @@ struct EinstellungenUebersicht: View {
             NavigationLink { SchulEinstellungenView() } label: { Label("Schule", systemImage: "building.columns") }
             NavigationLink { SyncEinstellungenView() } label: { Label("Sync", systemImage: "arrow.triangle.2.circlepath.icloud") }
             Button(action: eigenschaften) { Label("Eigenschaften", systemImage: "slider.horizontal.3") }
+            ErsteinrichtungKnopf()
             Section {
                 NavigationLink { ImpressumView() } label: { Label("Impressum & Datenschutz", systemImage: "info.circle") }
             } footer: {
