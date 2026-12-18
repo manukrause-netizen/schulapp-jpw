@@ -43,6 +43,12 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     private var autoAnmeldungVersucht = false
     private var downloads: [WKDownload: URL] = [:]
     private var nachKlickTask: Task<Void, Never>?
+    /// Sitzungs-Cookies der Dienstmail wurden nach dieser Anmeldung schon verlängert.
+    private var anmeldungGehalten = false
+    /// Nach einer Fehlerseite der Anmeldung einmal selbst neu anfangen (alte Cookies weg).
+    private var neustartNachFehlerVersucht = false
+    /// Einmalig: Anmelde-Cookies früherer Versionen entfernen (siehe `alteCookiesEntfernen`).
+    private static let cookiesBereinigt = "v2.mailCookiesBereinigt1"
 
     override init() {
         let config = WKWebViewConfiguration()
@@ -68,7 +74,16 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     func ladeStart() {
         guard !geladen else { return }
         geladen = true
-        webView.load(URLRequest(url: Self.start))
+        if UserDefaults.standard.bool(forKey: Self.cookiesBereinigt) {
+            webView.load(URLRequest(url: Self.start))
+        } else {
+            // Frühere Versionen haben auch die Cookies der Microsoft-Anmeldeseite (AD FS) auf 7 Tage
+            // verlängert. Veraltete Anmelde-Cookies führen dort zu „Es ist ein Fehler aufgetreten“.
+            alteCookiesEntfernen { [weak self] in
+                UserDefaults.standard.set(true, forKey: Self.cookiesBereinigt)
+                self?.webView.load(URLRequest(url: Self.start))
+            }
+        }
         abrufTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
@@ -78,6 +93,66 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     }
 
     func posteingang() { webView.load(URLRequest(url: Self.start)) }
+
+    /// Anmeldung neu beginnen: alle Cookies der Dienstmail und der Anmeldeseite löschen und neu laden.
+    /// Hilft, wenn die Anmeldeseite nur noch „Es ist ein Fehler aufgetreten“ zeigt.
+    func anmeldungZuruecksetzen() {
+        autoAnmeldungVersucht = false
+        anmeldungGehalten = false
+        let fehlerHost = webView.url?.host?.lowercased()
+        alleCookiesEntfernen(auch: fehlerHost) { [weak self] in
+            guard let self else { return }
+            if self.geladen { self.webView.load(URLRequest(url: Self.start)) } else { self.ladeStart() }
+        }
+    }
+
+    /// Dürfen gespeicherte Zugangsdaten auf dieser Seite eingetragen werden? Nur in Outlook selbst
+    /// oder auf der Anmeldeseite (AD FS, Pfad /adfs/) unter schule.bayern.de, sonst nirgends.
+    static func darfAnmelden(_ url: URL?) -> Bool {
+        guard let url, url.scheme == "https", let h = url.host?.lowercased() else { return false }
+        if h == Self.host { return true }
+        return h.hasSuffix(".schule.bayern.de") && url.path.lowercased().hasPrefix("/adfs/")
+    }
+
+    /// Cookies der Anmeldeseite (AD FS: Namen beginnen mit „MSIS“) gehören der Anmeldeseite.
+    /// Die App verlängert oder verändert sie nie, sonst passt der Anmeldevorgang nicht mehr zusammen.
+    private static func istAnmeldeCookie(_ c: HTTPCookie) -> Bool {
+        c.name.uppercased().hasPrefix("MSIS") || c.domain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".")) != Self.host
+    }
+
+    private func alteCookiesEntfernen(fertig: @escaping () -> Void) {
+        let store = webView.configuration.websiteDataStore.httpCookieStore
+        store.getAllCookies { cookies in
+            let weg = cookies.filter { c in
+                let d = c.domain.lowercased()
+                return d.hasSuffix("schule.bayern.de") && Self.istAnmeldeCookie(c)
+            }
+            Self.loeschen(weg, in: store, fertig: fertig)
+        }
+    }
+
+    private func alleCookiesEntfernen(auch host: String?, fertig: @escaping () -> Void) {
+        let store = webView.configuration.websiteDataStore.httpCookieStore
+        store.getAllCookies { cookies in
+            let weg = cookies.filter { c in
+                let d = c.domain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+                if d.hasSuffix("schule.bayern.de") { return true }
+                if let host, !host.isEmpty { return host == d || host.hasSuffix("." + d) }
+                return false
+            }
+            Self.loeschen(weg, in: store, fertig: fertig)
+        }
+    }
+
+    private static func loeschen(_ cookies: [HTTPCookie], in store: WKHTTPCookieStore, fertig: @escaping () -> Void) {
+        guard !cookies.isEmpty else { fertig(); return }
+        let gruppe = DispatchGroup()
+        for c in cookies {
+            gruppe.enter()
+            store.delete(c) { gruppe.leave() }
+        }
+        gruppe.notify(queue: .main, execute: fertig)
+    }
 
     var gespeicherteAnmeldung: Bool { !Keychain.get(Self.schluesselBenutzer).isEmpty }
 
@@ -92,9 +167,10 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
         _ = Keychain.set(benutzer, for: Self.schluesselBenutzer)
         _ = Keychain.set(passwort, for: Self.schluesselPasswort)
         UserDefaults.standard.removeObject(forKey: Self.nieMerken)
-        autoAnmeldungVersucht = false
         objectWillChange.send()
-        if geladen { posteingang() } else { ladeStart() }
+        // Mit den neuen Daten frisch anmelden: alte Sitzung und Anmelde-Cookies verwerfen.
+        neustartNachFehlerVersucht = false
+        anmeldungZuruecksetzen()
     }
 
     func anmeldungVergessen() {
@@ -117,6 +193,8 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
         case "ok":
             zustand = .angemeldet
             autoAnmeldungVersucht = false
+            neustartNachFehlerVersucht = false
+            anmeldungHalten()
             if let n = (r["ungelesen"] as? NSNumber)?.intValue { ungelesen = n }
             let liste = (r["mails"] as? [[String: Any]]) ?? []
             let iso = ISO8601DateFormatter()
@@ -144,6 +222,7 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     }
 
     private func setzeAbgemeldet() {
+        anmeldungGehalten = false
         zustand = .anmelden
         ungelesen = nil
         neue = []
@@ -157,10 +236,15 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     }
 
     /// Sitzungs-Cookies der Dienstmail verfallen sonst beim Beenden der App: 7 Tage aufheben.
+    /// Nur einmal je Anmeldung, erst wenn Outlook sicher angemeldet ist, und nur die Cookies von
+    /// Outlook selbst. Die Cookies der Anmeldeseite (AD FS) bleiben unberührt: Werden sie während
+    /// des Anmeldens überschrieben, meldet die Anmeldeseite „Es ist ein Fehler aufgetreten“.
     private func anmeldungHalten() {
+        guard !anmeldungGehalten else { return }
+        anmeldungGehalten = true
         let store = webView.configuration.websiteDataStore.httpCookieStore
         store.getAllCookies { cookies in
-            for c in cookies where c.isSessionOnly && c.domain.lowercased().hasSuffix("schule.bayern.de") {
+            for c in cookies where c.isSessionOnly && !Self.istAnmeldeCookie(c) {
                 var p = c.properties ?? [:]
                 p[.expires] = Date().addingTimeInterval(7 * 24 * 3600)
                 p.removeValue(forKey: .discard)
@@ -183,11 +267,12 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         aktualisieren()
+        Task { [weak self] in await self?.fehlerseitePruefen() }
         guard webView.url?.host?.lowercased() == Self.host else { return }
-        if webView.url?.path.lowercased().contains("/owa/auth") == true {
+        let pfad = webView.url?.path.lowercased() ?? ""
+        if pfad.contains("/owa/auth") || pfad.hasPrefix("/adfs") {
             setzeAbgemeldet()
         } else {
-            anmeldungHalten()
             // Outlook braucht nach dem Laden einen Moment, bis die Ordnerliste steht.
             Task { [weak self] in
                 try? await Task.sleep(nanoseconds: 2_500_000_000)
@@ -276,11 +361,17 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
         let origin = message.frameInfo.securityOrigin
-        guard origin.protocol == "https", origin.host.lowercased() == Self.host,
+        guard origin.protocol == "https", message.frameInfo.isMainFrame,
+              Self.darfAnmelden(message.frameInfo.request.url),
+              message.frameInfo.request.url?.host?.lowercased() == origin.host.lowercased(),
               let body = message.body as? [String: Any], let typ = body["t"] as? String else {
             replyHandler(nil, nil); return
         }
         switch typ {
+        case "benutzer":
+            // Erste Seite einer zweistufigen Anmeldung (nur Benutzername): eintragen, noch nicht senden.
+            let u = Keychain.get(Self.schluesselBenutzer)
+            replyHandler(u.isEmpty ? nil : ["user": u, "submit": !autoAnmeldungVersucht], nil)
         case "get":
             let u = Keychain.get(Self.schluesselBenutzer), p = Keychain.get(Self.schluesselPasswort)
             guard !u.isEmpty, !p.isEmpty else { replyHandler(nil, nil); return }
@@ -357,6 +448,17 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
                 await self?.abrufen()
             }
         }
+    }
+
+    /// Zeigt die Anmeldeseite (AD FS) ihre Fehlerseite, einmal mit frischen Cookies neu anfangen.
+    /// Klappt es dann immer noch nicht, bleibt die Seite stehen (Knopf „Anmeldung zurücksetzen“).
+    private func fehlerseitePruefen() async {
+        guard let url = webView.url, url.scheme == "https" else { return }
+        guard let fehler = try? await webView.evaluateJavaScript(Self.fehlerSkript) as? Bool, fehler else { return }
+        setzeAbgemeldet()
+        guard !neustartNachFehlerVersucht else { return }
+        neustartNachFehlerVersucht = true
+        anmeldungZuruecksetzen()
     }
 
     // MARK: Hilfen
@@ -493,6 +595,16 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     return false;
     """#
 
+    /// Erkennt die Fehlerseite der Anmeldung (AD FS): „Es ist ein Fehler aufgetreten …“ mit „Fehlerdetails“.
+    static let fehlerSkript = #"""
+    (function () {
+      if (document.querySelector('input[type=password]')) return false;
+      var t = (document.body && document.body.innerText) || '';
+      var adfs = !!document.getElementById('errorDetailsLink') || !!document.getElementById('openingMessage') || /\/adfs\//i.test(location.pathname);
+      return adfs && /Es ist ein Fehler aufgetreten|An error occurred/i.test(t);
+    })();
+    """#
+
     /// Meldet Klicks und Tasten in Outlook, damit der Zähler sofort nachzieht.
     static let aktivSkript = #"""
     (function () {
@@ -518,16 +630,18 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     /// Anmelden an, sie zu merken.
     static let anmeldeSkript = #"""
     (function () {
-      if (location.hostname.toLowerCase() !== 'mail.schule.bayern.de' || window.__schulappMail) return;
+      var h = location.hostname.toLowerCase();
+      var adfs = /\.schule\.bayern\.de$/.test(h) && /^\/adfs\//i.test(location.pathname);
+      if ((h !== 'mail.schule.bayern.de' && !adfs) || window.__schulappMail) return;
       window.__schulappMail = true;
       var H = window.webkit && webkit.messageHandlers && webkit.messageHandlers.schulappMail;
       if (!H) return;
       function sichtbar(el) { return !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length)); }
-      function pw() { return Array.prototype.filter.call(document.querySelectorAll('input[type=password]'), sichtbar)[0] || null; }
+      function erstes(sel, scope) { return Array.prototype.filter.call((scope || document).querySelectorAll(sel), sichtbar)[0] || null; }
+      function pw() { return erstes('#passwordInput,input[type=password]'); }
       function user(p) {
         var scope = (p && p.form) || document;
-        var l = Array.prototype.filter.call(scope.querySelectorAll('#username,input[name=username],input[type=email],input[type=text]'), sichtbar);
-        return l[0] || null;
+        return erstes('#userNameInput,#username,input[name=UserName],input[name=username],input[type=email],input[type=text]', scope);
       }
       function setze(el, v) {
         if (!el || !v || el.value) return;
@@ -535,17 +649,36 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
         el.dispatchEvent(new Event('input', {bubbles: true}));
         el.dispatchEvent(new Event('change', {bubbles: true}));
       }
+      // Zeigt die Seite schon eine Fehlermeldung (z. B. falsches Kennwort), nicht noch einmal selbst senden.
+      function meldetFehler() {
+        var e = document.getElementById('errorText') || document.querySelector('.error:not(:empty),[role=alert]');
+        return !!(e && sichtbar(e) && (e.textContent || '').trim());
+      }
       function absenden(p) {
-        var b = document.querySelector('.signinbutton,[onclick*="clkLgn"],button[type=submit],input[type=submit]');
+        // AD FS: „Anmelden“ ist ein <span id="submitButton" role="button">, Outlook: .signinbutton.
+        var b = erstes('#submitButton,.signinbutton,[onclick*="clkLgn"],button[type=submit],input[type=submit]');
         if (b) b.click(); else if (p.form) p.form.submit();
       }
       var p = pw();
-      if (!p) return;
       var u = user(p);
+      if (!p) {
+        // Zweistufige Anmeldung: erst nur der Benutzername mit „Weiter“.
+        var weiter = erstes('#nextButton');
+        if (!u || !weiter) return;
+        H.postMessage({t: 'benutzer'}).then(function (c) {
+          if (!c) return;
+          setze(u, c.user);
+          if (c.submit && u.value && !meldetFehler()) setTimeout(function () { weiter.click(); }, 400);
+        }).catch(function () {});
+        return;
+      }
       H.postMessage({t: 'get'}).then(function (c) {
         if (!c) return;
         setze(u, c.user); setze(p, c.pass);
-        if (c.submit && u && u.value && p.value) setTimeout(function () { absenden(p); }, 400);
+        // „Angemeldet bleiben“, falls die Anmeldeseite das anbietet.
+        var kmsi = erstes('#kmsiInput');
+        if (kmsi && !kmsi.checked) kmsi.click();
+        if (c.submit && (!u || u.value) && p.value && !meldetFehler()) setTimeout(function () { absenden(p); }, 400);
       }).catch(function () {});
       var gesendet = '';
       function merken() {
@@ -556,7 +689,7 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
       }
       document.addEventListener('submit', merken, true);
       document.addEventListener('click', function (e) {
-        if (e.target.closest && e.target.closest('.signinbutton,button,input[type=submit],[role=button]')) merken();
+        if (e.target.closest && e.target.closest('#submitButton,.signinbutton,button,input[type=submit],[role=button]')) merken();
       }, true);
       document.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') merken();
