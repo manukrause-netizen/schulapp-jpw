@@ -388,8 +388,7 @@ final class PDFSatz {
 @MainActor
 enum ZeugnisPDF {
     static func pdf(_ inhalte: [ZeugnisInhalt], name: String) -> URL? {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent(name.replacingOccurrences(of: "/", with: "-") + ".pdf")
+        let url = ExportOrdner.datei(name.replacingOccurrences(of: "/", with: "-") + ".pdf")
         guard let satz = PDFSatz(url: url) else { return nil }
         for z in inhalte {
             satz.fusszeile = "\(z.name), \(z.titel) \(z.schuljahr)"

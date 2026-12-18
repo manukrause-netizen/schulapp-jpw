@@ -212,7 +212,7 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
 
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
                   suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
-        let ordner = FileManager.default.temporaryDirectory.appendingPathComponent("Dienstmail", isDirectory: true)
+        let ordner = ExportOrdner.ordner.appendingPathComponent("Dienstmail", isDirectory: true)
         try? FileManager.default.createDirectory(at: ordner, withIntermediateDirectories: true)
         let ziel = ordner.appendingPathComponent(suggestedFilename.isEmpty ? "Anhang" : suggestedFilename)
         try? FileManager.default.removeItem(at: ziel)

@@ -293,6 +293,7 @@ struct KlasseBearbeitenView: View {
 struct SyncEinstellungenView: View {
     @EnvironmentObject private var store: SyncStore
     @State private var neuFragen = false
+    @State private var passwortAendern = false
 
     var body: some View {
         Form {
@@ -325,15 +326,85 @@ struct SyncEinstellungenView: View {
             } footer: {
                 Text("Die Daten bleiben dabei auf diesem Gerät erhalten und werden mit dem neuen Ordner zusammengeführt.")
             }
-            Section("Datenschutz") {
-                Text("Alle Daten werden mit AES-256 verschlüsselt, bevor sie ins ByCS-Drive gelangen. Der Schlüssel entsteht aus deinem Sync-Passwort und verlässt dieses Gerät nicht.")
-                    .font(.callout).foregroundStyle(.secondary)
+            Section {
+                AppSperreEinstellungen()
+                Button("Sync-Passwort ändern …", systemImage: "key") { passwortAendern = true }
+                if store.passwortZuKurz {
+                    Label("Dein Sync-Passwort ist kürzer als \(SyncStore.passwortMindestlaenge) Zeichen. Bitte ändere es.",
+                          systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(Palette.terrakotta)
+                }
+            } header: {
+                Text("Datenschutz")
+            } footer: {
+                Text("Alle Daten werden mit AES-256 verschlüsselt, bevor sie ins ByCS-Drive gelangen. Der Schlüssel entsteht aus deinem Sync-Passwort und verlässt dieses Gerät nicht. Erstellte PDFs werden beim Sperren und beim Start der App gelöscht; zum Aufheben bitte „Teilen“ bzw. „Sichern“ verwenden.")
             }
         }
         .formStyle(.grouped)
         .navigationTitle("Sync")
+        .sheet(isPresented: $passwortAendern) { PasswortAendernView() }
         .confirmationDialog("Sync neu einrichten?", isPresented: $neuFragen) {
             Button("Neu einrichten") { store.neuEinrichten() }
         }
+    }
+}
+
+/// Sync-Passwort ändern: Die Sync-Datei wird mit dem neuen Passwort neu verschlüsselt.
+struct PasswortAendernView: View {
+    @EnvironmentObject private var store: SyncStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var alt = ""
+    @State private var neu = ""
+    @State private var wiederholung = ""
+    @State private var laeuft = false
+    @State private var fehler: String?
+
+    private var ok: Bool {
+        !alt.isEmpty && neu.count >= SyncStore.passwortMindestlaenge && neu == wiederholung && neu != alt
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    SecureField("Bisheriges Sync-Passwort", text: $alt)
+                }
+                Section {
+                    SecureField("Neues Sync-Passwort (mind. \(SyncStore.passwortMindestlaenge) Zeichen)", text: $neu)
+                    SecureField("Neues Sync-Passwort wiederholen", text: $wiederholung)
+                } footer: {
+                    Text("Tipp: ein Satz aus mehreren Wörtern ist sicher und gut zu merken. Danach auf dem anderen Gerät unter Sync „Anderen Ordner oder anderes Sync-Passwort …“ wählen und das neue Passwort eingeben. Ohne Passwort lassen sich die Daten nicht wiederherstellen, bitte sicher aufbewahren (z. B. ausgedruckt im Dienstzimmer).")
+                }
+                if let fehler {
+                    Label(fehler, systemImage: "exclamationmark.triangle").foregroundStyle(Palette.terrakotta)
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Sync-Passwort ändern")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() }.disabled(laeuft) }
+                ToolbarItem(placement: .confirmationAction) {
+                    if laeuft { ProgressView() } else {
+                        Button("Ändern") {
+                            laeuft = true
+                            fehler = nil
+                            Task {
+                                do {
+                                    try await store.passwortAendern(alt: alt, neu: neu)
+                                    dismiss()
+                                } catch {
+                                    fehler = error.localizedDescription
+                                }
+                                laeuft = false
+                            }
+                        }
+                        .disabled(!ok)
+                    }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 460, minHeight: 360)
+        #endif
     }
 }

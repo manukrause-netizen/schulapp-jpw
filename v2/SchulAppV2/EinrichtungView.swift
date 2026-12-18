@@ -25,7 +25,7 @@ struct EinrichtungView: View {
     }
 
     private var passwortOK: Bool {
-        vorhanden ? !passwort.isEmpty : (passwort.count >= 8 && passwort == wiederholung)
+        vorhanden ? !passwort.isEmpty : (passwort.count >= SyncStore.passwortMindestlaenge && passwort == wiederholung)
     }
 
     var body: some View {
@@ -75,7 +75,7 @@ struct EinrichtungView: View {
                 }
 
                 Section {
-                    SecureField(vorhanden ? "Sync-Passwort" : "Neues Sync-Passwort (mind. 8 Zeichen)", text: $passwort)
+                    SecureField(vorhanden ? "Sync-Passwort" : "Neues Sync-Passwort (mind. 12 Zeichen)", text: $passwort)
                         #if os(iOS)
                         .textContentType(vorhanden ? .password : .newPassword)
                         #endif

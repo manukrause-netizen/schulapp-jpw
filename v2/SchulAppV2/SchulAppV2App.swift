@@ -6,6 +6,13 @@ struct SchulAppV2App: App {
     @StateObject private var abo = KalenderAbo()
     @Environment(\.scenePhase) private var phase
 
+    init() {
+        // Datenschutz: App-Sperre gleich beim Start aktiv, alte Exporte löschen, Schlüsselbund nur bei entsperrtem Gerät.
+        _ = AppSperre.shared
+        ExportOrdner.aufraeumen()
+        Keychain.schutzAnheben()
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {
@@ -16,6 +23,7 @@ struct SchulAppV2App: App {
                 }
             }
             .mitStartBild()
+            .mitAppSperre()
             .schriftgroesse()
             .environmentObject(store)
             .environmentObject(abo)
@@ -65,6 +73,7 @@ struct SchulAppV2App: App {
         // Korrigieren im eigenen Fenster: lässt sich mit dem grünen Knopf in den Vollbildmodus schalten.
         Window("Korrigieren", id: "korrigieren") {
             KorrekturView()
+                .mitAppSperre()
                 .schriftgroesse()
                 .environmentObject(store)
                 .environmentObject(abo)
@@ -74,6 +83,7 @@ struct SchulAppV2App: App {
         // Tafel präsentieren: eigenes Fenster, öffnet sich im Vollbild (z. B. auf dem Beamer).
         Window("Tafel", id: "tafel") {
             TafelPraesentation()
+                .mitAppSperre()
                 .schriftgroesse()
                 .environmentObject(store)
                 .environmentObject(abo)
