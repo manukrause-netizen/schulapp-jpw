@@ -40,7 +40,7 @@ final class AppSperre: ObservableObject {
         UserDefaults.standard.object(forKey: Self.schluesselAn) as? Bool ?? true
     }
     var minuten: Int {
-        UserDefaults.standard.object(forKey: Self.schluesselMinuten) as? Int ?? 5
+        UserDefaults.standard.object(forKey: Self.schluesselMinuten) as? Int ?? 1
     }
 
     private init() {
@@ -115,7 +115,25 @@ final class AppSperre: ObservableObject {
 
     // MARK: Ereignisse
 
+    #if os(iOS)
+    /// Hält die App nach dem Wechsel in den Hintergrund noch kurz wach, damit sie das Sperren des iPads
+    /// mitbekommt (eine ruhende App erhält diese Meldung nicht) und sich dann sofort selbst sperrt.
+    private var wachHalten: UIBackgroundTaskIdentifier = .invalid
+
+    private func wachHaltenBeenden() {
+        guard wachHalten != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(wachHalten)
+        wachHalten = .invalid
+    }
+    #endif
+
     private func inDenHintergrund() {
+        #if os(iOS)
+        wachHaltenBeenden()
+        wachHalten = UIApplication.shared.beginBackgroundTask(withName: "AppSperre") { [weak self] in
+            MainActor.assumeIsolated { self?.wachHaltenBeenden() }
+        }
+        #endif
         hintergrundSeit = Date()
         automatischGefragt = false
         if an && minuten == 0 { sperren() }
@@ -128,6 +146,9 @@ final class AppSperre: ObservableObject {
     }
 
     private func zurueck() {
+        #if os(iOS)
+        wachHaltenBeenden()
+        #endif
         if let seit = hintergrundSeit, Date().timeIntervalSince(seit) >= Double(minuten * 60) { sperren() }
         hintergrundSeit = nil
     }
@@ -148,7 +169,10 @@ final class AppSperre: ObservableObject {
         }
         wenn(UIApplication.didEnterBackgroundNotification) { $0.inDenHintergrund() }
         wenn(UIApplication.willEnterForegroundNotification) { $0.zurueck() }
-        wenn(UIApplication.protectedDataWillBecomeUnavailableNotification) { $0.sperren() }
+        wenn(UIApplication.protectedDataWillBecomeUnavailableNotification) { s in
+            s.sperren()
+            s.wachHaltenBeenden()
+        }
         wenn(UIScene.didActivateNotification) { $0.aktualisieren() }
         #else
         wenn(NSApplication.didResignActiveNotification) { $0.inDenHintergrund() }
