@@ -4,12 +4,13 @@ Native SwiftUI-App für iPad und iPhone der Schülerinnen und Schüler. Gegenst�
 
 ## Funktionen
 
+- **Ersteinrichtung (erster Start, `EinrichtungView.swift`):** kindgerecht in sechs Schritten: Hallo (was die App kann, was man braucht), Deine Daten (Datenschutz, Haken „Ich habe das gelesen.“), Mit ByCS anmelden (oder später), Deine Klasse (sucht den Space „Hausaufgaben …“ und zeigt, was schon da ist), Spruch oder Witz, So geht’s (Tipps). Geräte, auf denen die App schon Daten geladen hat, überspringen sie. Wieder aufrufbar: Einstellungen → „Einführung noch einmal ansehen“.
 - **Übersicht (Startseite):** keine Reiterleiste, sondern große antippbare Kacheln (Hausaufgaben, Nächste Probe, To-do, Ferien, Spruch des Tages, wechselt täglich: 53 belegte Sportlersprüche oder 53 kindgerechte Witze in Zitate.swift, Auswahl in den Einstellungen); Einstellungen über den kleinen „…“-Knopf oben rechts; ein Tipp öffnet den Bereich, „‹ Übersicht“ führt zurück. In der Hausaufgaben-Kachel lässt sich direkt abhaken. Inhalt: offene Hausaufgaben bis zum nächsten Schultag mit Fortschritt, nächste Probe, Ferien-Countdown in **Schultagen** (heute mitgezählt, Wochenenden und Ferien nicht, wie `schultageBis()` in Version 1), offene To-dos. In den Ferien ein Ferien-Gruß mit den Tagen bis zur Schule.
 - **Hausaufgaben:** von den Lehrkräften übertragen und eigene, abhaken, „Offen | Erledigt“.
 - **Stundenplan:** Klassenstundenplan, den eine Lehrkraft im Lehrerpult anlegt (Unterricht → „…“ → Klassenstundenplan). Kachel in der Übersicht mit den Stunden von heute (nach der letzten Stunde: nächster Schultag, laufende Stunde hervorgehoben); erscheint erst, wenn ein Plan da ist. Ganze Woche: iPad als Raster Mo–Fr, iPhone Tag für Tag. Liegen mehrere Pläne vor, gilt der zuletzt geänderte.
 - **Proben:** Probentermine der Klasse (Klassenarbeiten aus dem Schulmanager-Kalender der Lehrkräfte) und eigene Einträge.
 - **To-do:** eigene Liste, optional mit Datum.
-- **Einstellungen:** Klasse, ByCS-Anmeldung, „Jetzt laden“, Spruch oder Witz, Ferienübersicht, Impressum & Datenschutz (`Impressum.swift`, gleicher Inhalt wie `impressum.html` im Hauptordner).
+- **Einstellungen:** Klasse, ByCS-Anmeldung, Einführung, „Jetzt laden“, Spruch oder Witz, Ferienübersicht, Impressum & Datenschutz (`Impressum.swift`, gleicher Inhalt wie `impressum.html` im Hauptordner).
 
 ## Wie die Hausaufgaben ankommen
 

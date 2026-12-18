@@ -32,23 +32,32 @@ struct HauptView: View {
     @State private var letzterVersuch = Date.distantPast
     /// Anmeldung abgebrochen: das Fenster nicht von selbst wieder öffnen (erst über Einstellungen).
     @State private var anmeldungAbgebrochen = false
+    /// Ersteinrichtung abgeschlossen (bei Geräten, die die App schon benutzt haben, setzt Heft das beim Laden).
+    @AppStorage(EinrichtungView.fertigKey) private var eingerichtet = false
 
     var body: some View {
-        // Keine Reiterleiste: Die Übersicht besteht aus großen Kacheln, jede öffnet ihren Bereich.
-        NavigationStack(path: $pfad) {
-            HeuteView()
-                .navigationDestination(for: Reiter.self) { r in
-                    switch r {
-                    case .hausaufgaben: HausaufgabenView()
-                    case .stundenplan: StundenplanView()
-                    case .proben: ProbenView()
-                    case .todo: ToDoView()
-                    case .mehr: MehrView()
-                    case .heute: HeuteView()
-                    }
+        Group {
+            if eingerichtet {
+                // Keine Reiterleiste: Die Übersicht besteht aus großen Kacheln, jede öffnet ihren Bereich.
+                NavigationStack(path: $pfad) {
+                    HeuteView()
+                        .navigationDestination(for: Reiter.self) { r in
+                            switch r {
+                            case .hausaufgaben: HausaufgabenView()
+                            case .stundenplan: StundenplanView()
+                            case .proben: ProbenView()
+                            case .todo: ToDoView()
+                            case .mehr: MehrView()
+                            case .heute: HeuteView()
+                            }
+                        }
                 }
+                .environment(\.oeffnen) { r in if pfad.last != r { pfad = r == .heute ? [] : [r] } }
+            } else {
+                // Erster Start: Schritt für Schritt durch die Einrichtung (EinrichtungView.swift).
+                EinrichtungView { pfad = []; eingerichtet = true }
+            }
         }
-        .environment(\.oeffnen) { r in if pfad.last != r { pfad = r == .heute ? [] : [r] } }
         .mitStartBild()
         .overlay(alignment: .top) {
             if let meldung {
@@ -92,7 +101,8 @@ struct HauptView: View {
             else if !still { zeige("Alles aktuell") }
         } catch DriveZugang.AbrufFehler.nichtAngemeldet {
             // Beim ersten Start oder wenn die Anmeldung abgelaufen ist: Anmeldefenster öffnen.
-            if !still || (heft.daten.letzterAbruf == nil && !anmeldungAbgebrochen) { drive.anmeldungZeigen = true }
+            // Während der Ersteinrichtung meldet sich das Kind im Schritt „Mit ByCS anmelden“ selbst an.
+            if eingerichtet && (!still || (heft.daten.letzterAbruf == nil && !anmeldungAbgebrochen)) { drive.anmeldungZeigen = true }
         } catch {
             if !still { zeige(error.localizedDescription) }
         }
