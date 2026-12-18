@@ -64,9 +64,20 @@ final class AppSperre: ObservableObject {
         guard gesperrt, !pruefeGerade else { return }
         let ctx = LAContext()
         var fehler: NSError?
+        ohneGeraeteCode = false
         guard ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &fehler) else {
-            ohneGeraeteCode = true
-            meldung = "Auf diesem Gerät ist kein Code eingerichtet. Für den Schutz der Schülerdaten bitte in den Systemeinstellungen einen Code festlegen."
+            let code = fehler.map { LAError.Code(rawValue: $0.code) } ?? nil
+            if code == .passcodeNotSet {
+                // Nur wenn wirklich kein Code eingerichtet ist, darf man ohne Sperre öffnen.
+                ohneGeraeteCode = true
+                #if os(iOS)
+                meldung = "Auf diesem iPad ist kein Code eingerichtet. Für den Schutz der Schülerdaten bitte unter Einstellungen → Face ID & Code einen Code festlegen."
+                #else
+                meldung = "Auf diesem Mac ist kein Anmeldepasswort eingerichtet. Bitte in den Systemeinstellungen festlegen."
+                #endif
+            } else {
+                meldung = "Entsperren gerade nicht möglich (\(fehler?.localizedDescription ?? "unbekannter Fehler"), Code \(fehler?.code ?? 0)). Bitte noch einmal versuchen."
+            }
             return
         }
         pruefeGerade = true
