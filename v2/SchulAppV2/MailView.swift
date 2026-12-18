@@ -106,10 +106,12 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
         }
     }
 
-    /// Gehört der Host zur Dienstmail oder ihrer Anmeldung (z. B. AD FS unter schule.bayern.de)?
-    static func istSchulHost(_ host: String?) -> Bool {
-        guard let h = host?.lowercased() else { return false }
-        return h == Self.host || h.hasSuffix(".schule.bayern.de")
+    /// Dürfen gespeicherte Zugangsdaten auf dieser Seite eingetragen werden? Nur in Outlook selbst
+    /// oder auf der Anmeldeseite (AD FS, Pfad /adfs/) unter schule.bayern.de, sonst nirgends.
+    static func darfAnmelden(_ url: URL?) -> Bool {
+        guard let url, url.scheme == "https", let h = url.host?.lowercased() else { return false }
+        if h == Self.host { return true }
+        return h.hasSuffix(".schule.bayern.de") && url.path.lowercased().hasPrefix("/adfs/")
     }
 
     /// Cookies der Anmeldeseite (AD FS: Namen beginnen mit „MSIS“) gehören der Anmeldeseite.
@@ -359,7 +361,9 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
         let origin = message.frameInfo.securityOrigin
-        guard origin.protocol == "https", Self.istSchulHost(origin.host),
+        guard origin.protocol == "https", message.frameInfo.isMainFrame,
+              Self.darfAnmelden(message.frameInfo.request.url),
+              message.frameInfo.request.url?.host?.lowercased() == origin.host.lowercased(),
               let body = message.body as? [String: Any], let typ = body["t"] as? String else {
             replyHandler(nil, nil); return
         }
@@ -627,7 +631,8 @@ final class MailBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     static let anmeldeSkript = #"""
     (function () {
       var h = location.hostname.toLowerCase();
-      if ((h !== 'mail.schule.bayern.de' && !/\.schule\.bayern\.de$/.test(h)) || window.__schulappMail) return;
+      var adfs = /\.schule\.bayern\.de$/.test(h) && /^\/adfs\//i.test(location.pathname);
+      if ((h !== 'mail.schule.bayern.de' && !adfs) || window.__schulappMail) return;
       window.__schulappMail = true;
       var H = window.webkit && webkit.messageHandlers && webkit.messageHandlers.schulappMail;
       if (!H) return;
