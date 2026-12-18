@@ -233,8 +233,7 @@ struct NotenTabelle {
 enum PDFSchreiber {
     static func schreibe(_ name: String, quer: Bool, seiten: [AnyView]) -> URL? {
         let breite: CGFloat = quer ? 842 : 595, hoehe: CGFloat = quer ? 595 : 842
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent(name.replacingOccurrences(of: "/", with: "-") + ".pdf")
+        let url = ExportOrdner.datei(name.replacingOccurrences(of: "/", with: "-") + ".pdf")
         var box = CGRect(x: 0, y: 0, width: breite, height: hoehe)
         guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else { return nil }
         for seite in seiten {

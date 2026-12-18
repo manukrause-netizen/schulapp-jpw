@@ -6,6 +6,8 @@ import QuickLook
 /// Belehrungsthema. Die Standardliste folgt dem Belehrungsplan der JPW; eigene kommen dazu.
 /// Ein gespeicherter Eintrag mit der ID eines Standardthemas überschreibt es (bearbeitet oder ausgeblendet).
 struct Belehrung: SyncRecord {
+    /// Ausgeblendete Standard-Belehrungen lassen sich zurückholen: Inhalt behalten (keine Schülerdaten).
+    static var loeschvermerkLeeren: Bool { false }
     var id = UUID()
     var titel: String
     var hinweis: String = ""

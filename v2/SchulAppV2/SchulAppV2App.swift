@@ -7,6 +7,13 @@ struct SchulAppV2App: App {
     @AppStorage(Stil.schluessel) private var stil: Stil = .fokus
     @Environment(\.scenePhase) private var phase
 
+    init() {
+        // Datenschutz: App-Sperre gleich beim Start aktiv, alte Exporte löschen, Schlüsselbund nur bei entsperrtem Gerät.
+        _ = AppSperre.shared
+        ExportOrdner.aufraeumen()
+        Keychain.schutzAnheben()
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {
@@ -17,6 +24,7 @@ struct SchulAppV2App: App {
                 }
             }
             .mitStartBild()
+            .mitAppSperre()
             .schriftgroesse()
             .mitStil(stil)
             #if os(macOS)
@@ -71,6 +79,7 @@ struct SchulAppV2App: App {
         // Korrigieren im eigenen Fenster: lässt sich mit dem grünen Knopf in den Vollbildmodus schalten.
         Window("Korrigieren", id: "korrigieren") {
             KorrekturView()
+                .mitAppSperre()
                 .schriftgroesse()
                 .environmentObject(store)
                 .environmentObject(abo)
@@ -80,6 +89,7 @@ struct SchulAppV2App: App {
         // Tafel präsentieren: eigenes Fenster, öffnet sich im Vollbild (z. B. auf dem Beamer).
         Window("Tafel", id: "tafel") {
             TafelPraesentation()
+                .mitAppSperre()
                 .schriftgroesse()
                 .environmentObject(store)
                 .environmentObject(abo)
@@ -148,6 +158,7 @@ struct RootView: View {
     }
 
     @EnvironmentObject private var store: SyncStore
+    @EnvironmentObject private var abo: KalenderAbo
     @ObservedObject private var mail = MailBrowser.shared
     @State private var selection: Item? = {
         #if DEBUG
@@ -158,6 +169,8 @@ struct RootView: View {
     }()
     @State private var anpassen = false
     @State private var sucheOffen = false
+    /// Geführte Ersteinrichtung (nach dem ersten Einrichten oder über Einstellungen → Ersteinrichtung).
+    @AppStorage(ErsteinrichtungAssistent.offenKey) private var ersteinrichtung = false
     /// Modulleiste eingeblendet (nur iPad und Mac, über das App-Symbol oben links).
     @State private var leisteOffen = false
     /// Einstellung: Modulleiste immer zeigen (true) oder nur über das App-Symbol einblenden (false).
@@ -199,6 +212,11 @@ struct RootView: View {
         }
         // Dienstmail im Hintergrund laden, damit der Zähler ungelesener Mails stimmt.
         .task { if module.contains(.mail) { mail.ladeStart() } }
+        .sheet(isPresented: $ersteinrichtung) {
+            ErsteinrichtungAssistent()
+                .environmentObject(store)
+                .environmentObject(abo)
+        }
         .sheet(isPresented: $anpassen) {
             let e = store.doc.einstellungen
             ReihenfolgeAnpassen(titel: "Module",
@@ -308,6 +326,7 @@ struct RootView: View {
                     ForEach(Item.einstellungsEintraege) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
                     Button { anpassen = true } label: { Label("Eigenschaften", systemImage: "slider.horizontal.3") }
                         .buttonStyle(.plain)
+                    ErsteinrichtungKnopf().buttonStyle(.plain)
                 }
             }
             .navigationTitle("Lehrerpult")
@@ -620,6 +639,12 @@ struct EinstellungenUebersicht: View {
                 }
             }
             Section {
+                Button { ErsteinrichtungAssistent.starten(erstesGeraet: true) } label: {
+                    EinstellungZeile("Ersteinrichtung", "Alle Schritte noch einmal durchgehen", "list.bullet.clipboard", Palette.petrol)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
                 NavigationLink { ImpressumView() } label: {
                     EinstellungZeile("Impressum & Datenschutz", nil, "info.circle", Palette.grau)
                 }

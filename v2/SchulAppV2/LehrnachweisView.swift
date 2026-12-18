@@ -257,8 +257,7 @@ struct LehrnachweisDaten {
         let seiten = wochen()
         guard !seiten.isEmpty else { return nil }
         let df = Date.FormatStyle().day(.twoDigits).month(.twoDigits).year()
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("Lehrnachweis \(Tag.iso(von)) bis \(Tag.iso(bis)).pdf")
+        let url = ExportOrdner.datei("Lehrnachweis \(Tag.iso(von)) bis \(Tag.iso(bis)).pdf")
         var box = CGRect(x: 0, y: 0, width: Self.breite, height: Self.hoehe)
         guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else { return nil }
         let stunden = eintraege.filter { !$0.istTaetigkeit }

@@ -6,6 +6,50 @@ protocol SyncRecord: Codable, Identifiable, Equatable where ID == UUID {
     var id: UUID { get }
     var geaendert: Date { get set }
     var geloescht: Bool { get set }
+    /// Löschvermerk ohne Inhalt speichern (Datenschutz). Nein nur, wo Gelöschtes wiederhergestellt werden kann.
+    static var loeschvermerkLeeren: Bool { get }
+}
+
+extension SyncRecord {
+    static var loeschvermerkLeeren: Bool { true }
+
+    /// Derselbe Eintrag ohne Inhalt: Nur ID, Änderungszeit und Löschvermerk bleiben aussagekräftig.
+    /// Jedes Feld wird auf null bzw. einen leeren Wert gesetzt, soweit der Eintrag danach noch lesbar ist
+    /// (Kennungen und Auswahlwerte, die leer nicht lesbar wären, bleiben stehen). Im Zweifel unverändert.
+    func geleert() -> Self {
+        let enc = SyncDocument.encoder(), dec = SyncDocument.decoder()
+        guard let daten = try? enc.encode(self),
+              var obj = (try? JSONSerialization.jsonObject(with: daten)) as? [String: Any] else { return self }
+        func lesbar(_ o: [String: Any]) -> Self? {
+            guard let d = try? JSONSerialization.data(withJSONObject: o) else { return nil }
+            return try? dec.decode(Self.self, from: d)
+        }
+        func leer(_ v: Any) -> [Any] {
+            var r: [Any] = [NSNull()]
+            switch v {
+            case is NSNull: return []
+            case let n as NSNumber: r.append(CFGetTypeID(n) == CFBooleanGetTypeID() ? false as Any : 0 as Any)
+            case is String: r.append("")
+            case is [Any]: r.append([Any]())
+            case is [String: Any]: r.append([String: Any]())
+            default: break
+            }
+            return r
+        }
+        for k in obj.keys.sorted() where !["id", "geaendert", "geloescht"].contains(k) {
+            guard let alt = obj[k] else { continue }
+            var ersetzt = false
+            for kandidat in leer(alt) {
+                obj[k] = kandidat
+                if lesbar(obj) != nil { ersetzt = true; break }
+            }
+            if !ersetzt { obj[k] = alt }
+        }
+        guard var neu = lesbar(obj) else { return self }
+        neu.geaendert = geaendert
+        neu.geloescht = geloescht
+        return neu
+    }
 }
 
 struct Klasse: SyncRecord {
@@ -784,6 +828,45 @@ struct SyncDocument: Codable, Equatable {
             Date(timeIntervalSince1970: try dec.singleValueContainer().decode(Double.self))
         }
         return d
+    }
+}
+
+extension SyncDocument {
+    /// Leert neue Löschvermerke (gelöscht, aber in `vorher` noch nicht gelöscht bzw. nicht vorhanden),
+    /// damit gelöschte Schülerdaten nicht noch 180 Tage lesbar in der Sync-Datei stehen.
+    /// `vorher == nil`: alle Löschvermerke leeren (einmalig für ältere Daten), dann mit `versatz`
+    /// eine Sekunde später datiert, damit die geleerte Fassung beim Zusammenführen gewinnt.
+    mutating func loeschvermerkeLeeren(vorher: SyncDocument?, versatz: TimeInterval = 0) {
+        func leeren<T: SyncRecord>(_ neu: inout [T], _ alt: [T]?) {
+            guard T.loeschvermerkLeeren, neu.contains(where: \.geloescht) else { return }
+            let schon = Set((alt ?? []).filter(\.geloescht).map(\.id))
+            for i in neu.indices where neu[i].geloescht && !schon.contains(neu[i].id) {
+                var g = neu[i].geleert()
+                g.geaendert = neu[i].geaendert.addingTimeInterval(versatz)
+                neu[i] = g
+            }
+        }
+        leeren(&klassen, vorher?.klassen)
+        leeren(&hausaufgaben, vorher?.hausaufgaben)
+        leeren(&proben, vorher?.proben)
+        leeren(&planStunden, vorher?.planStunden)
+        leeren(&termine, vorher?.termine)
+        leeren(&aufgaben, vorher?.aufgaben)
+        leeren(&listen, vorher?.listen)
+        leeren(&lernbereiche, vorher?.lernbereiche)
+        leeren(&planungen, vorher?.planungen)
+        leeren(&taetigkeiten, vorher?.taetigkeiten)
+        leeren(&noten, vorher?.noten)
+        leeren(&nachweise, vorher?.nachweise)
+        leeren(&belehrungen, vorher?.belehrungen)
+        leeren(&belehrungsEintraege, vorher?.belehrungsEintraege)
+        leeren(&schuelerEintraege, vorher?.schuelerEintraege)
+        leeren(&aufsichten, vorher?.aufsichten)
+        leeren(&zeugnisse, vorher?.zeugnisse)
+        leeren(&zeugnisBausteine, vorher?.zeugnisBausteine)
+        leeren(&quali, vorher?.quali)
+        leeren(&tafeln, vorher?.tafeln)
+        leeren(&klassenStunden, vorher?.klassenStunden)
     }
 }
 

@@ -73,6 +73,15 @@ final class SyncStore: ObservableObject {
         await lokalLaden()
         zustand = .bereit
         await sync()
+        alteLoeschvermerkeLeeren()
+    }
+
+    /// Einmalig: Löschvermerke aus älteren Versionen (noch mit Inhalt) leeren.
+    private func alteLoeschvermerkeLeeren() {
+        let merker = "v2.loeschvermerkeGeleert"
+        guard !UserDefaults.standard.bool(forKey: merker), syncFehler == nil else { return }
+        aendern { $0.loeschvermerkeLeeren(vorher: nil, versatz: 1) }
+        UserDefaults.standard.set(true, forKey: merker)
     }
 
     // MARK: Einrichtung
@@ -107,6 +116,60 @@ final class SyncStore: ObservableObject {
         ordnerName = url.lastPathComponent
         zustand = .bereit
         lokalSpeichern()
+        alteLoeschvermerkeLeeren()
+    }
+
+    /// Mindestlänge für neue Sync-Passwörter (die Datei liegt im ByCS-Drive und könnte offline angegriffen werden).
+    nonisolated static let passwortMindestlaenge = 12
+
+    /// Das aktuelle Sync-Passwort ist kürzer als heute verlangt (ältere Einrichtung).
+    var passwortZuKurz: Bool { !passwort.isEmpty && passwort.count < Self.passwortMindestlaenge }
+
+    /// Neues Sync-Passwort: Die Sync-Datei wird mit neuem Salz und Schlüssel komplett neu verschlüsselt.
+    /// Andere Geräte können sie danach erst nach Eingabe des neuen Passworts wieder lesen.
+    func passwortAendern(alt: String, neu pw: String) async throws {
+        func fehler(_ t: String) -> NSError { NSError(domain: "SchulApp", code: 2, userInfo: [NSLocalizedDescriptionKey: t]) }
+        guard let ordner else { throw fehler("Der Sync ist nicht eingerichtet.") }
+        guard alt == passwort else { throw fehler("Das bisherige Sync-Passwort stimmt nicht.") }
+        guard pw.count >= Self.passwortMindestlaenge else { throw fehler("Das neue Passwort braucht mindestens \(Self.passwortMindestlaenge) Zeichen.") }
+        guard !syncLaeuft else { throw fehler("Gerade läuft ein Abgleich. Bitte gleich noch einmal versuchen.") }
+        geplant?.cancel()
+        // Erst den neuesten Stand holen, damit nichts vom anderen Gerät verloren geht.
+        await sync()
+        if let f = syncFehler { throw fehler(f) }
+        syncLaeuft = true
+        defer { syncLaeuft = false }
+        let stand = doc
+        let neuerKey = try await Task.detached { try SyncCrypto.newKey(password: pw) }.value
+        let daten = try SyncCrypto.encrypt(try SyncDocument.encoder().encode(stand), with: neuerKey)
+        var geschrieben = false
+        if let z = await fernZiel(ordner) {
+            let url = DriveAPI.url(z.space, z.pfad)
+            let (_, h) = try await DriveAPI.anfrage(url, methode: "HEAD", erlaubt: [404])
+            // Am Standardort keine Datei: Dann lief der Abgleich über die Datei, also auch dorthin schreiben.
+            if h.statusCode != 404 || z.sicher {
+                var kopf = ["Content-Type": "application/octet-stream"]
+                if h.statusCode != 404, let etag = h.value(forHTTPHeaderField: "ETag") { kopf["If-Match"] = etag }
+                let (_, p) = try await DriveAPI.anfrage(url, methode: "PUT", header: kopf, body: daten, erlaubt: [412])
+                if p.statusCode == 412 {
+                    throw fehler("Die Sync-Datei wurde gerade auf einem anderen Gerät geändert. Bitte noch einmal versuchen.")
+                }
+                geschrieben = true
+            }
+        }
+        if !geschrieben {
+            try await Task.detached {
+                let ok = ordner.startAccessingSecurityScopedResource()
+                defer { if ok { ordner.stopAccessingSecurityScopedResource() } }
+                let datei = Self.syncDatei(ordner)
+                try Self.schreiben(daten, nach: datei, neu: false, atomar: !Self.istDatei(ordner))
+            }.value
+        }
+        passwort = pw
+        key = neuerKey
+        Keychain.set(pw, for: Self.passwortKey)
+        lokalSpeichern()
+        letzterSync = Date()
     }
 
     /// Zurück zur Einrichtung (anderer Ordner oder anderes Gerät). Die Daten bleiben erhalten.
@@ -119,7 +182,12 @@ final class SyncStore: ObservableObject {
 
     /// Ändert die Daten, speichert lokal und gleicht kurz danach mit dem ByCS-Drive ab.
     func aendern(_ f: (inout SyncDocument) -> Void) {
-        f(&doc)
+        let vorher = doc
+        var neu = doc
+        f(&neu)
+        // Datenschutz: Gelöschtes nicht mit Inhalt als Löschvermerk aufheben.
+        neu.loeschvermerkeLeeren(vorher: vorher)
+        doc = neu
         lokalSpeichern()
         geplant?.cancel()
         geplant = Task { [weak self] in
@@ -321,7 +389,8 @@ final class SyncStore: ObservableObject {
         guard let key, let plain = try? SyncDocument.encoder().encode(doc),
               let enc = try? SyncCrypto.encrypt(plain, with: key) else { return }
         #if os(iOS)
-        try? enc.write(to: Self.lokaleDatei, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        // Dateischutz „Complete“: nur lesbar, solange das iPad entsperrt ist.
+        try? enc.write(to: Self.lokaleDatei, options: [.atomic, .completeFileProtection])
         #else
         try? enc.write(to: Self.lokaleDatei, options: .atomic)
         #endif
