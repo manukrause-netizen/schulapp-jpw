@@ -162,10 +162,10 @@ final class AusteilPlaner: ObservableObject {
         while !p.isEmpty { p = Self.eltern(p); if !p.isEmpty { offen.insert(p) } }
         let pfade = Set([""]).union(offen).union([gewaehlt])
         inhalt = inhalt.filter { pfade.contains($0.key) }
-        await withTaskGroup(of: Void.self) { g in
-            for p in pfade { g.addTask { await self.lade(p, m) } }
-        }
-        guard !Task.isCancelled else { return }
+        let klasse = m.klasse
+        let lesen = pfade.map { p in Task { await lade(p, m) } }
+        for l in lesen { await l.value }
+        guard !Task.isCancelled, klasse == m.klasse else { return }
         auswahlPruefen()
     }
 

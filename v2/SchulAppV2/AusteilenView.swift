@@ -164,22 +164,16 @@ final class Austeilen: ObservableObject {
     /// Ordnerinhalt bei allen Schülern gleichzeitig lesen. Fehlt der Ordner, ist die Liste leer;
     /// Schüler, bei denen das Lesen scheitert, stehen nur in `fehler`.
     func listenBeiAllen(_ schueler: [DriveSpace], _ pfad: String) async -> (listen: [String: [DriveEintrag]], fehler: [String: String]) {
-        await withTaskGroup(of: (String, Result<[DriveEintrag], Error>).self) { gruppe in
-            for s in schueler {
-                gruppe.addTask { @MainActor in
-                    do { return (s.id, .success(try await DriveAPI.liste(s, pfad) ?? [])) }
-                    catch { return (s.id, .failure(error)) }
-                }
+        // Bewusst einzelne Tasks statt withTaskGroup: Verschachtelte Task-Gruppen stürzten im Release-Build ab.
+        let anfragen = schueler.map { s in (s.id, Task { try await DriveAPI.liste(s, pfad) ?? [] }) }
+        var listen: [String: [DriveEintrag]] = [:], fehler: [String: String] = [:]
+        for (id, anfrage) in anfragen {
+            switch await anfrage.result {
+            case let .success(e): listen[id] = e
+            case let .failure(f): fehler[id] = f.localizedDescription
             }
-            var listen: [String: [DriveEintrag]] = [:], fehler: [String: String] = [:]
-            for await (id, r) in gruppe {
-                switch r {
-                case let .success(e): listen[id] = e
-                case let .failure(f): fehler[id] = f.localizedDescription
-                }
-            }
-            return (listen, fehler)
         }
+        return (listen, fehler)
     }
 
     /// „03 Arbeitsblatt.pdf“ → „Arbeitsblatt.pdf“
