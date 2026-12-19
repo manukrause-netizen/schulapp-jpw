@@ -47,8 +47,12 @@ struct AusteilDatei: Identifiable {
     let original: String
     var name: String
     var ext: String
+    /// Diese Datei beim Austeilen in PDF umwandeln (nur wirksam, wenn `umwandelbar`).
+    var pdf = false
     var istBild: Bool { Austeilen.bildEndungen.contains(ext.lowercased()) }
     var istPDF: Bool { ext.lowercased() == ".pdf" }
+    /// Lässt sich auf diesem Gerät in PDF umwandeln (Bilder immer, sonst laut PDFWandler).
+    var umwandelbar: Bool { !istPDF && (istBild || PDFWandler.kann(ext)) }
 }
 
 struct LogZeile: Identifiable {
@@ -120,6 +124,27 @@ final class Austeilen: ObservableObject {
     }
 
     func schreibe(_ text: String, _ art: LogZeile.Art = .normal) { log.append(LogZeile(text: text, art: art)) }
+
+    /// Datei oder Ordner bei allen Schülern der Klasse löschen (mit Protokoll im Ergebnis).
+    func loeschenBeiAllen(_ pfad: String, _ anzeige: String) async {
+        let sch = schueler()
+        guard !pfad.isEmpty, !sch.isEmpty else { return }
+        neuerLauf()
+        defer { laeuft = false }
+        var weg = 0, fehler = 0
+        for (i, s) in sch.enumerated() {
+            do {
+                if try await DriveAPI.loeschen(s, pfad) { weg += 1; schreibe("\(s.schueler) – gelöscht") }
+                else { schreibe("\(s.schueler) – nicht vorhanden", .leise) }
+            } catch {
+                schreibe("\(s.schueler) – \(error.localizedDescription)", .fehler)
+                fehler += 1
+            }
+            fortschritt = Double(i + 1) / Double(sch.count)
+        }
+        schreibe(fehler > 0 ? "Fertig mit \(fehler) Fehler(n)" : "„\(anzeige)“ bei \(weg) Schüler(n) gelöscht",
+                 fehler > 0 ? .fehler : .ok)
+    }
 
     /// Ordnerinhalt bei allen Schülern gleichzeitig lesen.
     func listeBeiAllen(_ schueler: [DriveSpace], _ pfad: String) async -> [String: [DriveEintrag]] {
@@ -241,12 +266,17 @@ struct AusteilenView: View {
 
 /// Zwei Spalten, jede scrollt für sich und zeigt einen Scrollbalken.
 struct ZweiSpalten<Links: View, Rechts: View>: View {
+    /// iPad: Griffe zum Sortieren (`.onMove`) in der linken Spalte immer zeigen.
+    var linksSortierbar = false
     @ViewBuilder var links: Links
     @ViewBuilder var rechts: Rechts
 
     var body: some View {
         HStack(spacing: 0) {
             Form { links }.formStyle(.grouped).scrollIndicators(.visible).scrollbalken()
+                #if os(iOS)
+                .environment(\.editMode, .constant(linksSortierbar ? .active : .inactive))
+                #endif
             Divider()
             Form { rechts }.formStyle(.grouped).scrollIndicators(.visible).scrollbalken()
         }
@@ -319,15 +349,51 @@ struct AusteilBereich: View {
     @State private var ziehen = false
     @State private var dateiFehler: String?
     @State private var ordnerLaedt = false
+    /// Zum Löschen vorgemerkt (Sicherheitsabfrage): ausgeteilte Datei im Zielordner bzw. der Zielordner selbst.
+    @State private var loeschDatei: String?
+    @State private var loeschOrdner = false
     /// Zähler zum Neuladen von Ordnern und „Schon in …“ (Knopf, Rückkehr in die App).
     @State private var stand = 0
     @Environment(\.scenePhase) private var phase
 
-    /// Wird die Datei beim Austeilen in ein PDF umgewandelt?
-    private func wirdPDF(_ d: AusteilDatei) -> Bool {
-        if d.istPDF { return false }
-        if d.istBild { return alsPDF || allesPDF }
-        return allesPDF && PDFWandler.kann(d.ext)
+    /// Wird die Datei beim Austeilen in ein PDF umgewandelt? (Für jede Datei einzeln wählbar.)
+    private func wirdPDF(_ d: AusteilDatei) -> Bool { d.umwandelbar && d.pdf }
+
+    /// Neue Dateien übernehmen; PDF-Umwandlung nach der zuletzt gewählten Voreinstellung.
+    private func aufnehmen(_ neu: [AusteilDatei]) {
+        dateien.append(contentsOf: neu.map { d in
+            var d = d
+            d.pdf = d.istBild ? (alsPDF || allesPDF) : allesPDF
+            return d
+        })
+    }
+
+    /// Schalter „Alle in PDF umwandeln“: an, wenn alle umwandelbaren Dateien umgewandelt werden.
+    private var allePDF: Binding<Bool> {
+        Binding(get: {
+            let u = dateien.filter(\.umwandelbar)
+            return u.isEmpty ? allesPDF : u.allSatisfy(\.pdf)
+        }, set: { an in
+            allesPDF = an
+            for i in dateien.indices where dateien[i].umwandelbar { dateien[i].pdf = an }
+        })
+    }
+
+    private var reihenfolgeHinweis: String {
+        #if os(macOS)
+        let wie = "Ziehen oder Rechtsklick › Nach oben/unten ändert die Reihenfolge"
+        #else
+        let wie = "Am Griff ziehen ändert die Reihenfolge"
+        #endif
+        return wie + (nummerieren ? " – in dieser Reihenfolge werden die Dateien nummeriert."
+                                  : " – in dieser Reihenfolge werden die Dateien ausgeteilt.")
+    }
+
+    private func verschieben(_ d: AusteilDatei, um schritt: Int) {
+        guard let i = dateien.firstIndex(where: { $0.id == d.id }) else { return }
+        let j = i + schritt
+        guard dateien.indices.contains(j) else { return }
+        dateien.swapAt(i, j)
     }
 
     private func zielName(_ d: AusteilDatei, pdf: Bool? = nil) -> String {
@@ -335,9 +401,9 @@ struct AusteilBereich: View {
         return (n.isEmpty ? (d.original as NSString).deletingPathExtension : n) + ((pdf ?? wirdPDF(d)) ? ".pdf" : d.ext)
     }
 
-    /// Dateien, die trotz „Alle Formate in PDF“ unverändert bleiben.
+    /// Dateien, die trotz „Alle in PDF umwandeln“ unverändert bleiben.
     private var nichtUmwandelbar: [AusteilDatei] {
-        allesPDF ? dateien.filter { !$0.istPDF && !wirdPDF($0) } : []
+        allePDF.wrappedValue ? dateien.filter { !$0.istPDF && !$0.umwandelbar } : []
     }
 
     private func schonDa(_ name: String) -> Int {
@@ -347,7 +413,7 @@ struct AusteilBereich: View {
     private var anzahl: Int { m.schueler().count }
 
     var body: some View {
-        ZweiSpalten {
+        ZweiSpalten(linksSortierbar: dateien.count > 1) {
             dateienAbschnitt
         } rechts: {
             Section("An") { KlassenPicker(m: m) }
@@ -359,6 +425,13 @@ struct AusteilBereich: View {
                 .pickerStyle(.menu)
                 .disabled(ordnerLaedt)
                 Toggle("Fortlaufend nummerieren", isOn: $nummerieren)
+                if !ziel.isEmpty && anzahl > 0 {
+                    Button(role: .destructive) { loeschOrdner = true } label: {
+                        Label("Ordner „\((ziel as NSString).lastPathComponent)“ bei allen löschen …", systemImage: "trash")
+                            .foregroundStyle(Palette.terrakotta)
+                    }
+                    .disabled(m.laeuft || ordnerLaedt)
+                }
             } header: {
                 HStack {
                     Text("In Ordner")
@@ -397,6 +470,15 @@ struct AusteilBereich: View {
                             Spacer()
                             Text(z >= anzahl ? "bei allen" : "\(z) von \(anzahl)")
                                 .foregroundStyle(z >= anzahl ? Color.secondary : Palette.kupfer)
+                            Button { loeschDatei = n } label: {
+                                Image(systemName: "trash").foregroundStyle(Palette.terrakotta)
+                            }
+                            .buttonStyle(.borderless)
+                            .disabled(m.laeuft)
+                            .help("Bei allen Schülern löschen")
+                        }
+                        .contextMenu {
+                            Button("Bei allen Schülern löschen …", systemImage: "trash", role: .destructive) { loeschDatei = n }
                         }
                     }
                 }
@@ -414,7 +496,35 @@ struct AusteilBereich: View {
             if case let .success(urls) = r { hinzufuegen(urls) }
         }
         .sheet(isPresented: $meinDrive) {
-            MeinDriveAuswahl { neu in dateien.append(contentsOf: neu) }
+            MeinDriveAuswahl { neu in aufnehmen(neu) }
+        }
+        .confirmationDialog("„\(loeschDatei ?? "")“ bei allen \(anzahl) Schülern der \(m.klasse) löschen?",
+                            isPresented: Binding(get: { loeschDatei != nil }, set: { if !$0 { loeschDatei = nil } }),
+                            titleVisibility: .visible) {
+            Button("Löschen", role: .destructive) {
+                guard let n = loeschDatei else { return }
+                loeschDatei = nil
+                Task {
+                    await m.loeschenBeiAllen(ziel.isEmpty ? n : ziel + "/" + n, n)
+                    stand += 1
+                }
+            }
+            Button("Abbrechen", role: .cancel) { loeschDatei = nil }
+        } message: {
+            Text("Die Datei verschwindet aus allen Schüler-Spaces, auch wenn ein Kind schon darin gearbeitet hat.")
+        }
+        .confirmationDialog("Ordner „\(ziel.replacingOccurrences(of: "/", with: " › "))“ bei allen \(anzahl) Schülern der \(m.klasse) löschen?",
+                            isPresented: $loeschOrdner, titleVisibility: .visible) {
+            Button("Ordner mit Inhalt löschen", role: .destructive) {
+                let p = ziel
+                Task {
+                    await m.loeschenBeiAllen(p, p.replacingOccurrences(of: "/", with: " › "))
+                    stand += 1
+                }
+            }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("Gelöscht wird der Ordner samt allen Dateien und Unterordnern darin, auch die Arbeiten der Schüler.")
         }
         .confirmationDialog("\(dateien.count) Datei(en) an \(anzahl) Schüler der \(m.klasse) austeilen?",
                             isPresented: $fragen, titleVisibility: .visible) {
@@ -448,8 +558,26 @@ struct AusteilBereich: View {
                             Image(systemName: "minus.circle.fill").foregroundStyle(Palette.terrakotta)
                         }
                         .buttonStyle(.borderless)
+                        if dateien.count > 1 {
+                            Text("\((dateien.firstIndex { $0.id == d.id } ?? 0) + 1).")
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
                         TextField((d.original as NSString).deletingPathExtension, text: $d.name)
                         Text(wirdPDF(d) ? ".pdf" : d.ext).foregroundStyle(wirdPDF(d) && !d.istPDF ? Color.accentColor : .secondary)
+                        if d.umwandelbar {
+                            Button { d.pdf.toggle() } label: {
+                                Label("PDF", systemImage: d.pdf ? "checkmark.circle.fill" : "circle")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(d.pdf ? Color.accentColor : Color.secondary)
+                                    .padding(.horizontal, 8).padding(.vertical, 4)
+                                    .background(Capsule().fill(d.pdf ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.1)))
+                                    .contentShape(Capsule())
+                            }
+                            .buttonStyle(.borderless)
+                            .help(d.pdf ? "Wird als PDF ausgeteilt – antippen, um das Original auszuteilen"
+                                        : "Wird im Original ausgeteilt – antippen, um in PDF umzuwandeln")
+                        }
                         if schonDa(zielName(d)) > 0 {
                             Text("schon da")
                                 .font(.caption.weight(.semibold))
@@ -459,14 +587,25 @@ struct AusteilBereich: View {
                                 .help("Liegt schon bei \(schonDa(zielName(d))) Schüler(n) – wird dort übersprungen")
                         }
                     }
+                    .contextMenu {
+                        Button("Nach oben", systemImage: "arrow.up") { verschieben(d, um: -1) }
+                            .disabled(dateien.first?.id == d.id)
+                        Button("Nach unten", systemImage: "arrow.down") { verschieben(d, um: 1) }
+                            .disabled(dateien.last?.id == d.id)
+                        if d.umwandelbar {
+                            Button(d.pdf ? "Original austeilen" : "In PDF umwandeln", systemImage: "doc.richtext") { d.pdf.toggle() }
+                        }
+                        Button("Entfernen", systemImage: "trash", role: .destructive) { dateien.removeAll { $0.id == d.id } }
+                    }
                 }
-                if dateien.contains(where: { !$0.istPDF }) { Toggle("Alle Formate in PDF umwandeln", isOn: $allesPDF) }
-                if !allesPDF && dateien.contains(where: \.istBild) { Toggle("Bilder als PDF austeilen", isOn: $alsPDF) }
+                .onMove { dateien.move(fromOffsets: $0, toOffset: $1) }
+                if dateien.contains(where: { !$0.istPDF }) { Toggle("Alle in PDF umwandeln", isOn: allePDF) }
             } header: {
                 Text("Ausgewählt (\(dateien.count))")
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Namen antippen zum Ändern – so heißt die Datei dann bei den Schülern.")
+                    Text("Namen antippen zum Ändern – so heißt die Datei dann bei den Schülern. „PDF“ antippen: nur diese Datei umwandeln oder im Original austeilen.")
+                    if dateien.count > 1 { Text(reihenfolgeHinweis) }
                     if !nichtUmwandelbar.isEmpty {
                         Text(nichtUmwandelbar.map(\.original).joined(separator: ", ")
                              + (nichtUmwandelbar.count == 1 ? " lässt" : " lassen")
@@ -485,7 +624,7 @@ struct AusteilBereich: View {
             let zugriff = url.startAccessingSecurityScopedResource()
             defer { if zugriff { url.stopAccessingSecurityScopedResource() } }
             guard let daten = try? Data(contentsOf: url) else { dateiFehler = "„\(url.lastPathComponent)“ lässt sich nicht lesen."; continue }
-            dateien.append(Self.datei(name: url.lastPathComponent, daten: daten))
+            aufnehmen([Self.datei(name: url.lastPathComponent, daten: daten)])
         }
     }
 
@@ -573,7 +712,7 @@ struct AusteilBereich: View {
                 m.schreibe("Hinweis: „\(offen[i].original)“ – \(error.localizedDescription), wird unverändert ausgeteilt")
             }
         }
-        for d in offen where allesPDF && !d.istPDF && !wirdPDF(d) {
+        for d in offen where allePDF.wrappedValue && !d.istPDF && !d.umwandelbar {
             m.schreibe("Hinweis: „\(d.original)“ – Format lässt sich hier nicht umwandeln, wird unverändert ausgeteilt")
         }
         var fehler = 0
@@ -772,13 +911,13 @@ struct OrdnerBereich: View {
             } header: {
                 Text("Anlegen in")
             } footer: {
-                Text("Es werden nur fehlende Ordner ergänzt. Nichts wird gelöscht oder umbenannt.")
+                Text("Es werden nur fehlende Ordner ergänzt. Nichts wird gelöscht oder umbenannt. Ordner bei den Schülern löschen: unter „Austeilen“ den Ordner wählen und „bei allen löschen“ tippen.")
             }
             GrosserKnopf(titel: "\(ordner) Ordner bei \(anzahl) Schülern anlegen",
                          aktiv: anzahl > 0 && ordner > 0 && !m.laeuft) { Task { await anlegen() } }
             ErgebnisAbschnitt(m: m)
         }
-        .confirmationDialog("Ordner mit Unterordnern aus der Struktur nehmen? Bei den Schülern wird nichts gelöscht.",
+        .confirmationDialog("Ordner mit Unterordnern aus der Struktur nehmen? Bei den Schülern wird nichts gelöscht (das geht unter „Austeilen“).",
                             isPresented: Binding(get: { loeschen != nil }, set: { if !$0 { loeschen = nil } }),
                             titleVisibility: .visible) {
             Button("Entfernen", role: .destructive) {
