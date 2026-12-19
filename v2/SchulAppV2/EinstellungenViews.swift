@@ -288,27 +288,38 @@ struct KlasseBearbeitenView: View {
     }
 }
 
-// MARK: - Sync
+// MARK: - ByCS-Drive & Abgleich
 
+/// Einstellungen → ByCS-Drive & Abgleich (aufgeräumt 19.12.): Abgleich, ByCS-Anmeldung, Schülerheft.
+/// Ordner wechseln steht ganz unten unter „Nur bei Problemen“.
 struct SyncEinstellungenView: View {
     @EnvironmentObject private var store: SyncStore
+    @EnvironmentObject private var abo: KalenderAbo
     @State private var neuFragen = false
-    @State private var passwortAendern = false
+    @State private var driveAngemeldet: Bool?
+    @State private var driveOffen = false
+    @State private var spacesOffen = false
 
     var body: some View {
         Form {
-            Section("ByCS-Drive") {
-                LabeledContent("Ordner", value: store.ordnerName ?? "–")
-                LabeledContent("Zuletzt abgeglichen") {
-                    if let d = store.letzterSync {
-                        Text(d, format: .dateTime.day().month().hour().minute())
-                    } else {
-                        Text("noch nie")
+            Section {
+                HStack(spacing: 12) {
+                    Image(systemName: store.syncFehler != nil ? "exclamationmark.icloud.fill" : "checkmark.icloud.fill")
+                        .font(.title2)
+                        .foregroundStyle(store.syncFehler != nil ? Palette.terrakotta : Palette.salbei)
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let f = store.syncFehler {
+                            Text("Abgleich hat nicht geklappt").font(.headline)
+                            Text(f).font(.caption).foregroundStyle(.secondary)
+                        } else if let d = store.letzterSync {
+                            Text("Alles abgeglichen").font(.headline)
+                            Text("Zuletzt \(d, format: .dateTime.day().month().hour().minute()) Uhr").font(.caption).foregroundStyle(.secondary)
+                        } else {
+                            Text("Noch nicht abgeglichen").font(.headline)
+                        }
                     }
                 }
-                if let f = store.syncFehler {
-                    Label(f, systemImage: "exclamationmark.triangle").foregroundStyle(Palette.terrakotta)
-                }
+                .padding(.vertical, 4)
                 Button {
                     Task { await store.sync() }
                 } label: {
@@ -319,15 +330,100 @@ struct SyncEinstellungenView: View {
                     }
                 }
                 .disabled(store.syncLaeuft)
-            }
-            SchuelerAppEinstellungenView()
-            Section {
-                Button("Anderen Ordner oder anderes Sync-Passwort …") { neuFragen = true }
+            } header: {
+                Text("Abgleich mit deinen anderen Geräten")
             } footer: {
-                Text("Die Daten bleiben dabei auf diesem Gerät erhalten und werden mit dem neuen Ordner zusammengeführt.")
+                Text("Läuft von selbst beim Start, nach Änderungen und alle 5 Minuten. Ordner: \(store.ordnerName ?? "–")")
             }
+
+            Section {
+                HStack {
+                    switch driveAngemeldet {
+                    case .some(true):
+                        Label("Angemeldet", systemImage: "checkmark.circle.fill").foregroundStyle(Palette.salbei)
+                    case .some(false):
+                        Label("Nicht angemeldet", systemImage: "xmark.circle").foregroundStyle(Palette.terrakotta)
+                    case .none:
+                        ProgressView().controlSize(.small)
+                    }
+                    Spacer()
+                    Button(driveAngemeldet == true ? "ByCS-Drive öffnen" : "Jetzt anmelden …") { driveOffen = true }
+                        .buttonStyle(.bordered)
+                }
+            } header: {
+                Text("Anmeldung im ByCS-Drive")
+            } footer: {
+                Text("Brauchst du für Klassen aus ByCS, das Schülerheft, Austeilen und Korrigieren.")
+            }
+
+            Section {
+                Button("Schüler-Spaces anlegen …", systemImage: "person.badge.plus") { spacesOffen = true }
+                    .disabled(driveAngemeldet != true)
+            } header: {
+                Text("Austeilen und Korrigieren")
+            } footer: {
+                Text("Jeder Schüler bekommt einen eigenen Space „Klasse – Name“. Dorthin teilst du aus, dort korrigierst du.")
+            }
+
+            SchuelerAppEinstellungenView()
+
+            Section {
+                Button("Anderen Ordner oder anderes Sync-Passwort wählen …") { neuFragen = true }
+            } header: {
+                Text("Nur bei Problemen")
+            } footer: {
+                Text("Nur nötig, wenn du den Ordner im ByCS-Drive verschoben hast oder das Passwort auf einem anderen Gerät geändert wurde. Deine Daten auf diesem Gerät bleiben erhalten.")
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("ByCS-Drive & Abgleich")
+        #if os(macOS)
+        .sheet(isPresented: $spacesOffen) { SchuelerSpacesView() }
+        #else
+        .fullScreenCover(isPresented: $spacesOffen) { SchuelerSpacesView() }
+        #endif
+        .task { driveAngemeldet = await DriveBrowser.shared.token() != nil }
+        .sheet(isPresented: $driveOffen, onDismiss: {
+            Task { driveAngemeldet = await DriveBrowser.shared.token() != nil }
+        }) {
+            NavigationStack {
+                DriveView()
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { driveOffen = false } } }
+                    #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                    #endif
+            }
+            .environmentObject(store)
+            .environmentObject(abo)
+            #if os(macOS)
+            .frame(minWidth: 820, minHeight: 620)
+            #endif
+        }
+        .confirmationDialog("Ordner oder Sync-Passwort neu wählen?", isPresented: $neuFragen, titleVisibility: .visible) {
+            Button("Ja, neu wählen") { store.neuEinrichten() }
+        } message: {
+            Text("Du kommst zurück zum Schritt „Sync-Passwort“. Deine Daten auf diesem Gerät bleiben erhalten und werden mit dem gewählten Ordner zusammengeführt.")
+        }
+    }
+}
+
+// MARK: - Sicherheit
+
+/// Einstellungen → Sicherheit: App-Sperre und Sync-Passwort.
+struct SicherheitEinstellungenView: View {
+    @EnvironmentObject private var store: SyncStore
+    @State private var passwortAendern = false
+
+    var body: some View {
+        Form {
             Section {
                 AppSperreEinstellungen()
+            } header: {
+                Text("App-Sperre")
+            } footer: {
+                Text("Lehrerpult sperrt sich, wenn du die App verlässt oder das Gerät sperrst. Öffnen mit Face ID, Touch ID oder Code.")
+            }
+            Section {
                 Button("Sync-Passwort ändern …", systemImage: "key") { passwortAendern = true }
                 if store.passwortZuKurz {
                     Label("Dein Sync-Passwort ist kürzer als \(SyncStore.passwortMindestlaenge) Zeichen. Bitte ändere es.",
@@ -335,17 +431,14 @@ struct SyncEinstellungenView: View {
                         .foregroundStyle(Palette.terrakotta)
                 }
             } header: {
-                Text("Datenschutz")
+                Text("Sync-Passwort")
             } footer: {
                 Text("Alle Daten werden mit AES-256 verschlüsselt, bevor sie ins ByCS-Drive gelangen. Der Schlüssel entsteht aus deinem Sync-Passwort und verlässt dieses Gerät nicht. Erstellte PDFs werden beim Sperren und beim Start der App gelöscht; zum Aufheben bitte „Teilen“ bzw. „Sichern“ verwenden.")
             }
         }
         .formStyle(.grouped)
-        .navigationTitle("Sync")
+        .navigationTitle("Sicherheit")
         .sheet(isPresented: $passwortAendern) { PasswortAendernView() }
-        .confirmationDialog("Sync neu einrichten?", isPresented: $neuFragen) {
-            Button("Neu einrichten") { store.neuEinrichten() }
-        }
     }
 }
 
@@ -373,7 +466,7 @@ struct PasswortAendernView: View {
                     SecureField("Neues Sync-Passwort (mind. \(SyncStore.passwortMindestlaenge) Zeichen)", text: $neu)
                     SecureField("Neues Sync-Passwort wiederholen", text: $wiederholung)
                 } footer: {
-                    Text("Tipp: ein Satz aus mehreren Wörtern ist sicher und gut zu merken. Danach auf dem anderen Gerät unter Sync „Anderen Ordner oder anderes Sync-Passwort …“ wählen und das neue Passwort eingeben. Ohne Passwort lassen sich die Daten nicht wiederherstellen, bitte sicher aufbewahren (z. B. ausgedruckt im Dienstzimmer).")
+                    Text("Tipp: ein Satz aus mehreren Wörtern ist sicher und gut zu merken. Danach auf dem anderen Gerät unter Einstellungen → ByCS-Drive & Abgleich → „Anderen Ordner oder anderes Sync-Passwort wählen …“ antippen und das neue Passwort eingeben. Ohne Passwort lassen sich die Daten nicht wiederherstellen, bitte sicher aufbewahren (z. B. ausgedruckt im Dienstzimmer).")
                 }
                 if let fehler {
                     Label(fehler, systemImage: "exclamationmark.triangle").foregroundStyle(Palette.terrakotta)

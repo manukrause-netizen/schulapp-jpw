@@ -26,6 +26,8 @@ struct MehrView: View {
                 .padding(.vertical, 4)
             }
 
+            HeftStilWahl()
+
             Section {
                 LabeledContent("Klasse", value: heft.daten.klasse ?? "noch unbekannt")
                 LabeledContent("ByCS-Konto") {

@@ -88,7 +88,7 @@ struct NotenAbschnitt: View {
         } footer: {
             Text("Standard: Probe 2- oder 3-fach, Kurzprobe und Mündlich 1-fach, Sonstiges 0,5-fach. Beim Eintragen änderbar.")
         }
-        .quickLookPreview($vorschau)
+        .pdfVorschau($vorschau)
     }
 }
 

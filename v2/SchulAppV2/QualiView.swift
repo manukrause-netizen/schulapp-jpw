@@ -20,7 +20,7 @@ struct QualiView: View {
                     Picker("Klasse", selection: Binding(get: { k.id.uuidString }, set: { klasseID = $0; auswahl = nil })) {
                         ForEach(klassen) { Text($0.name).tag($0.id.uuidString) }
                     }
-                    .pickerStyle(.menu).fixedSize()
+                    .dropDown(k.name, titel: "Klasse")
                     Spacer()
                 }
                 .padding(.horizontal).padding(.vertical, 10)
@@ -52,7 +52,6 @@ struct QualiView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                ErklaerLeiste(text: "Qualimodus für die 9. Jahrgangsstufe: Gesamtbewertung nach MSO §§ 23–26. Bestanden mit Gesamtbewertung mindestens 3,0 (Teiler 18).")
             }
         } else {
             ContentUnavailableView("Keine Klassen", systemImage: "person.3",

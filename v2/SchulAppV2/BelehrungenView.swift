@@ -193,7 +193,7 @@ struct BelehrungenView: View {
                 inhalt(k)
                     .sheet(item: $detail) { b in BelehrungDetail(belehrung: b, klasse: k) }
                     .sheet(item: $neu) { b in BelehrungBearbeiten(b: b, istNeu: true) }
-                    .quickLookPreview($vorschau)
+                    .pdfVorschau($vorschau)
                     .toolbar {
                         ToolbarItem {
                             Button { neu = Belehrung(titel: "", kategorie: Belehrung.Kategorie.sonstiges.rawValue) } label: {
@@ -244,7 +244,7 @@ struct BelehrungenView: View {
                         Picker("Klasse", selection: Binding(get: { k.id.uuidString }, set: { klasseID = $0 })) {
                             ForEach(klassen) { Text($0.name).tag($0.id.uuidString) }
                         }
-                        .pickerStyle(.menu).fixedSize()
+                        .dropDown(k.name, titel: "Klasse")
                     } else {
                         Text("Klasse \(k.name)").font(.headline)
                     }

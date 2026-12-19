@@ -24,7 +24,12 @@ struct ZeugnisErstellungView: View {
             VStack(spacing: 0) {
                 kopf(k, arten: arten, art: a)
                 Divider()
-                if k.schuelerSortiert.isEmpty {
+                if a == .leg {
+                    // Lernentwicklungsgespräch wird neu konzipiert (Entscheidung Manu 17.12.2026).
+                    ContentUnavailableView("Inhalt folgt", systemImage: "person.2.wave.2",
+                                           description: Text("Das Lernentwicklungsgespräch wird gerade neu gestaltet."))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if k.schuelerSortiert.isEmpty {
                     ContentUnavailableView("Keine Schüler", systemImage: "person.3",
                                            description: Text("Trage die Schüler unter Einstellungen → Klassen → \(k.name) ein."))
                 } else {
@@ -44,10 +49,9 @@ struct ZeugnisErstellungView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
-                ErklaerLeiste(text: "Zeugnistexte nach den Zeugnisvorgaben der JPW. Schuljahr \(ZeugnisTermine.schuljahr), \(a.rawValue) im \(a.praesens ? "Präsens" : "Präteritum").")
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .quickLookPreview($vorschau)
+            .pdfVorschau($vorschau)
             .sheet(isPresented: $vorgabenZeigen) { ZeugnisVorgabenView() }
         } else {
             ContentUnavailableView("Keine Klassen", systemImage: "person.3",
@@ -60,19 +64,18 @@ struct ZeugnisErstellungView: View {
             Picker("Klasse", selection: Binding(get: { k.id.uuidString }, set: { klasseID = $0; auswahl = nil })) {
                 ForEach(klassen) { Text($0.name).tag($0.id.uuidString) }
             }
-            .pickerStyle(.menu).fixedSize()
+            .dropDown(k.name, titel: "Klasse")
             Picker("Zeugnis", selection: Binding(get: { a }, set: { art = $0 })) {
                 ForEach(arten) { Text($0.rawValue).tag($0) }
             }
-            .pickerStyle(.menu).fixedSize()
+            .dropDown(a.rawValue)
             Spacer()
             Menu {
                 Button("Alle Zeugnisse der Klasse (PDF)", systemImage: "doc.on.doc") {
+                    guard a != .leg else { return }
                     let inhalte = k.schuelerSortiert.map { store.zeugnisInhalt(store.zeugnis(klasse: k.id, schueler: $0.id, art: a), klasse: k, schueler: $0) }
                     vorschau = ZeugnisPDF.pdf(inhalte, name: "\(a.rawValue) \(k.name)")
                 }
-                Divider()
-                Button("Schule, Unterschriften und Bausteine …", systemImage: "slider.horizontal.3") { vorgabenZeigen = true }
             } label: { Label("Mehr", systemImage: "ellipsis.circle") }
                 .fixedSize()
         }
@@ -149,6 +152,7 @@ struct ZeugnisFormular: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 kopf(inhalt)
+                if schueler.geschlecht == nil { geschlechtHinweis() }
                 if !warn.isEmpty { hinweise(warn) }
                 bereich("Sozialverhalten", feld: "sozial", teil: Bausteine.sozial, beob: .sozialverhalten)
                 bereich("Lern- und Arbeitsverhalten", feld: "lav", teil: Bausteine.lernArbeit, beob: .arbeitsverhalten)
@@ -180,7 +184,7 @@ struct ZeugnisFormular: View {
             }
         }
         }
-        .quickLookPreview($vorschau)
+        .pdfVorschau($vorschau)
         .onAppear {
             let g = store.zeugnis(klasse: klasse.id, schueler: schueler.id, art: art)
             e = g
@@ -245,6 +249,31 @@ struct ZeugnisFormular: View {
         }
     }
 
+    /// Ohne Geschlecht bleibt die Bezeichnung immer der Vorname; hier direkt nachtragen.
+    private func geschlechtHinweis() -> some View {
+        HStack(spacing: 12) {
+            Label("Geschlecht fehlt: Die Bezeichnung (Vorname, er/sie, der Schüler/die Schülerin) wechselt erst, wenn es eingetragen ist.",
+                  systemImage: "person.fill.questionmark")
+                .foregroundStyle(Palette.kupfer)
+            Spacer()
+            ForEach(["männlich", "weiblich"], id: \.self) { g in
+                Button(g) { geschlechtSetzen(g) }.buttonStyle(.bordered)
+            }
+        }
+        .font(.callout)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Palette.kupfer.opacity(0.1)))
+    }
+
+    private func geschlechtSetzen(_ g: String) {
+        guard var k = store.doc.klassen.aktiv.first(where: { $0.id == klasse.id }),
+              let i = k.schueler?.firstIndex(where: { $0.id == schueler.id }) else { return }
+        k.schueler?[i].geschlecht = g
+        k.geaendert = Date()
+        store.speichere(k, in: \.klassen)
+    }
+
     private func hinweise(_ w: [String]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(w, id: \.self) { Label($0, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Palette.kupfer) }
@@ -293,7 +322,8 @@ struct ZeugnisFormular: View {
                 .textFieldStyle(.roundedBorder)
             HStack(spacing: 12) {
                 if e.istGeaendert(feld) {
-                    Label("Von Hand geändert", systemImage: "pencil").font(.caption).foregroundStyle(.secondary)
+                    Label("Von Hand geändert, Bezeichnung wechselt im Zeugnis automatisch", systemImage: "pencil")
+                        .font(.caption).foregroundStyle(.secondary)
                     Button("Neu aus Bausteinen") { e.texte[feld] = nil }.font(.caption)
                 }
                 Spacer()
@@ -715,7 +745,7 @@ struct ZeugnisVorgabenView: View {
                     TextField("Klassenleitung (Name)", text: $v.klassenleitung)
                 }
                 Section {
-                    ForEach([ZeugnisArt.zwischen, .leg, .jahres, .abschluss]) { a in
+                    ForEach([ZeugnisArt.zwischen, .jahres, .abschluss]) { a in
                         DatePicker(a.rawValue, selection: Binding(
                             get: { v.datum[a.rawValue].map(Tag.parse) ?? ZeugnisTermine.standardDatum(a) },
                             set: { v.datum[a.rawValue] = Tag.iso($0) }), displayedComponents: .date)

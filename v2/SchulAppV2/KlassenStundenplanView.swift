@@ -68,6 +68,8 @@ struct KlassenStundenplanView: View {
         }
         #if os(macOS)
         .frame(minWidth: 860, idealWidth: 960, minHeight: 640, idealHeight: 720)
+        #else
+        .grossesBlatt()
         #endif
     }
 
@@ -82,8 +84,7 @@ struct KlassenStundenplanView: View {
                 Picker("Klasse", selection: Binding(get: { k.id.uuidString }, set: { klasseID = $0 })) {
                     ForEach(store.klassen) { Text($0.name).tag($0.id.uuidString) }
                 }
-                .pickerStyle(.menu)
-                .fixedSize()
+                .dropDown(k.name, titel: "Klasse")
                 Button { meineStundenUebernehmen(k) } label: {
                     Label("Meine Stunden übernehmen", systemImage: "square.and.arrow.down")
                 }
@@ -105,7 +106,7 @@ struct KlassenStundenplanView: View {
     @ViewBuilder private func hinweise(_ k: Klasse) -> some View {
         let name = k.name.trimmingCharacters(in: .whitespaces)
         if store.doc.einstellungen.schuelerApp?.aktiv != true {
-            Label("Die Übertragung an das Schülerheft ist ausgeschaltet (Einstellungen → Schüler-App).", systemImage: "info.circle")
+            Label("Die Übertragung an das Schülerheft ist ausgeschaltet (Einstellungen → ByCS-Drive & Abgleich).", systemImage: "info.circle")
                 .font(.callout).foregroundStyle(.secondary)
         } else if !ordner.spaces.isEmpty && ordner.spaces[name] == nil {
             Label("Für \(name) gibt es noch keinen Space „\(KlassenOrdner.spaceName(name))“. Ohne ihn kommt der Plan nicht im Schülerheft an.",

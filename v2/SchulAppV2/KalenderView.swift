@@ -56,7 +56,6 @@ struct KalenderView: View {
         .toolbar {
             ToolbarItem {
                 Menu {
-                    Button("Einstellungen …") { aboZeigen = true }
                     Button("Neu laden") { Task { await abo.laden(store.doc.einstellungen.aktiveAbos, erzwingen: true) } }
                 } label: { Label("Optionen", systemImage: "ellipsis.circle") }
             }
@@ -126,7 +125,7 @@ struct KalenderView: View {
             if let f = abo.fehler {
                 Label(f, systemImage: "exclamationmark.triangle").foregroundStyle(Palette.kupfer).font(.caption)
             } else if store.doc.einstellungen.aktiveAbos.isEmpty {
-                Button { aboZeigen = true } label: { Label("Schulmanager-Kalender einbinden …", systemImage: "link") }
+                Button { aboZeigen = true } label: { Label("Kalenderabo hinzufügen …", systemImage: "link") }
                     .buttonStyle(.borderless).font(.callout)
             }
         }
@@ -160,8 +159,9 @@ struct KalenderQuelle {
                              beginn: b, ende: b.map { $0.addingTimeInterval(45 * 60) }, termin: t, am: tag))
         }
         for e in abo.ereignisse(am: tag) {
-            var teile = ["Schulmanager"]
-            if !e.kategorie.isEmpty && e.kategorie != "Schulmanager" { teile.append(e.kategorie) }
+            // Nur Kategorie bzw. Abo-Name, nicht immer „Schulmanager“ (Abos können auch der Schulkalender sein).
+            var teile: [String] = []
+            if !e.kategorie.isEmpty { teile.append(e.kategorie) }
             if !e.ort.isEmpty { teile.append(e.ort) }
             z.append(KalenderView.Eintrag(id: "sm" + e.id, titel: e.istProbe ? "Klassenarbeit: \(e.titel)" : e.titel,
                              detail: teile.joined(separator: " · "),
@@ -568,9 +568,9 @@ struct KalenderAboView: View {
                         }
                         .disabled(text.isEmpty)
                     } header: {
-                        Text("Abo-Adressen aus dem Schulmanager einfügen")
+                        Text("Kalenderabos hinzufügen")
                     } footer: {
-                        Text("Im Schulmanager Online: Kalender → „Abonnieren“. Dort die ganze Seite „Adressen für das Abonnement“ markieren, kopieren und hier einfügen. Die App erkennt die Kategorien selbst. Ein einzelner Link geht auch.")
+                        Text("Abo-Adresse einfügen (webcal:// oder https://), z. B. den offiziellen Schulkalender. Mehrere Adressen auf einmal gehen auch.")
                     }
                 }
                 if !kategorien.isEmpty {

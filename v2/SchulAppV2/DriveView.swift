@@ -135,7 +135,7 @@ struct DriveView: View {
                     Button { austeilen = true } label: {
                         Label("Austeilen", systemImage: "square.and.arrow.up.on.square")
                     }
-                    .help("Dateien an eine Klasse austeilen, Ordner und Schüler-Spaces anlegen")
+                    .help("Dateien an eine Klasse austeilen und Ordner anlegen")
                     Button {
                         #if os(macOS)
                         openWindow(id: "korrigieren")

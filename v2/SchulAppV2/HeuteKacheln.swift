@@ -63,8 +63,7 @@ struct SchnelleBeobachtungKachel: View {
                                 Text("\(s.nachname), \(s.vorname)").tag(UUID?.some(s.id))
                             }
                         }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
+                        .dropDown(k.schueler?.first { $0.id == schuelerID }.map { "\($0.vorname) \($0.nachname)" } ?? "Schüler wählen")
                     }
                     formular(k)
                 }
@@ -99,9 +98,7 @@ struct SchnelleBeobachtungKachel: View {
         })) {
             ForEach(store.klassen) { Text($0.name).tag($0.id) }
         }
-        .labelsHidden()
-        .pickerStyle(.menu)
-        .fixedSize()
+        .dropDown(k.name)
     }
 
     /// Alle Schüler als Knöpfe (Vorname, Nachname abgekürzt); der gewählte ist hervorgehoben.
@@ -130,8 +127,7 @@ struct SchnelleBeobachtungKachel: View {
         Picker("Art", selection: $art) {
             ForEach(Self.arten, id: \.self) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
         }
-        .labelsHidden()
-        .pickerStyle(.menu)
+        .dropDown(art.rawValue)
 
         if groesse != .klein, let sid = schuelerID, let s = k.schueler?.first(where: { $0.id == sid }) {
             Text("\(s.vorname) \(s.nachname)").font(.headline)
@@ -416,9 +412,6 @@ struct DirektlinksKachel: View {
                     .help(l.url)
                 }
             }
-            Button("Links bearbeiten", systemImage: "pencil") { bearbeiten = true }
-                .font(.callout)
-                .buttonStyle(.borderless)
         }
         .sheet(isPresented: $bearbeiten) {
             DirektlinksBearbeiten(links: links) { neu in

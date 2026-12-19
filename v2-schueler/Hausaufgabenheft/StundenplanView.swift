@@ -135,7 +135,7 @@ struct StundenplanView: View {
                     .padding(.horizontal, breite == .regular ? 24 : 16)
                     .padding(.vertical, 12)
                 }
-                .background(Color(.systemGroupedBackground))
+                .heftHintergrund()
             } else {
                 ContentUnavailableView("Noch kein Stundenplan", systemImage: "calendar",
                                        description: Text("Sobald eine Lehrkraft den Stundenplan deiner Klasse schickt, erscheint er hier."))
@@ -274,7 +274,7 @@ struct StundenplanView: View {
                         if i < zeilen.count - 1 { Divider().padding(.leading, 68) }
                     }
                 }
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+                .kachelHintergrund(14)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
         }

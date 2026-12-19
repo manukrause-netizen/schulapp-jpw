@@ -50,29 +50,27 @@ struct UnterrichtView: View {
                         // iPad hochkant mit Seitenleiste: Woche seitlich verschiebbar statt aus dem Bild zu laufen.
                         // Woche passt sich der Fensterbreite an; erst unter 560 pt seitlich verschiebbar.
                         SeitlichVerschiebbar(minBreite: 560) { raster }
+                        // Lehrnachweis unten rechts unter dem Wochenplan (Wunsch Manu).
+                        HStack {
+                            Spacer()
+                            Button { blatt = .nachweis } label: {
+                                Label("Lehrnachweis", systemImage: "doc.richtext")
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.large)
+                        }
+                        .padding(.top, 4)
                     }
                     .padding()
                 }
             }
         }
         .navigationTitle("Unterricht")
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button("Stundenplan festlegen …", systemImage: "tablecells") { blatt = .vorlage }
-                    Button("Klassenstundenplan …", systemImage: "person.3.sequence") { blatt = .klassenplan }
-                    Button("Fächerfarben …", systemImage: "paintpalette") { blatt = .farben }
-                    Button("Lehrnachweis …", systemImage: "doc.richtext") { blatt = .nachweis }
-                } label: {
-                    Label("Mehr", systemImage: "ellipsis.circle")
-                }
-            }
-        }
         .sheet(item: $blatt) { b in
             switch b {
             case .stunde(let s): StundeBearbeiten(auswahl: s)
             case .taetigkeit(let t, let neu): TaetigkeitBearbeiten(t: t, istNeu: neu)
-            case .nachweis: LehrnachweisView()
+            case .nachweis: LehrnachweisView().grossesBlatt()
             case .vorlage: StundenplanVorlageView()
             case .klassenplan: KlassenStundenplanView()
             case .farben: FachFarbenView()
