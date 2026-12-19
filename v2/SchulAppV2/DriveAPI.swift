@@ -186,6 +186,14 @@ extension DriveAPI {
         return neu
     }
 
+    /// Datei oder Ordner (mit Inhalt) löschen; false, wenn es ihn nicht gab.
+    @discardableResult
+    static func loeschen(_ s: DriveSpace, _ pfad: String) async throws -> Bool {
+        guard !pfad.isEmpty else { return false } // nie den ganzen Space
+        let (_, h) = try await anfrage(url(s, pfad), methode: "DELETE", erlaubt: [404])
+        return h.statusCode != 404
+    }
+
     private static func q(_ text: String) -> String {
         text.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? text
     }

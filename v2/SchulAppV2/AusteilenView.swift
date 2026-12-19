@@ -125,6 +125,27 @@ final class Austeilen: ObservableObject {
 
     func schreibe(_ text: String, _ art: LogZeile.Art = .normal) { log.append(LogZeile(text: text, art: art)) }
 
+    /// Datei oder Ordner bei allen Schülern der Klasse löschen (mit Protokoll im Ergebnis).
+    func loeschenBeiAllen(_ pfad: String, _ anzeige: String) async {
+        let sch = schueler()
+        guard !pfad.isEmpty, !sch.isEmpty else { return }
+        neuerLauf()
+        defer { laeuft = false }
+        var weg = 0, fehler = 0
+        for (i, s) in sch.enumerated() {
+            do {
+                if try await DriveAPI.loeschen(s, pfad) { weg += 1; schreibe("\(s.schueler) – gelöscht") }
+                else { schreibe("\(s.schueler) – nicht vorhanden", .leise) }
+            } catch {
+                schreibe("\(s.schueler) – \(error.localizedDescription)", .fehler)
+                fehler += 1
+            }
+            fortschritt = Double(i + 1) / Double(sch.count)
+        }
+        schreibe(fehler > 0 ? "Fertig mit \(fehler) Fehler(n)" : "„\(anzeige)“ bei \(weg) Schüler(n) gelöscht",
+                 fehler > 0 ? .fehler : .ok)
+    }
+
     /// Ordnerinhalt bei allen Schülern gleichzeitig lesen.
     func listeBeiAllen(_ schueler: [DriveSpace], _ pfad: String) async -> [String: [DriveEintrag]] {
         await withTaskGroup(of: (String, [DriveEintrag]).self) { gruppe in
@@ -325,6 +346,9 @@ struct AusteilBereich: View {
     @State private var ziehen = false
     @State private var dateiFehler: String?
     @State private var ordnerLaedt = false
+    /// Zum Löschen vorgemerkt (Sicherheitsabfrage): ausgeteilte Datei im Zielordner bzw. der Zielordner selbst.
+    @State private var loeschDatei: String?
+    @State private var loeschOrdner = false
     /// Zähler zum Neuladen von Ordnern und „Schon in …“ (Knopf, Rückkehr in die App).
     @State private var stand = 0
     @Environment(\.scenePhase) private var phase
@@ -398,6 +422,13 @@ struct AusteilBereich: View {
                 .pickerStyle(.menu)
                 .disabled(ordnerLaedt)
                 Toggle("Fortlaufend nummerieren", isOn: $nummerieren)
+                if !ziel.isEmpty && anzahl > 0 {
+                    Button(role: .destructive) { loeschOrdner = true } label: {
+                        Label("Ordner „\((ziel as NSString).lastPathComponent)“ bei allen löschen …", systemImage: "trash")
+                            .foregroundStyle(Palette.terrakotta)
+                    }
+                    .disabled(m.laeuft || ordnerLaedt)
+                }
             } header: {
                 HStack {
                     Text("In Ordner")
@@ -436,6 +467,15 @@ struct AusteilBereich: View {
                             Spacer()
                             Text(z >= anzahl ? "bei allen" : "\(z) von \(anzahl)")
                                 .foregroundStyle(z >= anzahl ? Color.secondary : Palette.kupfer)
+                            Button { loeschDatei = n } label: {
+                                Image(systemName: "trash").foregroundStyle(Palette.terrakotta)
+                            }
+                            .buttonStyle(.borderless)
+                            .disabled(m.laeuft)
+                            .help("Bei allen Schülern löschen")
+                        }
+                        .contextMenu {
+                            Button("Bei allen Schülern löschen …", systemImage: "trash", role: .destructive) { loeschDatei = n }
                         }
                     }
                 }
@@ -454,6 +494,34 @@ struct AusteilBereich: View {
         }
         .sheet(isPresented: $meinDrive) {
             MeinDriveAuswahl { neu in aufnehmen(neu) }
+        }
+        .confirmationDialog("„\(loeschDatei ?? "")“ bei allen \(anzahl) Schülern der \(m.klasse) löschen?",
+                            isPresented: Binding(get: { loeschDatei != nil }, set: { if !$0 { loeschDatei = nil } }),
+                            titleVisibility: .visible) {
+            Button("Löschen", role: .destructive) {
+                guard let n = loeschDatei else { return }
+                loeschDatei = nil
+                Task {
+                    await m.loeschenBeiAllen(ziel.isEmpty ? n : ziel + "/" + n, n)
+                    stand += 1
+                }
+            }
+            Button("Abbrechen", role: .cancel) { loeschDatei = nil }
+        } message: {
+            Text("Die Datei verschwindet aus allen Schüler-Spaces, auch wenn ein Kind schon darin gearbeitet hat.")
+        }
+        .confirmationDialog("Ordner „\(ziel.replacingOccurrences(of: "/", with: " › "))“ bei allen \(anzahl) Schülern der \(m.klasse) löschen?",
+                            isPresented: $loeschOrdner, titleVisibility: .visible) {
+            Button("Ordner mit Inhalt löschen", role: .destructive) {
+                let p = ziel
+                Task {
+                    await m.loeschenBeiAllen(p, p.replacingOccurrences(of: "/", with: " › "))
+                    stand += 1
+                }
+            }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("Gelöscht wird der Ordner samt allen Dateien und Unterordnern darin, auch die Arbeiten der Schüler.")
         }
         .confirmationDialog("\(dateien.count) Datei(en) an \(anzahl) Schüler der \(m.klasse) austeilen?",
                             isPresented: $fragen, titleVisibility: .visible) {
@@ -840,13 +908,13 @@ struct OrdnerBereich: View {
             } header: {
                 Text("Anlegen in")
             } footer: {
-                Text("Es werden nur fehlende Ordner ergänzt. Nichts wird gelöscht oder umbenannt.")
+                Text("Es werden nur fehlende Ordner ergänzt. Nichts wird gelöscht oder umbenannt. Ordner bei den Schülern löschen: unter „Austeilen“ den Ordner wählen und „bei allen löschen“ tippen.")
             }
             GrosserKnopf(titel: "\(ordner) Ordner bei \(anzahl) Schülern anlegen",
                          aktiv: anzahl > 0 && ordner > 0 && !m.laeuft) { Task { await anlegen() } }
             ErgebnisAbschnitt(m: m)
         }
-        .confirmationDialog("Ordner mit Unterordnern aus der Struktur nehmen? Bei den Schülern wird nichts gelöscht.",
+        .confirmationDialog("Ordner mit Unterordnern aus der Struktur nehmen? Bei den Schülern wird nichts gelöscht (das geht unter „Austeilen“).",
                             isPresented: Binding(get: { loeschen != nil }, set: { if !$0 { loeschen = nil } }),
                             titleVisibility: .visible) {
             Button("Entfernen", role: .destructive) {
