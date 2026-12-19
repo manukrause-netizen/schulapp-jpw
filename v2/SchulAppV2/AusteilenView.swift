@@ -31,16 +31,6 @@ extension Array where Element == OrdnerKnoten {
         if p.count == 1 { remove(at: p[0]) } else { self[p[0]].kinder.entferne(pfad: [Int](p.dropFirst())) }
     }
 
-    /// Ordner (mit Unterordnern) per Pfad wie „Mathematik/Brüche“ aus der Struktur nehmen; true, wenn gefunden.
-    @discardableResult
-    mutating func entferne(pfad: String) -> Bool {
-        let teile = pfad.split(separator: "/").map(String.init)
-        guard let erster = teile.first,
-              let i = firstIndex(where: { Austeilen.sauber($0.name) == erster }) else { return false }
-        if teile.count == 1 { remove(at: i); return true }
-        return self[i].kinder.entferne(pfad: teile.dropFirst().joined(separator: "/"))
-    }
-
     /// Alle Ordnerpfade, z. B. „Mathematik“, „Mathematik/Brüche“.
     func pfade(_ vor: String = "") -> [String] {
         flatMap { k -> [String] in
@@ -528,12 +518,11 @@ struct AusteilBereich: View {
                 let p = ziel
                 Task {
                     await m.loeschenBeiAllen(p, p.replacingOccurrences(of: "/", with: " › "))
-                    // Gelöschten Ordner überall verschwinden lassen: Auswahl, Ordnerliste und gespeicherte Struktur
-                    // (sonst würde „Ordner anlegen“ ihn wieder erzeugen).
+                    // Gelöschten Ordner aus Auswahl und Ordnerliste nehmen. Die gemeinsame Vorlage unter „Ordner“
+                    // bleibt (Entscheidung Manu 19.12.), sie gilt auch für andere Klassen.
                     zielOrdner.removeAll { $0 == p || $0.hasPrefix(p + "/") }
                     ziel = (p as NSString).deletingLastPathComponent
                     if !zielOrdner.contains(ziel) { ziel = "" }
-                    m.baum.entferne(pfad: p)
                     vorhanden = [:]
                     await neuLadenNachLoeschen()
                 }
