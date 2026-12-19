@@ -154,7 +154,7 @@ struct RootView: View {
             }
         }
         static let module: [Item] = [.heute, .unterricht, .tafel, .schueler, .noten, .hausaufgaben, .proben, .listen, .kalender, .belehrungen, .drive, .mail]
-        static let einstellungsEintraege: [Item] = [.klassen, .schule, .sync]
+        static let einstellungsEintraege: [Item] = [.einstellungen]
     }
 
     @EnvironmentObject private var store: SyncStore
@@ -323,10 +323,8 @@ struct RootView: View {
                     }
                 }
                 Section("Einstellungen") {
+                    // Aufgeräumt (19.12.): alles Weitere steckt in der Einstellungs-Übersicht.
                     ForEach(Item.einstellungsEintraege) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
-                    Button { anpassen = true } label: { Label("Eigenschaften", systemImage: "slider.horizontal.3") }
-                        .buttonStyle(.plain)
-                    ErsteinrichtungKnopf().buttonStyle(.plain)
                 }
             }
             .navigationTitle("Lehrerpult")
@@ -595,52 +593,76 @@ struct DockKnopf: View {
     }
 }
 
-/// iPad-Dock: Klassen, Schule, Sync und Eigenschaften unter einem Eintrag.
-/// Einstellungen mit Hierarchie (Wunsch Manu 17.12.): wenige Hauptgruppen, Details auf Unterseiten.
+/// Einstellungen (Wunsch Manu 17.12., aufgeräumt 19.12.): oben der Stand der Einrichtung,
+/// darunter dieselbe Reihenfolge wie bei der Einrichtung, in Alltagssprache. Seiten mit nur einem Eintrag öffnen direkt.
 struct EinstellungenUebersicht: View {
     let eigenschaften: () -> Void
     @EnvironmentObject private var store: SyncStore
     @ObservedObject private var mail = MailBrowser.shared
+    @ObservedObject private var sperre = AppSperre.shared
 
     var body: some View {
         Form {
-            Section("Allgemein") {
+            Section {
+                EinrichtungStatusKarte()
+            }
+            Section {
+                NavigationLink { SicherheitEinstellungenView() } label: {
+                    EinstellungZeile("Sicherheit", sperre.an ? "App-Sperre an, Sync-Passwort ändern" : "App-Sperre ist aus!",
+                                     "lock.shield", Palette.gruen)
+                }
+                NavigationLink { SyncEinstellungenView() } label: {
+                    EinstellungZeile("ByCS-Drive & Abgleich", "Anmeldung, Abgleich der Geräte, Schülerheft",
+                                     "arrow.triangle.2.circlepath.icloud", Palette.blau)
+                }
+                NavigationLink { DienstmailEinstellungen() } label: {
+                    EinstellungZeile("Dienstmail", mail.gespeicherteAnmeldung ? "Angemeldet als \(mail.gespeicherterBenutzer)" : "Noch nicht angemeldet",
+                                     "envelope", Palette.himmel)
+                }
+            } header: {
+                Text("Anmeldungen")
+            }
+            Section {
+                NavigationLink { KlassenView() } label: {
+                    EinstellungZeile("Klassen", klassenText, "person.3", Palette.salbei)
+                }
+                NavigationLink { UnterrichtEinstellungen() } label: {
+                    EinstellungZeile("Stundenplan", "Stunden, Pausenaufsichten, Zeiten, Fächerfarben", "tablecells", Palette.ocker)
+                }
+                BlattEintrag("Zeugnisse", "Schulleitung, Unterschriften, Textbausteine", "doc.text", Palette.altrosa) {
+                    ZeugnisVorgabenView().grossesBlatt()
+                }
+            } header: {
+                Text("Klassen und Unterricht")
+            }
+            Section {
                 NavigationLink { SchulEinstellungenView() } label: {
                     EinstellungZeile("Schule", "Name, Ort und Logo für Ausdrucke", "building.columns", Palette.graublau)
                 }
+                BlattEintrag("Kalender", "Schulmanager-Termine und andere Kalender einbinden", "calendar", Palette.terrakotta) {
+                    KalenderAboView()
+                }
+            } header: {
+                Text("Schule und Termine")
+            }
+            Section {
                 NavigationLink { DarstellungEinstellungen(eigenschaften: eigenschaften) } label: {
-                    EinstellungZeile("Darstellung", "Design, Schriftgröße, Leiste und Module", "paintbrush", Palette.flieder)
+                    EinstellungZeile("Aussehen", "Design, Schriftgröße, Module ein- und ausblenden", "paintbrush", Palette.flieder)
                 }
-            }
-            Section("Schule & Unterricht") {
-                NavigationLink { KlassenView() } label: {
-                    EinstellungZeile("Klassen", "Klassen, Schüler und Fächer", "person.3", Palette.salbei)
+                BlattEintrag("Direktlinks", "Knöpfe zu Schulmanager, edoop und Co. auf der Startseite", "arrow.up.forward.app", Palette.indigo) {
+                    DirektlinksBearbeiten(links: store.doc.einstellungen.direktlinks ?? Direktlink.standard) { neu in
+                        store.aendern { d in
+                            d.einstellungen.direktlinks = neu
+                            d.einstellungen.geaendert = Date()
+                        }
+                    }
                 }
-                NavigationLink { UnterrichtEinstellungen() } label: {
-                    EinstellungZeile("Stundenplan", "Stundenplan, Zeiten, Aufsichten, Fächerfarben", "tablecells", Palette.ocker)
-                }
-                NavigationLink { ZeugnisEinstellungen() } label: {
-                    EinstellungZeile("Zeugnisse", "Schule, Unterschriften und Bausteine", "doc.text", Palette.altrosa)
-                }
-            }
-            Section("Konten & Verbindungen") {
-                NavigationLink { DienstmailEinstellungen() } label: {
-                    EinstellungZeile("Dienstmail", mail.gespeicherteAnmeldung ? "Angemeldet als \(mail.gespeicherterBenutzer)" : "Anmeldung hinterlegen",
-                                     "envelope", Palette.blau)
-                }
-                NavigationLink { SyncEinstellungenView() } label: {
-                    EinstellungZeile("ByCS-Drive & Sync", "Abgleich, Schüler-App, Sync-Passwort", "arrow.triangle.2.circlepath.icloud", Palette.petrol)
-                }
-                NavigationLink { KalenderEinstellungen() } label: {
-                    EinstellungZeile("Kalender", "Kalenderabos hinzufügen (z. B. offizieller Schulkalender)", "calendar", Palette.terrakotta)
-                }
-                NavigationLink { DirektlinkEinstellungen() } label: {
-                    EinstellungZeile("Direktlinks", "Links auf der Jetzt-Seite", "arrow.up.forward.app", Palette.indigo)
-                }
+            } header: {
+                Text("Aussehen")
             }
             Section {
                 Button { ErsteinrichtungAssistent.starten(erstesGeraet: true) } label: {
-                    EinstellungZeile("Ersteinrichtung", "Alle Schritte noch einmal durchgehen", "list.bullet.clipboard", Palette.petrol)
+                    EinstellungZeile("Einrichtung noch einmal ansehen", "Alle Schritte mit Anleitung", "list.bullet.clipboard", Palette.petrol)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                 }
@@ -648,12 +670,23 @@ struct EinstellungenUebersicht: View {
                 NavigationLink { ImpressumView() } label: {
                     EinstellungZeile("Impressum & Datenschutz", nil, "info.circle", Palette.grau)
                 }
+            } header: {
+                Text("Hilfe")
             } footer: {
                 Text(Copyright.text).frame(maxWidth: .infinity).padding(.top, 24)
             }
         }
         .formStyle(.grouped)
         .navigationTitle("Einstellungen")
+    }
+
+    private var klassenText: String {
+        let n = store.klassen.count
+        switch n {
+        case 0: return "Noch keine Klasse angelegt"
+        case 1: return "1 Klasse: \(store.klassen[0].name)"
+        default: return "\(n) Klassen: " + store.klassen.map(\.name).joined(separator: ", ")
+        }
     }
 }
 
@@ -715,7 +748,7 @@ struct DarstellungEinstellungen: View {
                 Button(action: eigenschaften) { Label("Module anordnen und ausblenden", systemImage: "slider.horizontal.3") }
             }
         }
-        .navigationTitle("Darstellung")
+        .navigationTitle("Aussehen")
     }
 }
 
@@ -735,44 +768,28 @@ struct UnterrichtEinstellungen: View {
     }
 }
 
-struct ZeugnisEinstellungen: View {
-    var body: some View {
-        Form {
-            Section {
-                BlattZeile(titel: "Schule, Unterschriften und Bausteine", symbol: "doc.text") { ZeugnisVorgabenView().grossesBlatt() }
-            }
-        }
-        .navigationTitle("Zeugnisse")
+/// Übersicht: Zeile mit farbigem Symbol, die direkt ein Blatt öffnet (statt einer Unterseite mit nur einem Eintrag).
+private struct BlattEintrag<Ziel: View>: View {
+    let titel: String
+    let unter: String?
+    let symbol: String
+    let farbe: Color
+    @ViewBuilder var ziel: () -> Ziel
+    @State private var offen = false
+    init(_ titel: String, _ unter: String?, _ symbol: String, _ farbe: Color, @ViewBuilder ziel: @escaping () -> Ziel) {
+        self.titel = titel; self.unter = unter; self.symbol = symbol; self.farbe = farbe; self.ziel = ziel
     }
-}
-
-struct KalenderEinstellungen: View {
     var body: some View {
-        Form {
-            Section {
-                BlattZeile(titel: "Abos und Kategorien", symbol: "calendar.badge.plus") { KalenderAboView() }
+        Button { offen = true } label: {
+            HStack {
+                EinstellungZeile(titel, unter, symbol, farbe)
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
+            .contentShape(Rectangle())
         }
-        .navigationTitle("Kalender")
-    }
-}
-
-struct DirektlinkEinstellungen: View {
-    @EnvironmentObject private var store: SyncStore
-    var body: some View {
-        Form {
-            Section {
-                BlattZeile(titel: "Direktlinks bearbeiten", symbol: "pencil") {
-                    DirektlinksBearbeiten(links: store.doc.einstellungen.direktlinks ?? Direktlink.standard) { neu in
-                        store.aendern { d in
-                            d.einstellungen.direktlinks = neu
-                            d.einstellungen.geaendert = Date()
-                        }
-                    }
-                }
-            }
-        }
-        .navigationTitle("Direktlinks")
+        .buttonStyle(.plain)
+        .sheet(isPresented: $offen) { ziel() }
     }
 }
 
