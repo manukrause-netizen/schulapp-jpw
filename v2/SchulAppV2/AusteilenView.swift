@@ -31,6 +31,16 @@ extension Array where Element == OrdnerKnoten {
         if p.count == 1 { remove(at: p[0]) } else { self[p[0]].kinder.entferne(pfad: [Int](p.dropFirst())) }
     }
 
+    /// Ordner (mit Unterordnern) per Pfad wie „Mathematik/Brüche“ aus der Struktur nehmen; true, wenn gefunden.
+    @discardableResult
+    mutating func entferne(pfad: String) -> Bool {
+        let teile = pfad.split(separator: "/").map(String.init)
+        guard let erster = teile.first,
+              let i = firstIndex(where: { Austeilen.sauber($0.name) == erster }) else { return false }
+        if teile.count == 1 { remove(at: i); return true }
+        return self[i].kinder.entferne(pfad: teile.dropFirst().joined(separator: "/"))
+    }
+
     /// Alle Ordnerpfade, z. B. „Mathematik“, „Mathematik/Brüche“.
     func pfade(_ vor: String = "") -> [String] {
         flatMap { k -> [String] in
@@ -503,7 +513,9 @@ struct AusteilBereich: View {
                 loeschDatei = nil
                 Task {
                     await m.loeschenBeiAllen(ziel.isEmpty ? n : ziel + "/" + n, n)
-                    stand += 1
+                    // Sofort aus „Schon in …“ nehmen, dann frisch vom Drive laden.
+                    vorhanden = vorhanden.filter { $0.key != n }
+                    await neuLadenNachLoeschen()
                 }
             }
             Button("Abbrechen", role: .cancel) { loeschDatei = nil }
@@ -516,7 +528,14 @@ struct AusteilBereich: View {
                 let p = ziel
                 Task {
                     await m.loeschenBeiAllen(p, p.replacingOccurrences(of: "/", with: " › "))
-                    stand += 1
+                    // Gelöschten Ordner überall verschwinden lassen: Auswahl, Ordnerliste und gespeicherte Struktur
+                    // (sonst würde „Ordner anlegen“ ihn wieder erzeugen).
+                    zielOrdner.removeAll { $0 == p || $0.hasPrefix(p + "/") }
+                    ziel = (p as NSString).deletingLastPathComponent
+                    if !zielOrdner.contains(ziel) { ziel = "" }
+                    m.baum.entferne(pfad: p)
+                    vorhanden = [:]
+                    await neuLadenNachLoeschen()
                 }
             }
             Button("Abbrechen", role: .cancel) {}
@@ -655,6 +674,13 @@ struct AusteilBereich: View {
         guard !Task.isCancelled else { return }
         zielOrdner = gefunden
         if !ziel.isEmpty && !gefunden.contains(ziel) { ziel = "" }
+    }
+
+    /// Nach dem Löschen neu laden; der Drive meldet Löschungen manchmal erst mit kurzer Verzögerung.
+    private func neuLadenNachLoeschen() async {
+        stand += 1
+        try? await Task.sleep(for: .seconds(2))
+        stand += 1
     }
 
     private func vorhandenLaden() async {
