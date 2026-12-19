@@ -799,6 +799,7 @@ struct DienstmailEinstellungen: View {
     @State private var benutzer = ""
     @State private var passwort = ""
     @State private var gespeichert = false
+    @State private var zurueckgesetzt = false
 
     var body: some View {
         Form {
@@ -838,6 +839,18 @@ struct DienstmailEinstellungen: View {
                         gespeichert = false
                     }
                 }
+            }
+            Section {
+                Button("Anmeldung zurücksetzen", systemImage: "arrow.counterclockwise") {
+                    mail.anmeldungZuruecksetzen()
+                    zurueckgesetzt = true
+                }
+                if zurueckgesetzt {
+                    Label("Zurückgesetzt. Die Dienstmail meldet sich neu an.", systemImage: "checkmark.circle")
+                        .foregroundStyle(Palette.salbei)
+                }
+            } footer: {
+                Text("Hilft, wenn die Anmeldeseite nur „Es ist ein Fehler aufgetreten“ zeigt: Die App löscht die Anmelde-Cookies der Dienstmail und meldet sich neu an. Gespeicherte Zugangsdaten bleiben erhalten.")
             }
         }
         .navigationTitle("Dienstmail")
