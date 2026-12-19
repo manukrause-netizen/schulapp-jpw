@@ -298,6 +298,7 @@ struct SyncEinstellungenView: View {
     @State private var neuFragen = false
     @State private var driveAngemeldet: Bool?
     @State private var driveOffen = false
+    @State private var spacesOffen = false
 
     var body: some View {
         Form {
@@ -355,6 +356,15 @@ struct SyncEinstellungenView: View {
                 Text("Brauchst du für Klassen aus ByCS, das Schülerheft, Austeilen und Korrigieren.")
             }
 
+            Section {
+                Button("Schüler-Spaces anlegen …", systemImage: "person.badge.plus") { spacesOffen = true }
+                    .disabled(driveAngemeldet != true)
+            } header: {
+                Text("Austeilen und Korrigieren")
+            } footer: {
+                Text("Jeder Schüler bekommt einen eigenen Space „Klasse – Name“. Dorthin teilst du aus, dort korrigierst du.")
+            }
+
             SchuelerAppEinstellungenView()
 
             Section {
@@ -367,6 +377,11 @@ struct SyncEinstellungenView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("ByCS-Drive & Abgleich")
+        #if os(macOS)
+        .sheet(isPresented: $spacesOffen) { SchuelerSpacesView() }
+        #else
+        .fullScreenCover(isPresented: $spacesOffen) { SchuelerSpacesView() }
+        #endif
         .task { driveAngemeldet = await DriveBrowser.shared.token() != nil }
         .sheet(isPresented: $driveOffen, onDismiss: {
             Task { driveAngemeldet = await DriveBrowser.shared.token() != nil }

@@ -43,7 +43,7 @@ extension Array where Element == OrdnerKnoten {
 
 struct AusteilDatei: Identifiable {
     let id = UUID()
-    let daten: Data
+    var daten: Data
     let original: String
     var name: String
     var ext: String
@@ -53,6 +53,20 @@ struct AusteilDatei: Identifiable {
     var istPDF: Bool { ext.lowercased() == ".pdf" }
     /// Lässt sich auf diesem Gerät in PDF umwandeln (Bilder immer, sonst laut PDFWandler).
     var umwandelbar: Bool { !istPDF && (istBild || PDFWandler.kann(ext)) }
+    var wirdPDF: Bool { umwandelbar && pdf }
+    /// Name bei den Schülern, noch ohne Nummer.
+    var zielName: String {
+        let n = Austeilen.sauber(name).precomposedStringWithCanonicalMapping
+        return (n.isEmpty ? Austeilen.sauber((original as NSString).deletingPathExtension) : n) + (wirdPDF ? ".pdf" : ext)
+    }
+
+    init(dateiname: String, daten: Data) {
+        let e = (dateiname as NSString).pathExtension
+        self.daten = daten
+        original = dateiname
+        name = (dateiname as NSString).deletingPathExtension
+        ext = e.isEmpty ? "" : "." + e
+    }
 }
 
 struct LogZeile: Identifiable {
@@ -62,7 +76,7 @@ struct LogZeile: Identifiable {
     let art: Art
 }
 
-/// Gemeinsamer Zustand der drei Bereiche Austeilen, Ordner und Schüler anlegen.
+/// Gemeinsamer Zustand der Bereiche Austeilen und Schüler anlegen.
 @MainActor
 final class Austeilen: ObservableObject {
     nonisolated static let bildEndungen: Set<String> = [".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".heic", ".heif"]
@@ -125,10 +139,10 @@ final class Austeilen: ObservableObject {
 
     func schreibe(_ text: String, _ art: LogZeile.Art = .normal) { log.append(LogZeile(text: text, art: art)) }
 
-    /// Datei oder Ordner bei allen Schülern der Klasse löschen (mit Protokoll im Ergebnis).
-    func loeschenBeiAllen(_ pfad: String, _ anzeige: String) async {
+    /// Datei oder Ordner bei allen Schülern der Klasse löschen (mit Protokoll im Ergebnis); true, wenn überall ohne Fehler.
+    func loeschenBeiAllen(_ pfad: String, _ anzeige: String) async -> Bool {
         let sch = schueler()
-        guard !pfad.isEmpty, !sch.isEmpty else { return }
+        guard !pfad.isEmpty, !sch.isEmpty else { return false }
         neuerLauf()
         defer { laeuft = false }
         var weg = 0, fehler = 0
@@ -144,19 +158,27 @@ final class Austeilen: ObservableObject {
         }
         schreibe(fehler > 0 ? "Fertig mit \(fehler) Fehler(n)" : "„\(anzeige)“ bei \(weg) Schüler(n) gelöscht",
                  fehler > 0 ? .fehler : .ok)
+        return fehler == 0
     }
 
-    /// Ordnerinhalt bei allen Schülern gleichzeitig lesen.
-    func listeBeiAllen(_ schueler: [DriveSpace], _ pfad: String) async -> [String: [DriveEintrag]] {
-        await withTaskGroup(of: (String, [DriveEintrag]).self) { gruppe in
+    /// Ordnerinhalt bei allen Schülern gleichzeitig lesen. Fehlt der Ordner, ist die Liste leer;
+    /// Schüler, bei denen das Lesen scheitert, stehen nur in `fehler`.
+    func listenBeiAllen(_ schueler: [DriveSpace], _ pfad: String) async -> (listen: [String: [DriveEintrag]], fehler: [String: String]) {
+        await withTaskGroup(of: (String, Result<[DriveEintrag], Error>).self) { gruppe in
             for s in schueler {
                 gruppe.addTask { @MainActor in
-                    (s.id, (try? await DriveAPI.liste(s, pfad)) ?? [])
+                    do { return (s.id, .success(try await DriveAPI.liste(s, pfad) ?? [])) }
+                    catch { return (s.id, .failure(error)) }
                 }
             }
-            var r: [String: [DriveEintrag]] = [:]
-            for await (id, e) in gruppe { r[id] = e }
-            return r
+            var listen: [String: [DriveEintrag]] = [:], fehler: [String: String] = [:]
+            for await (id, r) in gruppe {
+                switch r {
+                case let .success(e): listen[id] = e
+                case let .failure(f): fehler[id] = f.localizedDescription
+                }
+            }
+            return (listen, fehler)
         }
     }
 
@@ -202,48 +224,15 @@ final class Austeilen: ObservableObject {
 // MARK: - Hauptansicht
 
 struct AusteilenView: View {
-    enum Bereich: String, CaseIterable, Identifiable {
-        case austeilen = "Austeilen", ordner = "Ordner", schueler = "Schüler anlegen"
-        var id: String { rawValue }
-    }
-
     @Environment(\.dismiss) private var dismiss
     @StateObject private var m = Austeilen()
-    @State private var bereich: Bereich = .austeilen
+    @StateObject private var planer = AusteilPlaner()
+    @State private var verwerfen = false
     @Environment(\.imOrt) private var imOrt
 
     var body: some View {
         NavHuelle {
-            Group {
-                if m.laedt && m.spaces.isEmpty {
-                    ProgressView("ByCS-Drive wird gelesen …").frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let f = m.fehler, m.spaces.isEmpty {
-                    ContentUnavailableView {
-                        Label("Keine Verbindung", systemImage: "exclamationmark.icloud")
-                    } description: {
-                        Text(f)
-                    } actions: {
-                        Button("Erneut versuchen") { Task { await m.laden() } }
-                    }
-                } else {
-                    VStack(spacing: 0) {
-                        Picker("Bereich", selection: $bereich) {
-                            ForEach(Bereich.allCases) { Text($0.rawValue).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .frame(maxWidth: 520)
-                        .disabled(m.laeuft)
-                        .padding(.vertical, 10)
-                        Divider()
-                        switch bereich {
-                        case .austeilen: AusteilBereich(m: m)
-                        case .ordner: OrdnerBereich(m: m)
-                        case .schueler: SchuelerAnlegenBereich(m: m)
-                        }
-                    }
-                }
-            }
+            SpacesGeladen(m: m) { PlanerBereich(m: m, p: planer) }
             .navigationTitle("Austeilen")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -251,11 +240,18 @@ struct AusteilenView: View {
             .toolbar {
                 if !imOrt {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Fertig") { dismiss() }.disabled(m.laeuft)
+                        // „Fertig“ heißt hier Austeilen, darum „Schließen“.
+                        Button("Schließen") { if planer.etwasVorgemerkt { verwerfen = true } else { dismiss() } }
+                            .disabled(m.laeuft)
                     }
                 }
             }
-            .onChange(of: bereich) { _, _ in m.log = []; m.fortschritt = nil }
+            .alert("Ohne Austeilen schließen?", isPresented: $verwerfen) {
+                Button("Schließen", role: .destructive) { dismiss() }
+                Button("Abbrechen", role: .cancel) {}
+            } message: {
+                Text("Vorgemerkte Dateien und Ordner gehen verloren. Austeilen kannst du sie mit „Fertig“.")
+            }
         }
         .task { await m.laden() }
         #if os(macOS)
@@ -264,19 +260,60 @@ struct AusteilenView: View {
     }
 }
 
+/// Schüler-Spaces anlegen, geöffnet aus Einstellungen → ByCS-Drive & Abgleich.
+struct SchuelerSpacesView: View {
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var m = Austeilen()
+
+    var body: some View {
+        NavigationStack {
+            SpacesGeladen(m: m) { SchuelerAnlegenBereich(m: m) }
+                .navigationTitle("Schüler-Spaces anlegen")
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) { Button("Schließen") { dismiss() }.disabled(m.laeuft) }
+                }
+        }
+        .interactiveDismissDisabled(m.laeuft)
+        .task { await m.laden() }
+        #if os(macOS)
+        .frame(minWidth: 860, idealWidth: 960, minHeight: 560, idealHeight: 680)
+        #endif
+    }
+}
+
+/// Zeigt den Inhalt, sobald die Spaces gelesen sind, sonst Ladeanzeige oder Fehler.
+struct SpacesGeladen<Inhalt: View>: View {
+    @ObservedObject var m: Austeilen
+    @ViewBuilder let inhalt: () -> Inhalt
+
+    var body: some View {
+        if m.laedt && m.spaces.isEmpty {
+            ProgressView("ByCS-Drive wird gelesen …").frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let f = m.fehler, m.spaces.isEmpty {
+            ContentUnavailableView {
+                Label("Keine Verbindung", systemImage: "exclamationmark.icloud")
+            } description: {
+                Text(f)
+            } actions: {
+                Button("Erneut versuchen") { Task { await m.laden() } }
+            }
+        } else {
+            inhalt()
+        }
+    }
+}
+
 /// Zwei Spalten, jede scrollt für sich und zeigt einen Scrollbalken.
 struct ZweiSpalten<Links: View, Rechts: View>: View {
-    /// iPad: Griffe zum Sortieren (`.onMove`) in der linken Spalte immer zeigen.
-    var linksSortierbar = false
     @ViewBuilder var links: Links
     @ViewBuilder var rechts: Rechts
 
     var body: some View {
         HStack(spacing: 0) {
             Form { links }.formStyle(.grouped).scrollIndicators(.visible).scrollbalken()
-                #if os(iOS)
-                .environment(\.editMode, .constant(linksSortierbar ? .active : .inactive))
-                #endif
             Divider()
             Form { rechts }.formStyle(.grouped).scrollIndicators(.visible).scrollbalken()
         }
@@ -331,429 +368,7 @@ struct GrosserKnopf: View {
     }
 }
 
-// MARK: - Austeilen
-
-struct AusteilBereich: View {
-    @ObservedObject var m: Austeilen
-    @State private var dateien: [AusteilDatei] = []
-    @AppStorage("v2.austeilZiel") private var ziel = ""
-    @AppStorage("v2.austeilNummer") private var nummerieren = true
-    @AppStorage("v2.austeilPDF") private var alsPDF = true
-    @AppStorage("v2.austeilAllesPDF") private var allesPDF = false
-    @State private var zielOrdner: [String] = []
-    @State private var vorhanden: [String: Int] = [:]
-    @State private var vorhandenLaedt = false
-    @State private var waehlen = false
-    @State private var meinDrive = false
-    @State private var fragen = false
-    @State private var ziehen = false
-    @State private var dateiFehler: String?
-    @State private var ordnerLaedt = false
-    /// Zum Löschen vorgemerkt (Sicherheitsabfrage): ausgeteilte Datei im Zielordner bzw. der Zielordner selbst.
-    @State private var loeschDatei: String?
-    @State private var loeschOrdner = false
-    /// Zähler zum Neuladen von Ordnern und „Schon in …“ (Knopf, Rückkehr in die App).
-    @State private var stand = 0
-    @Environment(\.scenePhase) private var phase
-
-    /// Wird die Datei beim Austeilen in ein PDF umgewandelt? (Für jede Datei einzeln wählbar.)
-    private func wirdPDF(_ d: AusteilDatei) -> Bool { d.umwandelbar && d.pdf }
-
-    /// Neue Dateien übernehmen; PDF-Umwandlung nach der zuletzt gewählten Voreinstellung.
-    private func aufnehmen(_ neu: [AusteilDatei]) {
-        dateien.append(contentsOf: neu.map { d in
-            var d = d
-            d.pdf = d.istBild ? (alsPDF || allesPDF) : allesPDF
-            return d
-        })
-    }
-
-    /// Schalter „Alle in PDF umwandeln“: an, wenn alle umwandelbaren Dateien umgewandelt werden.
-    private var allePDF: Binding<Bool> {
-        Binding(get: {
-            let u = dateien.filter(\.umwandelbar)
-            return u.isEmpty ? allesPDF : u.allSatisfy(\.pdf)
-        }, set: { an in
-            allesPDF = an
-            for i in dateien.indices where dateien[i].umwandelbar { dateien[i].pdf = an }
-        })
-    }
-
-    private var reihenfolgeHinweis: String {
-        #if os(macOS)
-        let wie = "Ziehen oder Rechtsklick › Nach oben/unten ändert die Reihenfolge"
-        #else
-        let wie = "Am Griff ziehen ändert die Reihenfolge"
-        #endif
-        return wie + (nummerieren ? " – in dieser Reihenfolge werden die Dateien nummeriert."
-                                  : " – in dieser Reihenfolge werden die Dateien ausgeteilt.")
-    }
-
-    private func verschieben(_ d: AusteilDatei, um schritt: Int) {
-        guard let i = dateien.firstIndex(where: { $0.id == d.id }) else { return }
-        let j = i + schritt
-        guard dateien.indices.contains(j) else { return }
-        dateien.swapAt(i, j)
-    }
-
-    private func zielName(_ d: AusteilDatei, pdf: Bool? = nil) -> String {
-        let n = Austeilen.sauber(d.name)
-        return (n.isEmpty ? (d.original as NSString).deletingPathExtension : n) + ((pdf ?? wirdPDF(d)) ? ".pdf" : d.ext)
-    }
-
-    /// Dateien, die trotz „Alle in PDF umwandeln“ unverändert bleiben.
-    private var nichtUmwandelbar: [AusteilDatei] {
-        allePDF.wrappedValue ? dateien.filter { !$0.istPDF && !$0.umwandelbar } : []
-    }
-
-    private func schonDa(_ name: String) -> Int {
-        max(vorhanden[name] ?? 0, vorhanden.filter { Austeilen.ohneNummer($0.key) == name }.map(\.value).max() ?? 0)
-    }
-
-    private var anzahl: Int { m.schueler().count }
-
-    var body: some View {
-        ZweiSpalten(linksSortierbar: dateien.count > 1) {
-            dateienAbschnitt
-        } rechts: {
-            Section("An") { KlassenPicker(m: m) }
-            Section {
-                Picker("Ordner", selection: $ziel) {
-                    Text("Oberste Ebene").tag("")
-                    ForEach(zielOrdner, id: \.self) { p in Text(p.replacingOccurrences(of: "/", with: " › ")).tag(p) }
-                }
-                .pickerStyle(.menu)
-                .disabled(ordnerLaedt)
-                Toggle("Fortlaufend nummerieren", isOn: $nummerieren)
-                if !ziel.isEmpty && anzahl > 0 {
-                    Button(role: .destructive) { loeschOrdner = true } label: {
-                        Label("Ordner „\((ziel as NSString).lastPathComponent)“ bei allen löschen …", systemImage: "trash")
-                            .foregroundStyle(Palette.terrakotta)
-                    }
-                    .disabled(m.laeuft || ordnerLaedt)
-                }
-            } header: {
-                HStack {
-                    Text("In Ordner")
-                    Spacer()
-                    if ordnerLaedt || vorhandenLaedt {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Button { stand += 1 } label: { Image(systemName: "arrow.clockwise") }
-                            .buttonStyle(.borderless)
-                            .help("Ordner und Dateien neu aus dem ByCS-Drive laden")
-                    }
-                }
-            } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                if !ordnerLaedt && zielOrdner.isEmpty && anzahl > 0 {
-                    Text("In den Schüler-Spaces gibt es noch keine Ordner. Unter „Ordner“ kannst du sie anlegen.")
-                }
-                Text(nummerieren
-                     ? "Die Dateien bekommen die nächste freie Nummer im Ordner, z. B. „03 \(dateien.first.map { zielName($0) } ?? "Arbeitsblatt.pdf")“. Schon ausgeteilte Dateien werden übersprungen."
-                     : "Dateien behalten ihren Namen. Schon vorhandene Dateien werden übersprungen.")
-                }
-            }
-            Section {
-                if vorhandenLaedt {
-                    HStack { ProgressView().controlSize(.small); Text("Lade …").foregroundStyle(.secondary) }
-                } else if anzahl == 0 {
-                    Text("Keine Schüler in dieser Klasse.").foregroundStyle(.secondary)
-                } else if vorhanden.isEmpty {
-                    Text("Noch nichts ausgeteilt.").foregroundStyle(.secondary)
-                } else {
-                    ForEach(vorhanden.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }, id: \.self) { n in
-                        let z = vorhanden[n] ?? 0
-                        HStack {
-                            Image(systemName: "doc").foregroundStyle(.secondary)
-                            Text(n).lineLimit(1).truncationMode(.middle)
-                            Spacer()
-                            Text(z >= anzahl ? "bei allen" : "\(z) von \(anzahl)")
-                                .foregroundStyle(z >= anzahl ? Color.secondary : Palette.kupfer)
-                            Button { loeschDatei = n } label: {
-                                Image(systemName: "trash").foregroundStyle(Palette.terrakotta)
-                            }
-                            .buttonStyle(.borderless)
-                            .disabled(m.laeuft)
-                            .help("Bei allen Schülern löschen")
-                        }
-                        .contextMenu {
-                            Button("Bei allen Schülern löschen …", systemImage: "trash", role: .destructive) { loeschDatei = n }
-                        }
-                    }
-                }
-            } header: {
-                Text("Schon in " + (ziel.isEmpty ? "oberster Ebene" : ziel.replacingOccurrences(of: "/", with: " › ")))
-            }
-            GrosserKnopf(titel: anzahl > 0 ? "An \(anzahl) Schüler austeilen" : "Austeilen",
-                         aktiv: anzahl > 0 && !dateien.isEmpty && !m.laeuft) { fragen = true }
-            ErgebnisAbschnitt(m: m)
-        }
-        .task(id: "\(m.klasse)|\(stand)") { await zielOrdnerLaden() }
-        .task(id: "\(m.klasse)|\(ziel)|\(stand)") { await vorhandenLaden() }
-        .onChange(of: phase) { _, neu in if neu == .active { stand += 1 } }
-        .fileImporter(isPresented: $waehlen, allowedContentTypes: [.item], allowsMultipleSelection: true) { r in
-            if case let .success(urls) = r { hinzufuegen(urls) }
-        }
-        .sheet(isPresented: $meinDrive) {
-            MeinDriveAuswahl { neu in aufnehmen(neu) }
-        }
-        .confirmationDialog("„\(loeschDatei ?? "")“ bei allen \(anzahl) Schülern der \(m.klasse) löschen?",
-                            isPresented: Binding(get: { loeschDatei != nil }, set: { if !$0 { loeschDatei = nil } }),
-                            titleVisibility: .visible) {
-            Button("Löschen", role: .destructive) {
-                guard let n = loeschDatei else { return }
-                loeschDatei = nil
-                Task {
-                    await m.loeschenBeiAllen(ziel.isEmpty ? n : ziel + "/" + n, n)
-                    // Sofort aus „Schon in …“ nehmen, dann frisch vom Drive laden.
-                    vorhanden = vorhanden.filter { $0.key != n }
-                    await neuLadenNachLoeschen()
-                }
-            }
-            Button("Abbrechen", role: .cancel) { loeschDatei = nil }
-        } message: {
-            Text("Die Datei verschwindet aus allen Schüler-Spaces, auch wenn ein Kind schon darin gearbeitet hat.")
-        }
-        .confirmationDialog("Ordner „\(ziel.replacingOccurrences(of: "/", with: " › "))“ bei allen \(anzahl) Schülern der \(m.klasse) löschen?",
-                            isPresented: $loeschOrdner, titleVisibility: .visible) {
-            Button("Ordner mit Inhalt löschen", role: .destructive) {
-                let p = ziel
-                Task {
-                    await m.loeschenBeiAllen(p, p.replacingOccurrences(of: "/", with: " › "))
-                    // Gelöschten Ordner aus Auswahl und Ordnerliste nehmen. Die gemeinsame Vorlage unter „Ordner“
-                    // bleibt (Entscheidung Manu 19.12.), sie gilt auch für andere Klassen.
-                    zielOrdner.removeAll { $0 == p || $0.hasPrefix(p + "/") }
-                    ziel = (p as NSString).deletingLastPathComponent
-                    if !zielOrdner.contains(ziel) { ziel = "" }
-                    vorhanden = [:]
-                    await neuLadenNachLoeschen()
-                }
-            }
-            Button("Abbrechen", role: .cancel) {}
-        } message: {
-            Text("Gelöscht wird der Ordner samt allen Dateien und Unterordnern darin, auch die Arbeiten der Schüler.")
-        }
-        .confirmationDialog("\(dateien.count) Datei(en) an \(anzahl) Schüler der \(m.klasse) austeilen?",
-                            isPresented: $fragen, titleVisibility: .visible) {
-            Button("Austeilen") { Task { await austeilen() } }
-            Button("Abbrechen", role: .cancel) {}
-        }
-    }
-
-    @ViewBuilder private var dateienAbschnitt: some View {
-        Section {
-            Button { waehlen = true } label: { Label("Dateien auswählen …", systemImage: "doc.badge.plus") }
-            Button { meinDrive = true } label: { Label("Aus meinem ByCS-Drive …", systemImage: "icloud") }
-            RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(ziehen ? Color.accentColor : Color.secondary.opacity(0.4),
-                              style: StrokeStyle(lineWidth: 1.5, dash: [6]))
-                .frame(height: 90)
-                .overlay {
-                    Label("Dateien hierher ziehen", systemImage: "arrow.down.doc")
-                        .foregroundStyle(ziehen ? Color.accentColor : Color.secondary)
-                }
-                .dropDestination(for: URL.self) { urls, _ in hinzufuegen(urls); return !urls.isEmpty } isTargeted: { ziehen = $0 }
-            if let dateiFehler { Text(dateiFehler).foregroundStyle(Palette.terrakotta) }
-        } header: {
-            Text("Dateien")
-        }
-        if !dateien.isEmpty {
-            Section {
-                ForEach($dateien) { $d in
-                    HStack(spacing: 10) {
-                        Button { dateien.removeAll { $0.id == d.id } } label: {
-                            Image(systemName: "minus.circle.fill").foregroundStyle(Palette.terrakotta)
-                        }
-                        .buttonStyle(.borderless)
-                        if dateien.count > 1 {
-                            Text("\((dateien.firstIndex { $0.id == d.id } ?? 0) + 1).")
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                        }
-                        TextField((d.original as NSString).deletingPathExtension, text: $d.name)
-                        Text(wirdPDF(d) ? ".pdf" : d.ext).foregroundStyle(wirdPDF(d) && !d.istPDF ? Color.accentColor : .secondary)
-                        if d.umwandelbar {
-                            Button { d.pdf.toggle() } label: {
-                                Label("PDF", systemImage: d.pdf ? "checkmark.circle.fill" : "circle")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(d.pdf ? Color.accentColor : Color.secondary)
-                                    .padding(.horizontal, 8).padding(.vertical, 4)
-                                    .background(Capsule().fill(d.pdf ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.1)))
-                                    .contentShape(Capsule())
-                            }
-                            .buttonStyle(.borderless)
-                            .help(d.pdf ? "Wird als PDF ausgeteilt – antippen, um das Original auszuteilen"
-                                        : "Wird im Original ausgeteilt – antippen, um in PDF umzuwandeln")
-                        }
-                        if schonDa(zielName(d)) > 0 {
-                            Text("schon da")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(Color.accentColor)
-                                .padding(.horizontal, 7).padding(.vertical, 2)
-                                .background(Capsule().fill(Color.accentColor.opacity(0.14)))
-                                .help("Liegt schon bei \(schonDa(zielName(d))) Schüler(n) – wird dort übersprungen")
-                        }
-                    }
-                    .contextMenu {
-                        Button("Nach oben", systemImage: "arrow.up") { verschieben(d, um: -1) }
-                            .disabled(dateien.first?.id == d.id)
-                        Button("Nach unten", systemImage: "arrow.down") { verschieben(d, um: 1) }
-                            .disabled(dateien.last?.id == d.id)
-                        if d.umwandelbar {
-                            Button(d.pdf ? "Original austeilen" : "In PDF umwandeln", systemImage: "doc.richtext") { d.pdf.toggle() }
-                        }
-                        Button("Entfernen", systemImage: "trash", role: .destructive) { dateien.removeAll { $0.id == d.id } }
-                    }
-                }
-                .onMove { dateien.move(fromOffsets: $0, toOffset: $1) }
-                if dateien.contains(where: { !$0.istPDF }) { Toggle("Alle in PDF umwandeln", isOn: allePDF) }
-            } header: {
-                Text("Ausgewählt (\(dateien.count))")
-            } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Namen antippen zum Ändern – so heißt die Datei dann bei den Schülern. „PDF“ antippen: nur diese Datei umwandeln oder im Original austeilen.")
-                    if dateien.count > 1 { Text(reihenfolgeHinweis) }
-                    if !nichtUmwandelbar.isEmpty {
-                        Text(nichtUmwandelbar.map(\.original).joined(separator: ", ")
-                             + (nichtUmwandelbar.count == 1 ? " lässt" : " lassen")
-                             + " sich auf diesem Gerät nicht in PDF umwandeln und " + (nichtUmwandelbar.count == 1 ? "wird" : "werden")
-                             + " unverändert ausgeteilt.")
-                            .foregroundStyle(.orange)
-                    }
-                }
-            }
-        }
-    }
-
-    private func hinzufuegen(_ urls: [URL]) {
-        dateiFehler = nil
-        for url in urls {
-            let zugriff = url.startAccessingSecurityScopedResource()
-            defer { if zugriff { url.stopAccessingSecurityScopedResource() } }
-            guard let daten = try? Data(contentsOf: url) else { dateiFehler = "„\(url.lastPathComponent)“ lässt sich nicht lesen."; continue }
-            aufnehmen([Self.datei(name: url.lastPathComponent, daten: daten)])
-        }
-    }
-
-    static func datei(name: String, daten: Data) -> AusteilDatei {
-        let ext = (name as NSString).pathExtension
-        return AusteilDatei(daten: daten, original: name, name: (name as NSString).deletingPathExtension,
-                            ext: ext.isEmpty ? "" : "." + ext)
-    }
-
-    /// Nur Ordner, die es im ByCS-Drive gerade wirklich gibt (beim ersten Schüler der Klasse, bis 4 Ebenen).
-    /// Gelöschte Ordner verschwinden so sofort aus der Auswahl.
-    private func zielOrdnerLaden() async {
-        ordnerLaedt = true
-        defer { ordnerLaedt = false }
-        var gefunden: [String] = []
-        if let erster = m.schueler().first {
-            // Oberste Ebene nicht lesbar (z. B. abgemeldet) → alte Auswahl behalten statt still nach oben auszuteilen.
-            guard let oben = try? await DriveAPI.liste(erster, "") else { return }
-            func rein(_ pfad: String, _ tiefe: Int, _ liste: [DriveEintrag]? = nil) async {
-                let inhalt: [DriveEintrag]
-                if let liste { inhalt = liste } else { inhalt = (try? await DriveAPI.liste(erster, pfad)) ?? [] }
-                for e in inhalt
-                    .sorted(by: { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) where e.ordner {
-                    let p = pfad.isEmpty ? e.name : pfad + "/" + e.name
-                    gefunden.append(p)
-                    if tiefe < 4 { await rein(p, tiefe + 1) }
-                }
-            }
-            await rein("", 1, oben)
-        }
-        guard !Task.isCancelled else { return }
-        zielOrdner = gefunden
-        if !ziel.isEmpty && !gefunden.contains(ziel) { ziel = "" }
-    }
-
-    /// Nach dem Löschen neu laden; der Drive meldet Löschungen manchmal erst mit kurzer Verzögerung.
-    private func neuLadenNachLoeschen() async {
-        stand += 1
-        try? await Task.sleep(for: .seconds(2))
-        stand += 1
-    }
-
-    private func vorhandenLaden() async {
-        let sch = m.schueler()
-        guard !sch.isEmpty else { vorhanden = [:]; return }
-        vorhandenLaedt = true
-        let r = await m.listeBeiAllen(sch, ziel)
-        var zaehler: [String: Int] = [:]
-        for e in r.values.joined() where !e.ordner { zaehler[e.name, default: 0] += 1 }
-        vorhanden = zaehler
-        vorhandenLaedt = false
-    }
-
-    private func austeilen() async {
-        let sch = m.schueler(), pfad = ziel
-        m.neuerLauf()
-        defer { m.laeuft = false }
-        var bestand: [String: Set<String>] = [:]
-        var hoechste = 0
-        let listen = await m.listeBeiAllen(sch, pfad)
-        for s in sch {
-            let namen = (listen[s.id] ?? []).map(\.name)
-            bestand[s.id] = Set(namen + namen.map(Austeilen.ohneNummer))
-            for n in namen { if let z = Austeilen.nummer(n) { hoechste = max(hoechste, z) } }
-        }
-        let offen = dateien.filter { d in sch.contains { !(bestand[$0.id] ?? []).contains(zielName(d)) } }
-        let breite = max(2, String(hoechste + offen.count).count)
-        struct Teil { var daten: Data; var basis: String; var name: String; var weg = false }
-        func vollName(_ i: Int, _ basis: String) -> String {
-            nummerieren ? String(repeating: "0", count: max(0, breite - String(hoechste + 1 + i).count))
-                + "\(hoechste + 1 + i) " + basis : basis
-        }
-        var teile: [Teil] = offen.enumerated().map { i, d in
-            Teil(daten: d.daten, basis: zielName(d), name: vollName(i, zielName(d)))
-        }
-        for i in teile.indices where wirdPDF(offen[i]) {
-            if offen[i].istBild {
-                do { teile[i].daten = try Austeilen.bildAlsPDF(teile[i].daten) } catch {
-                    m.schreibe("\(teile[i].basis): \(error.localizedDescription)", .fehler)
-                    teile[i].weg = true
-                }
-                continue
-            }
-            m.schreibe("Wandle „\(offen[i].original)“ in PDF um …", .leise)
-            do {
-                teile[i].daten = try await PDFWandler.pdf(teile[i].daten, endung: offen[i].ext)
-            } catch {
-                // Nicht umwandelbar: Original austeilen und kurz melden.
-                let basis = zielName(offen[i], pdf: false)
-                teile[i].basis = basis
-                teile[i].name = vollName(i, basis)
-                m.schreibe("Hinweis: „\(offen[i].original)“ – \(error.localizedDescription), wird unverändert ausgeteilt")
-            }
-        }
-        for d in offen where allePDF.wrappedValue && !d.istPDF && !d.umwandelbar {
-            m.schreibe("Hinweis: „\(d.original)“ – Format lässt sich hier nicht umwandeln, wird unverändert ausgeteilt")
-        }
-        var fehler = 0
-        for (i, s) in sch.enumerated() {
-            do {
-                if !pfad.isEmpty { try await DriveAPI.ordnerAnlegen(s, pfad) }
-                var n = 0
-                let da = bestand[s.id] ?? []
-                for t in teile where !t.weg && !da.contains(t.basis) && !da.contains(t.name) {
-                    _ = try await DriveAPI.speichern(s, pfad.isEmpty ? t.name : pfad + "/" + t.name, t.daten,
-                                                     typ: Austeilen.mime(t.name))
-                    n += 1
-                }
-                m.schreibe("\(s.schueler) – " + (n > 0 ? "\(n) Datei(en)" : "schon vorhanden"), n > 0 ? .normal : .leise)
-            } catch {
-                m.schreibe("\(s.schueler) – \(error.localizedDescription)", .fehler)
-                fehler += 1
-            }
-            m.fortschritt = Double(i + 1) / Double(max(sch.count, 1))
-        }
-        m.schreibe(fehler > 0 ? "Fertig mit \(fehler) Fehler(n)"
-                   : teile.isEmpty ? "Alles war schon ausgeteilt"
-                   : "Fertig · " + teile.map(\.name).joined(separator: ", "), fehler > 0 ? .fehler : .ok)
-        stand += 1
-    }
-}
+// MARK: - Mein ByCS-Drive
 
 /// Dateien aus dem eigenen ByCS-Drive zum Austeilen wählen.
 struct MeinDriveAuswahl: View {
@@ -848,114 +463,11 @@ struct MeinDriveAuswahl: View {
         do {
             var neu: [AusteilDatei] = []
             for p in gewaehlt {
-                neu.append(AusteilBereich.datei(name: (p as NSString).lastPathComponent, daten: try await DriveAPI.laden(drive, p)))
+                neu.append(AusteilDatei(dateiname: (p as NSString).lastPathComponent, daten: try await DriveAPI.laden(drive, p)))
             }
             fertig(neu)
             dismiss()
         } catch { fehler = error.localizedDescription }
-    }
-}
-
-// MARK: - Ordnerstruktur
-
-struct OrdnerBereich: View {
-    @ObservedObject var m: Austeilen
-    @State private var zu: Set<UUID> = []
-    @State private var loeschen: [Int]?
-
-    private struct Zeile: Identifiable { let id: UUID; let pfad: [Int]; let tiefe: Int; let kinder: Int }
-
-    private var zeilen: [Zeile] {
-        var r: [Zeile] = []
-        func rein(_ k: [OrdnerKnoten], _ vor: [Int]) {
-            for (i, n) in k.enumerated() {
-                r.append(Zeile(id: n.id, pfad: vor + [i], tiefe: vor.count, kinder: n.kinder.count))
-                if !zu.contains(n.id) { rein(n.kinder, vor + [i]) }
-            }
-        }
-        rein(m.baum, [])
-        return r
-    }
-
-    private func name(_ p: [Int]) -> Binding<String> {
-        Binding(get: { m.baum.gueltig(p) ? m.baum[pfad: p].name : "" },
-                set: { if m.baum.gueltig(p) { m.baum[pfad: p].name = $0 } })
-    }
-
-    var body: some View {
-        let anzahl = m.schueler().count, ordner = m.baum.pfade().count
-        ZweiSpalten {
-            Section {
-                ForEach(zeilen) { z in
-                    HStack(spacing: 10) {
-                        Button {
-                            if zu.contains(z.id) { zu.remove(z.id) } else { zu.insert(z.id) }
-                        } label: {
-                            Image(systemName: zu.contains(z.id) ? "chevron.right" : "chevron.down")
-                                .font(.caption.weight(.semibold)).frame(width: 14)
-                        }
-                        .buttonStyle(.borderless)
-                        .opacity(z.kinder > 0 ? 1 : 0)
-                        .disabled(z.kinder == 0)
-                        Button {
-                            if m.baum.gueltig(z.pfad), !m.baum[pfad: z.pfad].kinder.isEmpty { loeschen = z.pfad }
-                            else if m.baum.gueltig(z.pfad) { m.baum.entferne(pfad: z.pfad) }
-                        } label: { Image(systemName: "minus.circle.fill").foregroundStyle(Palette.terrakotta) }
-                        .buttonStyle(.borderless)
-                        TextField(z.tiefe == 0 ? "Fach" : "Unterordner", text: name(z.pfad))
-                            .fontWeight(z.tiefe == 0 ? .semibold : .regular)
-                        Button {
-                            guard m.baum.gueltig(z.pfad) else { return }
-                            zu.remove(z.id)
-                            m.baum[pfad: z.pfad].kinder.append(OrdnerKnoten(name: ""))
-                        } label: { Image(systemName: "plus.circle.fill").foregroundStyle(Color.accentColor) }
-                        .buttonStyle(.borderless)
-                        .help("Unterordner anlegen")
-                    }
-                    .padding(.leading, CGFloat(z.tiefe) * 24)
-                }
-                Button { m.baum.append(OrdnerKnoten(name: "")) } label: { Label("Fach hinzufügen", systemImage: "plus") }
-            } header: {
-                Text("Ordnerstruktur")
-            } footer: {
-                Text("Name antippen zum Ändern · + legt darin einen Unterordner an, beliebig viele Ebenen. Gespeichert wird auf diesem Gerät.")
-            }
-        } rechts: {
-            Section {
-                KlassenPicker(m: m)
-            } header: {
-                Text("Anlegen in")
-            } footer: {
-                Text("Es werden nur fehlende Ordner ergänzt. Nichts wird gelöscht oder umbenannt. Ordner bei den Schülern löschen: unter „Austeilen“ den Ordner wählen und „bei allen löschen“ tippen.")
-            }
-            GrosserKnopf(titel: "\(ordner) Ordner bei \(anzahl) Schülern anlegen",
-                         aktiv: anzahl > 0 && ordner > 0 && !m.laeuft) { Task { await anlegen() } }
-            ErgebnisAbschnitt(m: m)
-        }
-        .confirmationDialog("Ordner mit Unterordnern aus der Struktur nehmen? Bei den Schülern wird nichts gelöscht (das geht unter „Austeilen“).",
-                            isPresented: Binding(get: { loeschen != nil }, set: { if !$0 { loeschen = nil } }),
-                            titleVisibility: .visible) {
-            Button("Entfernen", role: .destructive) {
-                if let p = loeschen, m.baum.gueltig(p) { m.baum.entferne(pfad: p) }
-                loeschen = nil
-            }
-            Button("Abbrechen", role: .cancel) { loeschen = nil }
-        }
-    }
-
-    private func anlegen() async {
-        let sch = m.schueler(), pfade = m.baum.pfade()
-        m.neuerLauf()
-        defer { m.laeuft = false }
-        for (i, s) in sch.enumerated() {
-            do {
-                var neu = 0
-                for p in pfade { neu += try await DriveAPI.ordnerAnlegen(s, p) }
-                m.schreibe("\(s.schueler) – " + (neu > 0 ? "\(neu) neu" : "aktuell"), neu > 0 ? .normal : .leise)
-            } catch { m.schreibe("\(s.schueler) – \(error.localizedDescription)", .fehler) }
-            m.fortschritt = Double(i + 1) / Double(max(sch.count, 1))
-        }
-        m.schreibe("Fertig", .ok)
     }
 }
 
