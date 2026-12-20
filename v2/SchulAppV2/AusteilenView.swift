@@ -328,13 +328,14 @@ struct AusteilenView: View {
                 if !imOrt {
                     ToolbarItem(placement: .confirmationAction) {
                         // „Fertig“ heißt hier Austeilen, darum „Schließen“.
-                        Button("Schließen") { if planer.etwasVorgemerkt { verwerfen = true } else { dismiss() } }
-                            .disabled(m.laeuft)
+                        // Während eines Laufs ohne Rückfrage: Er läuft im Hintergrund weiter.
+                        Button("Schließen") { if planer.etwasVorgemerkt && !m.laeuft { verwerfen = true } else { dismiss() } }
                     }
                 }
             }
             .alert("Ohne Austeilen schließen?", isPresented: $verwerfen) {
-                Button("Schließen", role: .destructive) { dismiss() }
+                // Der Planer gehört der ganzen App, darum hier ausdrücklich verwerfen.
+                Button("Schließen", role: .destructive) { planer.allesVerwerfen(); dismiss() }
                 Button("Abbrechen", role: .cancel) {}
             } message: {
                 Text("Vorgemerkte Dateien und Ordner gehen verloren. Austeilen kannst du sie mit „Fertig“.")
