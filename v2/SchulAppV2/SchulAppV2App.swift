@@ -383,6 +383,10 @@ struct RootView: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 if vollbild, let o = ort, o != .jetzt { OrtKopf(ort: o, selection: $selection) }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                // Austeilen/Löschen läuft weiter, wenn man woanders arbeitet: hier Fortschritt und Ergebnis.
+                if selection != .austeilen { AusteilStatusLeiste { selection = .austeilen } }
+            }
             .toolbar {
                 if vollbild && !leisteFest && selection != .heute {
                     // Lehrerpult-Symbol oben links: blendet die Leiste ein (⌘0).
