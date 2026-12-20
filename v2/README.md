@@ -55,6 +55,8 @@ Datenmodell: `Model.swift` (`SyncDocument`, `Klasse`, `Hausaufgabe`, `Probe`). N
 
 `v2/SchulAppV2.xcodeproj` in Xcode 16 oder neuer öffnen, Team unter *Signing & Capabilities* wählen, Ziel „My Mac“ oder ein iPad wählen und starten. Die App heißt „Lehrerpult“ (Bundle-ID `de.jpwtheres.schulapp.v2`) und lässt sich neben Version 1 installieren. Die Team-ID nur lokal eintragen, nie committen.
 
+**App Store / Custom App:** Verteilung nur an die eigene Schule über Apple School Manager und Jamf School, Schritt für Schritt in [`appstore/ANLEITUNG.md`](appstore/ANLEITUNG.md). Hochladen mit `v2/appstore/hochladen.sh` (Team-ID nur in der ignorierten Datei `v2/appstore/team.local`). Die Store-Version ist nur fürs iPad (`TARGETED_DEVICE_FAMILY = 2`).
+
 Das Projekt nutzt synchronisierte Ordner: Neue Swift-Dateien im Ordner `SchulAppV2/` gehören automatisch zur App, ein Generator-Skript ist nicht nötig.
 
 ## Impressum und Datenschutz

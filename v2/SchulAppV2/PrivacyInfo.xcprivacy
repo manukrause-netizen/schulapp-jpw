@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Datenschutz-Manifest des Lehrerpults (von Apple für den App Store verlangt).
+  Die App trackt nicht und schickt keine Daten an den Anbieter: Alles bleibt auf dem Gerät
+  bzw. in der verschlüsselten Sync-Datei im persönlichen ByCS-Drive der Lehrkraft.
+  Einzige „Required Reason API“: UserDefaults (@AppStorage) für Einstellungen der App selbst (CA92.1).
+  Bei neuen APIs (z. B. Datei-Zeitstempel, freier Speicher) hier ergänzen:
+  https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
