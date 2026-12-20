@@ -3,6 +3,8 @@ import ImageIO
 import UniformTypeIdentifiers
 #if os(macOS)
 import AppKit
+#else
+import UIKit
 #endif
 
 // MARK: - Modell
@@ -79,6 +81,10 @@ struct LogZeile: Identifiable {
 /// Gemeinsamer Zustand der Bereiche Austeilen und Schüler anlegen.
 @MainActor
 final class Austeilen: ObservableObject {
+    /// Ein Zustand für die ganze App: Austeilen und Löschen laufen weiter, wenn man das Modul verlässt
+    /// (Wunsch Manu 20.12.), und beim Zurückkommen sieht man Fortschritt und Ergebnis.
+    static let gemeinsam = Austeilen()
+
     nonisolated static let bildEndungen: Set<String> = [".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".heic", ".heif"]
     nonisolated static let standardOrdner = ["Mathematik", "Deutsch", "Englisch", "Informatik", "Religion-Ethik", "GPG", "NT",
                                  "Kunst", "Musik", "ES", "TE", "WiB"]
@@ -91,6 +97,11 @@ final class Austeilen: ObservableObject {
     @Published var log: [LogZeile] = []
     @Published var fortschritt: Double?
     @Published var laeuft = false
+    /// Was gerade läuft, z. B. „Austeilen“ oder „Löschen“ (für die Statusleiste außerhalb des Moduls).
+    @Published var laufTitel = ""
+    /// Kurz nach dem Ende eines Laufs: Ergebnis in der Statusleiste zeigen.
+    @Published var zeigeErgebnis = false
+    private let schutz = Hintergrundschutz()
 
     init() {
         klasse = UserDefaults.standard.string(forKey: "v2.austeilKlasse") ?? ""
@@ -131,10 +142,24 @@ final class Austeilen: ObservableObject {
         } catch { fehler = error.localizedDescription }
     }
 
-    func neuerLauf() {
+    func neuerLauf(_ titel: String = "Austeilen") {
         log = []
         fortschritt = 0
         laeuft = true
+        laufTitel = titel
+        zeigeErgebnis = false
+        schutz.beginnen(titel)
+    }
+
+    /// Lauf beenden; das Ergebnis bleibt eine Weile in der Statusleiste stehen.
+    func beendeLauf() {
+        laeuft = false
+        schutz.beenden()
+        zeigeErgebnis = true
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(12))
+            if self?.laeuft == false { self?.zeigeErgebnis = false }
+        }
     }
 
     func schreibe(_ text: String, _ art: LogZeile.Art = .normal) { log.append(LogZeile(text: text, art: art)) }
@@ -143,8 +168,8 @@ final class Austeilen: ObservableObject {
     func loeschenBeiAllen(_ pfad: String, _ anzeige: String) async -> Bool {
         let sch = schueler()
         guard !pfad.isEmpty, !sch.isEmpty else { return false }
-        neuerLauf()
-        defer { laeuft = false }
+        neuerLauf("Löschen")
+        defer { beendeLauf() }
         var weg = 0, fehler = 0
         for (i, s) in sch.enumerated() {
             do {
@@ -215,12 +240,80 @@ final class Austeilen: ObservableObject {
     }
 }
 
+// MARK: - Hintergrund
+
+/// Hält die App wach, solange ausgeteilt oder gelöscht wird: iPad bittet beim Wechsel in eine andere App
+/// um Zusatzzeit, der Mac verhindert App Nap.
+@MainActor
+final class Hintergrundschutz {
+    #if os(iOS)
+    private var aufgabe: UIBackgroundTaskIdentifier = .invalid
+    #else
+    private var aktivitaet: NSObjectProtocol?
+    #endif
+
+    func beginnen(_ name: String) {
+        beenden()
+        #if os(iOS)
+        aufgabe = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
+            // Zeit abgelaufen: iOS hält die App an; beim Zurückkommen läuft der Vorgang weiter.
+            MainActor.assumeIsolated { self?.beenden() }
+        }
+        #else
+        aktivitaet = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: name)
+        #endif
+    }
+
+    func beenden() {
+        #if os(iOS)
+        if aufgabe != .invalid { UIApplication.shared.endBackgroundTask(aufgabe); aufgabe = .invalid }
+        #else
+        if let a = aktivitaet { ProcessInfo.processInfo.endActivity(a); aktivitaet = nil }
+        #endif
+    }
+}
+
+/// Kleine Leiste unten in anderen Modulen: zeigt, dass im Hintergrund ausgeteilt/gelöscht wird, und danach das Ergebnis.
+/// Antippen öffnet das Modul Austeilen.
+struct AusteilStatusLeiste: View {
+    @ObservedObject private var m = Austeilen.gemeinsam
+    let oeffnen: () -> Void
+
+    var body: some View {
+        if m.laeuft || m.zeigeErgebnis {
+            Button(action: oeffnen) {
+                HStack(spacing: 10) {
+                    if m.laeuft {
+                        ProgressView(value: m.fortschritt ?? 0).frame(width: 80).tint(.accentColor)
+                        Text("\(m.laufTitel) läuft im Hintergrund … \(Int(((m.fortschritt ?? 0) * 100).rounded())) %")
+                    } else if let z = m.log.last {
+                        Image(systemName: z.art == .fehler ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                            .foregroundStyle(z.art == .fehler ? Palette.terrakotta : Color.accentColor)
+                        Text(z.text).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                    Text("Anzeigen").foregroundStyle(Color.accentColor)
+                }
+                .font(.callout)
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .background(.bar)
+            .overlay(alignment: .top) { Divider() }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+}
+
 // MARK: - Hauptansicht
 
 struct AusteilenView: View {
     @Environment(\.dismiss) private var dismiss
-    @StateObject private var m = Austeilen()
-    @StateObject private var planer = AusteilPlaner()
+    // Gemeinsame Modelle statt @StateObject: Ein laufender Vorgang überlebt das Verlassen des Moduls.
+    @ObservedObject private var m = Austeilen.gemeinsam
+    @ObservedObject private var planer = AusteilPlaner.gemeinsam
     @State private var verwerfen = false
     @Environment(\.imOrt) private var imOrt
 
@@ -247,7 +340,8 @@ struct AusteilenView: View {
                 Text("Vorgemerkte Dateien und Ordner gehen verloren. Austeilen kannst du sie mit „Fertig“.")
             }
         }
-        .task { await m.laden() }
+        // Während eines Laufs die Spaces nicht neu lesen (der Lauf arbeitet mit dem Stand vom Start).
+        .task { if !m.laeuft || m.spaces.isEmpty { await m.laden() } }
         #if os(macOS)
         .frame(minWidth: 960, idealWidth: 1120, minHeight: 640, idealHeight: 780)
         #endif
@@ -569,8 +663,8 @@ struct SchuelerAnlegenBereich: View {
     private func anlegen() async {
         let k = Austeilen.sauber(klassenName).replacingOccurrences(of: "\\s*–\\s*$", with: "", options: .regularExpression)
         guard !k.isEmpty else { return }
-        m.neuerLauf()
-        defer { m.laeuft = false }
+        m.neuerLauf("Schüler anlegen")
+        defer { m.beendeLauf() }
         let liste = gewaehlt
         for (i, p) in liste.enumerated() {
             let name = k + DriveSpace.trenner + Austeilen.sauber(p.name)

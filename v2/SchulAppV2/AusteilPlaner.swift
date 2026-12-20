@@ -77,6 +77,9 @@ final class AusteilPlaner: ObservableObject {
     /// Gerade gelöschte Pfade: bleiben ausgeblendet, bis der Drive die Löschung auch meldet.
     @Published private(set) var geloescht: Set<String> = []
 
+    /// Ein Planer für die ganze App, damit Vorgemerktes und laufendes Austeilen das Verlassen des Moduls überstehen.
+    static let gemeinsam = AusteilPlaner()
+
     init() { gewaehlt = UserDefaults.standard.string(forKey: "v2.austeilZiel") ?? "" }
 
     static func eltern(_ p: String) -> String { (p as NSString).deletingLastPathComponent }
@@ -278,8 +281,8 @@ final class AusteilPlaner: ObservableObject {
     func austeilen(_ m: Austeilen, nummerieren: Bool) async {
         let sch = m.schueler()
         guard !sch.isEmpty, etwasVorgemerkt, !m.laeuft else { return }
-        m.neuerLauf()
-        defer { m.laeuft = false }
+        m.neuerLauf("Austeilen")
+        defer { m.beendeLauf() }
 
         let ordner = neueOrdner.sorted { $0.split(separator: "/").count < $1.split(separator: "/").count }
         var bestand: [String: [String: [String]]] = [:]
