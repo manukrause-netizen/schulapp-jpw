@@ -198,6 +198,11 @@ final class KlassenByCS: ObservableObject {
                 }
                 if uebernehmen(info, ich: ich, name: name, store: store) { neueKlassen += 1 }
             }
+            // Eingeladene Fachlehrkraft: ohne diese Einstellung würden ihre Hausaufgaben nie in den Klassenordner
+            // „Hausaufgaben …“ geschrieben (Schalter unter Sync → Schüler-App war bisher von Hand einzuschalten).
+            if store.doc.einstellungen.schuelerApp == nil, store.doc.klassen.aktiv.contains(where: { $0.quelle != nil }) {
+                store.aendern { d in d.einstellungen.schuelerApp = .neu(); d.einstellungen.geaendert = Date() }
+            }
             fremde = try await fremdeLesen(store)
             let noten = try await notenlistenEmpfangen(store)
             letzterAbgleich = Date()
