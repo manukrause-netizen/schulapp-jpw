@@ -163,6 +163,10 @@ struct NotenTabelle {
     func note(_ nw: Leistungsnachweis, _ s: Schueler) -> Note? { index[nw.id.uuidString + s.id.uuidString] }
     func einzel(_ s: Schueler) -> [Note] { einzelnoten[s.id] ?? [] }
     func schnitt(_ s: Schueler) -> Double? { NotenAbschnitt.schnitt(alle[s.id] ?? [], probe: probe) }
+    /// Schnitt mit einer gedachten Note in der nächsten Probe.
+    func schnitt(_ s: Schueler, mitProbe w: Int) -> Double? {
+        NotenAbschnitt.schnitt((alle[s.id] ?? []) + [Note(klasse: klasse.id, schueler: s.id, fach: fach, art: .probe, note: w, datum: Date())], probe: probe)
+    }
 
     /// Klassenschnitt eines Leistungsnachweises (ungewichtet).
     func klassenschnitt(_ nw: Leistungsnachweis) -> Double? {
@@ -332,6 +336,9 @@ struct NotenVerwaltungView: View {
     @State private var csv: CSVDatei?
     @State private var csvExport = false
     @State private var byCSMeldung: String?
+    /// Gewählte Zelle für die Zifferntasten.
+    @State private var ziel: NotenZiel?
+    @State private var breite: CGFloat = 1000
 
     static let uebersicht = "Übersicht aller Fächer"
     private let nameBreite: CGFloat = 190
@@ -495,6 +502,7 @@ struct NotenVerwaltungView: View {
                                          @ViewBuilder rechts: () -> R) -> some View {
         let inhalt = rechts()
         return GeometryReader { geo in
+            ScrollViewReader { leser in
             ScrollView(.vertical) {
                 HStack(alignment: .top, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
@@ -503,6 +511,8 @@ struct NotenVerwaltungView: View {
                             ForEach(Array(schueler.enumerated()), id: \.element.id) { i, s in
                                 if i > 0 { ListenTrenner() }
                                 nameZeile(s, klasse: klasse).frame(height: zeileH)
+                                    .background(ziel?.schueler == s.id ? Color.accentColor.opacity(0.10) : Color.clear)
+                                    .id("name-" + s.id.uuidString)
                             }
                         }
                         .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Palette.kachel))
@@ -520,6 +530,11 @@ struct NotenVerwaltungView: View {
                     }
                 }
                 .frame(minHeight: geo.size.height, alignment: .top)
+            }
+            // Beim Weiterspringen bleibt die gewählte Zeile sichtbar.
+            .onChange(of: ziel) { _, z in
+                if let z { withAnimation(.snappy) { leser.scrollTo("name-" + z.schueler.uuidString, anchor: .center) } }
+            }
             }
         }
     }
@@ -619,6 +634,31 @@ struct NotenVerwaltungView: View {
                 }
             }
         }
+        .background(GeometryReader { g in
+            Color.clear.onAppear { breite = g.size.width }.onChange(of: g.size.width) { _, b in breite = b }
+        })
+        // Zifferntasten: neben der Tabelle, auf schmalen Bildschirmen darunter.
+        .safeAreaInset(edge: .trailing, spacing: 0) { if breit { ziffern(t, seitlich: true) } }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if !breit { ziffern(t, seitlich: false) } }
+        .onChange(of: t.fach) { ziel = nil }
+        .onChange(of: t.klasse.id) { ziel = nil }
+    }
+
+    private var breit: Bool { breite > 880 }
+
+    @ViewBuilder private func ziffern(_ t: NotenTabelle, seitlich: Bool) -> some View {
+        if let z = ziel, let nw = t.nachweise.first(where: { $0.id == z.nachweis }), let s = t.schueler.first(where: { $0.id == z.schueler }) {
+            ZiffernTasten(tabelle: t, nachweis: nw, schueler: s, seitlich: seitlich,
+                          setzen: { w in store.setzeNote(w, nachweis: nw, schueler: s.id); springe(t, nw, s, 1) },
+                          zurueck: { springe(t, nw, s, -1) },
+                          schliessen: { ziel = nil })
+        }
+    }
+
+    /// Zum nächsten oder vorigen Kind. Nach dem letzten Kind bleibt die Auswahl stehen.
+    private func springe(_ t: NotenTabelle, _ nw: Leistungsnachweis, _ s: Schueler, _ schritt: Int) {
+        guard let i = t.schueler.firstIndex(where: { $0.id == s.id }), t.schueler.indices.contains(i + schritt) else { return }
+        ziel = NotenZiel(nachweis: nw.id, schueler: t.schueler[i + schritt].id)
     }
 
     private func raster(_ t: NotenTabelle) -> some View {
@@ -683,27 +723,128 @@ struct NotenVerwaltungView: View {
         }
     }
 
+    /// Zelle antippen, dann Ziffer um Ziffer eintragen.
     private func notenZelle(_ t: NotenTabelle, _ nw: Leistungsnachweis, _ s: Schueler) -> some View {
         let n = t.note(nw, s)
-        return Menu {
-            ForEach(1...6, id: \.self) { w in
-                Button("\(w)") { store.setzeNote(w, nachweis: nw, schueler: s.id) }
-            }
-            if n != nil {
-                Divider()
-                Button("Note entfernen", role: .destructive) { store.setzeNote(0, nachweis: nw, schueler: s.id) }
-            }
-        } label: {
+        let an = ziel == NotenZiel(nachweis: nw.id, schueler: s.id)
+        return Button { ziel = an ? nil : NotenZiel(nachweis: nw.id, schueler: s.id) } label: {
             Text(n.map { "\($0.note)" } ?? "–")
                 .font(.body.monospacedDigit().weight(n == nil ? .regular : .semibold))
                 .foregroundStyle(n == nil ? Color.secondary : ((n?.note ?? 0) >= 5 ? Palette.terrakotta : Color.primary))
-                .frame(width: zelle - 6, height: 30)
+                .frame(width: zelle - 10, height: 44)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(an ? Color.accentColor.opacity(0.15) : Color.clear))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(an ? Color.accentColor : Color.clear, lineWidth: 2))
                 .contentShape(Rectangle())
         }
-        .menuStyle(.button)
-        .buttonStyle(.borderless)
-        .menuIndicator(.hidden)
+        .buttonStyle(.plain)
         .frame(width: zelle)
+        .accessibilityLabel("\(s.vorname) \(s.nachname), \(nw.art.rawValue): \(n.map { "\($0.note)" } ?? "keine Note")")
+        .contextMenu {
+            if n != nil {
+                Button("Note entfernen", systemImage: "trash", role: .destructive) { store.setzeNote(0, nachweis: nw, schueler: s.id) }
+            }
+        }
+    }
+}
+
+struct NotenZiel: Equatable {
+    let nachweis: UUID
+    let schueler: UUID
+}
+
+/// Zifferntasten 1 bis 6 für die gewählte Zelle, mit Notenspiegel und Schnitt. Am Mac und mit Tastatur geht es auch über die Ziffern.
+private struct ZiffernTasten: View {
+    let tabelle: NotenTabelle
+    let nachweis: Leistungsnachweis
+    let schueler: Schueler
+    let seitlich: Bool
+    let setzen: (Int) -> Void
+    let zurueck: () -> Void
+    let schliessen: () -> Void
+    @State private var wenn = 2
+
+    var body: some View {
+        Group {
+            if seitlich {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        kopf
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) { tasten }
+                        VStack(spacing: 8) { leer; vorher }
+                        Divider()
+                        NotenSpiegel(werte: tabelle.schueler.compactMap { tabelle.note(nachweis, $0)?.note }, anzahl: tabelle.schueler.count)
+                        Divider()
+                        wasWaere
+                    }
+                    .padding(18)
+                }
+                .frame(width: 270)
+                .overlay(alignment: .leading) { Rectangle().fill(Color.primary.opacity(0.1)).frame(width: 0.5) }
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    kopf
+                    HStack(spacing: 8) { tasten }
+                    HStack(spacing: 8) { vorher; leer }
+                }
+                .padding(14)
+                .overlay(alignment: .top) { Rectangle().fill(Color.primary.opacity(0.1)).frame(height: 0.5) }
+            }
+        }
+        .background(Palette.kachel)
+    }
+
+    private var kopf: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(schueler.vorname) \(schueler.nachname)").font(.headline).lineLimit(1)
+                Text(nachweis.art.rawValue + (nachweis.thema.isEmpty ? "" : ", " + nachweis.thema)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                Text("Schnitt \(NotenTabelle.zahl(tabelle.schnitt(schueler)))").font(.subheadline.monospacedDigit())
+            }
+            Spacer(minLength: 4)
+            Button(action: schliessen) { Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(.secondary).frame(width: 44, height: 44) }
+                .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
+                .accessibilityLabel("Zifferntasten schließen")
+        }
+    }
+
+    private var tasten: some View {
+        ForEach(1...6, id: \.self) { w in
+            let an = tabelle.note(nachweis, schueler)?.note == w
+            Button { setzen(w) } label: {
+                Text("\(w)").font(.title.weight(.semibold).monospacedDigit())
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .foregroundStyle(an ? Color.white : Color.primary)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(an ? Color.accentColor : Color.primary.opacity(0.07)))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut(KeyEquivalent(Character("\(w)")), modifiers: [])
+            .accessibilityLabel("Note \(w)")
+        }
+    }
+
+    private var leer: some View {
+        Button { setzen(0) } label: { Text("Leer, weiter").frame(maxWidth: .infinity, minHeight: 32) }
+            .buttonStyle(.bordered)
+            .keyboardShortcut("0", modifiers: [])
+            .help("Keine Note für dieses Kind (Taste 0)")
+    }
+
+    private var vorher: some View {
+        Button(action: zurueck) { Text("Zurück").frame(maxWidth: .infinity, minHeight: 32) }
+            .buttonStyle(.bordered)
+            .keyboardShortcut(.upArrow, modifiers: [])
+    }
+
+    private var wasWaere: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Was wäre, wenn").font(.subheadline.weight(.semibold))
+            Picker("Note in der nächsten Probe", selection: $wenn) { ForEach(1...6, id: \.self) { Text("\($0)").tag($0) } }
+                .pickerStyle(.segmented).labelsHidden()
+            Text("Mit einer \(wenn) in der nächsten Probe wäre der Schnitt \(NotenTabelle.zahl(tabelle.schnitt(schueler, mitProbe: wenn))).")
+                .font(.subheadline).foregroundStyle(.secondary)
+        }
     }
 }
 

@@ -140,12 +140,6 @@ struct HausaufgabenView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .swipeActions(edge: .leading) {
-            Button(h.kontrolliert == true ? "Nicht kontrolliert" : "Kontrolliert", systemImage: "checkmark.seal") {
-                var n = h; n.kontrolliert = !(h.kontrolliert ?? false); store.speichere(n, in: \.hausaufgaben)
-            }
-            .tint(Palette.salbei)
-        }
         .swipeActions {
             Button("Löschen", systemImage: "trash", role: .destructive) { store.loesche(h, in: \.hausaufgaben) }
         }
@@ -183,7 +177,6 @@ struct HausaufgabeBearbeiten: View {
                        let n = store.naechsteStunde(klasse: k, fach: ha.fach, nach: ha.gestellt) {
                         Button("Nächste \(ha.fach)-Stunde: \(Tag.relativ(n))") { ha.faellig = n; faelligAngepasst = true }
                     }
-                    Toggle("Kontrolliert", isOn: Binding(get: { ha.kontrolliert ?? false }, set: { ha.kontrolliert = $0 }))
                 } footer: {
                     if !Schuljahr.istSchultag(ha.faellig) {
                         Label("Der Fälligkeitstag ist kein Schultag.", systemImage: "exclamationmark.triangle").foregroundStyle(Palette.kupfer)
@@ -222,12 +215,13 @@ struct HausaufgabeBearbeiten: View {
 /// Startansicht Hausaufgaben: Schülerkacheln der Klasse.
 /// „Fällig“: Hausaufgaben des letzten Fälligkeitstags; „Übersicht“: alle Hausaufgaben der Klasse.
 /// Großer Kreis = alle vorgezeigt, kleine Kreise = einzelne Hausaufgaben.
-/// Wer bis zum Ende des Fälligkeitstags nicht vorgezeigt hat, bekommt automatisch „Hausaufgabe vergessen“.
+/// „Hausaufgabe vergessen“ wird erst mit „Erledigt“ eingetragen, nie von selbst.
 struct HausaufgabenKacheln: View {
     @EnvironmentObject private var store: SyncStore
     let klasse: Klasse
     /// Oben gewählte Hausaufgaben; nil = Standard (die des letzten Fälligkeitstags).
     @State private var gewaehlt: Set<UUID>?
+    @State private var erledigtZeigen = false
 
     /// Hausaufgaben des letzten Fälligkeitstags bis heute (höchstens eine Woche zurück).
     private var faellige: [Hausaufgabe] {
@@ -272,19 +266,16 @@ struct HausaufgabenKacheln: View {
                          : "Wähle oben die Hausaufgaben, die du kontrollieren willst.")
                         .font(.subheadline).foregroundStyle(.secondary)
                 } else {
-                    leiste(has, kinder)
+                    leiste(has, kinder.filter { s in has.contains { s.belegt($0.fach) } })
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 210, maximum: 320), spacing: 12)], spacing: 12) {
-                    ForEach(kinder) { s in
-                        SchuelerKachel(s: s, kontrollen: has)
-                            .onTapGesture { if !has.isEmpty { store.alleUmschalten(has.map(\.id), s.id) } }
-                    }
-                }
+                KontrollKacheln(klasse: klasse, hausaufgaben: has)
             }
             .padding(.horizontal, 20).padding(.vertical, 12)
         }
-        .onAppear { store.vergesseneNachtragen() }
         .onChange(of: klasse.id) { gewaehlt = nil }
+        .sheet(isPresented: $erledigtZeigen) {
+            ErledigtBlatt(nurKlasse: klasse.id) { h in if let h { gewaehlt = [h.id] } }
+        }
     }
 
     /// Oben: alle fälligen Hausaufgaben (auch vergangene) zum An- und Abwählen.
@@ -326,7 +317,7 @@ struct HausaufgabenKacheln: View {
     }
 
     private func leiste(_ has: [Hausaufgabe], _ kinder: [Schueler]) -> some View {
-        let fertig = kinder.filter { s in has.allSatisfy { $0.vorgezeigt?[s.id.uuidString] == true } }.count
+        let fertig = kinder.filter { s in has.filter { s.belegt($0.fach) }.allSatisfy { $0.hatVorgezeigt(s.id) } }.count
         return HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(has) { h in
@@ -343,6 +334,12 @@ struct HausaufgabenKacheln: View {
                 Text("\(fertig) / \(kinder.count)").font(.title2.weight(.semibold).monospacedDigit())
                 Text("vollständig").font(.footnote).foregroundStyle(.secondary)
             }
+            VStack(spacing: 8) {
+                Button { store.alleVorgezeigt(has) } label: { Text("Alle haben sie").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
+                Button { erledigtZeigen = true } label: { Label("Erledigt", systemImage: "checkmark").frame(maxWidth: .infinity) }
+                    .buttonStyle(.borderedProminent)
+            }
+            .fixedSize()
         }
         .padding(16)
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Palette.kachel))

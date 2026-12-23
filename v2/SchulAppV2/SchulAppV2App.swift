@@ -62,6 +62,7 @@ struct SchulAppV2App: App {
         }
         .onChange(of: phase) { _, neu in
             if neu == .background || neu == .active, store.zustand == .bereit {
+                if neu == .active { store.sicherungWennNoetig() }
                 Task { await store.sync() }
             }
         }
@@ -104,15 +105,20 @@ struct SchulAppV2App: App {
 /// Hat es Inhalt für die Startseite, zusätzlich in HeuteView.KarteTyp eine Kachel ergänzen.
 struct RootView: View {
     enum Item: String, CaseIterable, Identifiable {
-        case heute = "Heute", unterricht = "Unterricht", schueler = "Schüler", noten = "Noten", hausaufgaben = "Hausaufgaben",
+        case heute = "Heute", tag = "Dein Tag", unterricht = "Unterricht", schueler = "Schüler", noten = "Noten", hausaufgaben = "Hausaufgaben",
              proben = "Probentermine", listen = "Listen", tafel = "Tafel", kalender = "Kalender",
              belehrungen = "Belehrungen", drive = "ByCS-Drive", mail = "Dienstmail", schulmanager = "Schulmanager", klassen = "Klassen", schule = "Schule", sync = "Sync",
              austeilen = "Austeilen", korrigieren = "Korrigieren", zeugnisse = "Zeugnisse",
+             blick = "Überblick", sitzplan = "Sitzplan", mitarbeit = "Mitarbeit",
              einstellungen = "Einstellungen"
         var id: String { rawValue }
         var symbol: String {
             switch self {
             case .heute: return "sun.max"
+            case .tag: return "play.circle"
+            case .blick: return "eye"
+            case .sitzplan: return "square.grid.3x3"
+            case .mitarbeit: return "hand.raised"
             case .unterricht: return "book.pages"
             case .schueler: return "person.2"
             case .noten: return "list.number"
@@ -137,7 +143,8 @@ struct RootView: View {
         /// Gedeckte Farbe des Symbols im iPad-Dock.
         var farbe: Color {
             switch self {
-            case .heute: return Palette.ocker
+            case .heute, .tag: return Palette.ocker
+            case .blick, .sitzplan, .mitarbeit: return Palette.salbei
             case .unterricht: return Palette.graublau
             case .tafel: return Palette.petrol
             case .schueler: return Palette.salbei
@@ -155,7 +162,7 @@ struct RootView: View {
             case .klassen, .schule, .sync, .einstellungen: return Palette.grau
             }
         }
-        static let module: [Item] = [.heute, .unterricht, .tafel, .schueler, .noten, .hausaufgaben, .proben, .listen, .kalender, .belehrungen, .drive, .mail, .schulmanager]
+        static let module: [Item] = [.heute, .tag, .unterricht, .tafel, .blick, .schueler, .sitzplan, .mitarbeit, .noten, .hausaufgaben, .proben, .listen, .kalender, .belehrungen, .drive, .mail, .schulmanager]
         static let einstellungsEintraege: [Item] = [.einstellungen]
     }
 
@@ -212,6 +219,9 @@ struct RootView: View {
             ortLayout
             #endif
         }
+        .environment(\.sucheOeffnen) { sucheOffen = true }
+        .sheet(isPresented: $sucheOffen) { SucheBlatt { selection = $0 } }
+        .overlay(alignment: .bottom) { AktionsHinweis() }
         // Dienstmail im Hintergrund laden, damit der Zähler ungelesener Mails stimmt.
         .task { if module.contains(.mail) { mail.ladeStart() } }
         .sheet(isPresented: $ersteinrichtung) {
@@ -268,9 +278,7 @@ struct RootView: View {
                 .animation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.3), value: leisteOffen)
             }
         }
-        .environment(\.sucheOeffnen) { sucheOffen = true }
         .background(Palette.grund.ignoresSafeArea())
-        .sheet(isPresented: $sucheOffen) { SucheBlatt { selection = $0 } }
     }
 
     /// Bisheriges Layout: Module im Vollbild. Die Modulleiste schwebt erst ein, wenn man oben links
@@ -355,6 +363,10 @@ struct RootView: View {
             Group {
             switch selection ?? .heute {
             case .heute: HeuteView()
+            case .tag: TagView()
+            case .blick: UeberblickView()
+            case .sitzplan: SitzplanView()
+            case .mitarbeit: MitarbeitView()
             case .unterricht: UnterrichtView()
             case .schueler: SchuelerModulView()
             case .noten: if vollbild { NotenVerwaltungView() } else { NotenModulView() }
@@ -628,6 +640,10 @@ struct EinstellungenUebersicht: View {
                 NavigationLink { SyncEinstellungenView() } label: {
                     EinstellungZeile("ByCS-Drive & Abgleich", "Anmeldung, Abgleich der Geräte, Schülerheft",
                                      "arrow.triangle.2.circlepath.icloud", Palette.blau)
+                }
+                NavigationLink { SicherungenView() } label: {
+                    EinstellungZeile("Sicherungen und Papierkorb", "Gelöschtes zurückholen, früheren Stand wiederherstellen",
+                                     "clock.arrow.circlepath", Palette.salbei)
                 }
                 NavigationLink { DienstmailEinstellungen() } label: {
                     EinstellungZeile("Dienstmail", mail.gespeicherteAnmeldung ? "Angemeldet als \(mail.gespeicherterBenutzer)" : "Noch nicht angemeldet",

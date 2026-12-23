@@ -23,7 +23,7 @@ extension Notification.Name {
 }
 
 struct HauptView: View {
-    enum Reiter: String { case heute, hausaufgaben, stundenplan, proben, todo, mehr }
+    enum Reiter: String { case heute, hausaufgaben, stundenplan, proben, todo, tasche, mehr }
 
     @EnvironmentObject private var heft: Heft
     @EnvironmentObject private var drive: DriveZugang
@@ -47,6 +47,7 @@ struct HauptView: View {
                     NavigationStack { ansicht(bereich) }
                         .id(bereich)
                 }
+                .heftHintergrund()
                 .environment(\.oeffnen) { bereich = $0 }
             } else {
                 telefon
@@ -105,6 +106,7 @@ struct HauptView: View {
         case .stundenplan: StundenplanView()
         case .proben: ProbenView()
         case .todo: ToDoView()
+        case .tasche: TascheView()
         case .mehr: MehrView()
         case .heute: HeuteView()
         }
@@ -237,6 +239,7 @@ struct HeftLeiste: View {
         (.stundenplan, "Woche", "calendar"),
         (.proben, "Proben", "doc.text.magnifyingglass"),
         (.todo, "To-do", "checklist"),
+        (.tasche, "Tasche", "backpack"),
     ]
 
     var body: some View {
@@ -249,7 +252,8 @@ struct HeftLeiste: View {
         }
         .frame(width: 92)
         .frame(maxHeight: .infinity)
-        .background(HeftStil.aktuell.leiste, ignoresSafeAreaEdges: .all)
+        // Oben nicht unter die Statuszeile ziehen, sonst sind Uhrzeit und Datum kaum lesbar (wie im Lehrerpult).
+        .background(HeftStil.aktuell.leiste, ignoresSafeAreaEdges: [.bottom, .leading])
     }
 
     private func knopf(_ r: HauptView.Reiter, _ name: String, _ symbol: String) -> some View {

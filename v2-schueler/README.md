@@ -9,6 +9,9 @@ Native SwiftUI-App für iPad und iPhone der Schülerinnen und Schüler. Gegenst�
 - **Stundenplan:** Klassenstundenplan, den eine Lehrkraft im Lehrerpult anlegt (Unterricht → „…“ → Klassenstundenplan). Kachel in der Übersicht mit den Stunden von heute (nach der letzten Stunde: nächster Schultag, laufende Stunde hervorgehoben); erscheint erst, wenn ein Plan da ist. Ganze Woche: iPad als Raster Mo–Fr, iPhone Tag für Tag. Liegen mehrere Pläne vor, gilt der zuletzt geänderte.
 - **Proben:** Probentermine der Klasse (Klassenarbeiten aus dem Schulmanager-Kalender der Lehrkräfte) und eigene Einträge.
 - **To-do:** eigene Liste, optional mit Datum.
+- **Loslegen:** eine Hausaufgabe nach der anderen, mit „Geschafft“, „Andere zuerst“, Vorlesen (Stimme des Geräts, offline), Pause und Wecker. Der Wecker läuft nur, solange „Loslegen“ offen ist.
+- **Lernplan:** Schritte je Probe, als Vorschlag oder selbst eingetragen.
+- **Tasche packen:** Fächer des nächsten Schultags aus dem Klassenstundenplan und eigene Dinge.
 - **Einstellungen:** Klasse, ByCS-Anmeldung, „Jetzt laden“, Spruch oder Witz, Ferienübersicht, Impressum & Datenschutz (`Impressum.swift`, gleicher Inhalt wie `impressum.html` im Hauptordner).
 
 ## Wie die Hausaufgaben ankommen
@@ -27,7 +30,7 @@ Hausaufgaben/Proben ändern  ──PUT──▶  Space „Hausaufgaben 7a“  �
 
 ## Datenschutz
 
-- Häkchen, eigene Hausaufgaben, eigene Proben und To-dos bleiben nur auf dem Gerät (`Application Support/Hausaufgabenheft.json`, Dateischutz „complete“).
+- Häkchen, eigene Hausaufgaben, eigene Proben, To-dos, Lernpläne und Packliste bleiben nur auf dem Gerät (`Application Support/Hausaufgabenheft.json`, Dateischutz „complete“).
 - Keine Konten außer dem ByCS-Konto der Schule, keine fremden Server, keine externen Bibliotheken.
 
 ## Bauen und verteilen

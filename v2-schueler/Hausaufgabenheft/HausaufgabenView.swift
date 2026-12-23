@@ -6,6 +6,7 @@ struct HausaufgabenView: View {
     @State private var erledigteZeigen = false
     @State private var bearbeiten: EigeneHausaufgabe?
     @State private var neu = false
+    @State private var loslegen = false
 
     private var liste: [HAZeile] {
         let heute = Tag.start(Date())
@@ -52,6 +53,15 @@ struct HausaufgabenView: View {
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
 
+            if !erledigteZeigen && !liste.isEmpty {
+                Button { loslegen = true } label: {
+                    Label("Loslegen", systemImage: "play.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 40)
+                }
+                .buttonStyle(.borderedProminent)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
+
             if liste.isEmpty {
                 ContentUnavailableView(erledigteZeigen ? "Noch nichts erledigt" : "Keine Hausaufgaben",
                                        systemImage: "book",
@@ -91,6 +101,7 @@ struct HausaufgabenView: View {
                 Button { neu = true } label: { Label("Eigene Hausaufgabe", systemImage: "plus") }
             }
         }
+        .fullScreenCover(isPresented: $loslegen) { LoslegenView() }
         .sheet(item: $bearbeiten) { h in EigeneHABearbeiten(ha: h, istNeu: false) }
         .sheet(isPresented: $neu) {
             EigeneHABearbeiten(ha: EigeneHausaufgabe(fach: "Deutsch", text: "",
@@ -134,6 +145,7 @@ struct HAZeileView: View {
             }
             .padding(.vertical, 10)
             Spacer(minLength: 0)
+            VorlesenKnopf(text: z.vorleseText)
         }
         .padding(.trailing, 12)
         .padding(.leading, 4)
