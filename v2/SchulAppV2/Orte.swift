@@ -21,7 +21,7 @@ enum Ort: String, CaseIterable, Identifiable {
         case .jetzt: return [.heute]
         case .unterricht: return [.unterricht, .tafel, .austeilen, .korrigieren]
         case .klassen: return [.schueler, .noten, .hausaufgaben, .proben, .listen, .belehrungen, .zeugnisse]
-        case .schreibtisch: return [.kalender, .mail, .drive]
+        case .schreibtisch: return [.kalender, .mail, .schulmanager, .drive]
         }
     }
 

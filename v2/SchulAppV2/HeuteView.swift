@@ -11,6 +11,8 @@ struct HeuteView: View {
     #endif
     @AppStorage(ModulleisteWahl.schluessel) private var leisteImmer = false
     @State private var neuesTodo = ""
+    /// „Neue Hausaufgabe“ im Banner
+    @State private var neueHA: Hausaufgabe?
     /// Gerade abgehakte To-dos bleiben kurz sichtbar und verschwinden dann.
     @State private var geradeErledigt: Set<UUID> = []
     @State private var jetzt: Date = {
@@ -31,7 +33,7 @@ struct HeuteView: View {
     /// Bekommt ein Modul eine Kachel, hier einen Fall mit `modul` ergänzen: Er erscheint dann
     /// automatisch auf „Heute“ (neue Kacheln werden hinten angehängt).
     enum KarteTyp: String, CaseIterable {
-        case tag, stunden, hausaufgaben, beobachtung, listen, belehrungen, proben, termine, todo, mail, links
+        case tag, stunden, hausaufgaben, beobachtung, listen, belehrungen, proben, termine, todo, mail, schulmanager, links
         var name: String {
             switch self {
             case .tag: return "Datum und Countdown"
@@ -44,6 +46,7 @@ struct HeuteView: View {
             case .termine: return "Termine heute"
             case .todo: return "To-dos"
             case .mail: return "Neue Mails"
+            case .schulmanager: return "Schulmanager-Nachrichten"
             case .links: return "Direktlinks"
             }
         }
@@ -60,6 +63,7 @@ struct HeuteView: View {
             case .termine: return Palette.terrakotta
             case .todo: return Palette.kupfer
             case .mail: return Palette.himmel
+            case .schulmanager: return Palette.petrol
             case .links: return Palette.blau
             }
         }
@@ -75,6 +79,7 @@ struct HeuteView: View {
             case .termine: return "calendar"
             case .todo: return "checklist"
             case .mail: return "envelope.badge"
+            case .schulmanager: return "bubble.left.and.bubble.right"
             case .links: return "link"
             }
         }
@@ -89,6 +94,7 @@ struct HeuteView: View {
             case .proben: return .proben
             case .termine: return .kalender
             case .mail: return .mail
+            case .schulmanager: return .schulmanager
             case .tag, .todo, .links: return nil
             }
         }
@@ -173,6 +179,8 @@ struct HeuteView: View {
         case .todo: todoKarte(groesse(typ))
         case .mail:
             Karte(titel: typ.name, symbol: typ.symbol, oeffnen: oeffner(typ)) { NeueMailsKachel { modulOeffnen(.mail) } }
+        case .schulmanager:
+            Karte(titel: typ.name, symbol: typ.symbol, oeffnen: oeffner(typ)) { SchulmanagerNachrichtenKachel() }
         case .links:
             Karte(titel: typ.name, symbol: typ.symbol) { DirektlinksKachel() }
         }
@@ -219,6 +227,10 @@ struct HeuteView: View {
         .background(Palette.grund.ignoresSafeArea())
         .navigationTitle("Jetzt")
         .modifier(OhneTitelleiste())
+        .sheet(item: $neueHA) { h in
+            HausaufgabeBearbeiten(ha: h, istNeu: true)
+                .presentationDetents([.large])
+        }
         .task(id: store.doc.einstellungen.aktiveAbos) { await abo.laden(store.doc.einstellungen.aktiveAbos) }
         .task {
             while !Task.isCancelled {
@@ -395,10 +407,14 @@ struct HeuteView: View {
                         .lineLimit(1).minimumScaleFactor(0.6)
                     Text("\(s.stunde + 1). Stunde · \(Schuljahr.zeit(z.beginn))–\(Schuljahr.zeit(z.ende))\(s.raum.isEmpty ? "" : " · " + s.raum)\(s.thema.isEmpty ? "" : " · " + s.thema)")
                         .font(.title3).foregroundStyle(weiss.opacity(0.85))
-                    HStack(spacing: 10) {
-                        jetztAktion("HA kontrollieren", "checklist", .hausaufgaben)
-                        jetztAktion("Note eintragen", "plus.circle", .noten)
-                        jetztAktion("Tafel", "rectangle.and.pencil.and.ellipsis", .tafel)
+                    // Im Hochformat umbrechen, statt die Beschriftungen abzuschneiden.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { haKontrolleKnopf; neueHAKnopf(s, am: n.tag); tafelKnopf }
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 10) { haKontrolleKnopf; tafelKnopf }
+                            neueHAKnopf(s, am: n.tag)
+                        }
+                        VStack(alignment: .leading, spacing: 10) { haKontrolleKnopf; neueHAKnopf(s, am: n.tag); tafelKnopf }
                     }
                     .padding(.top, 14)
                 }
@@ -442,9 +458,27 @@ struct HeuteView: View {
         }
     }
 
+    private var haKontrolleKnopf: some View { jetztAktion("HA kontrollieren", "checklist", .hausaufgaben) }
+    private var tafelKnopf: some View { jetztAktion("Tafel", "rectangle.and.pencil.and.ellipsis", .tafel) }
+    private func neueHAKnopf(_ s: Unterricht, am tag: Date) -> some View {
+        jetztKnopf("Neue Hausaufgabe", "plus.circle") { neueHausaufgabe(s, am: tag) }
+    }
+
     private func jetztAktion(_ titel: String, _ symbol: String, _ modul: RootView.Item) -> some View {
-        Button { modulOeffnen(modul) } label: {
+        jetztKnopf(titel, symbol) { modulOeffnen(modul) }
+    }
+
+    /// Hausaufgabe zur Stunde im Banner: Klasse, Fach und Abgabe (nächste Stunde des Fachs) sind schon ausgefüllt.
+    private func neueHausaufgabe(_ s: Unterricht, am tag: Date) {
+        neueHA = Hausaufgabe(klasse: s.klasse, fach: s.fach, text: "", gestellt: tag,
+                             faellig: store.naechsteStunde(klasse: s.klasse, fach: s.fach, nach: tag)
+                                ?? Schuljahr.naechsterSchultag(nach: tag))
+    }
+
+    private func jetztKnopf(_ titel: String, _ symbol: String, aktion: @escaping () -> Void) -> some View {
+        Button(action: aktion) {
             Label(titel, systemImage: symbol).font(.callout.weight(.semibold))
+                .lineLimit(1).fixedSize()
                 .padding(.horizontal, 16).frame(height: 40)
                 .background(Capsule().fill(Color.white.opacity(0.18)))
                 .foregroundStyle(.white)

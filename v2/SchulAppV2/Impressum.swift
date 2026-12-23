@@ -32,7 +32,7 @@ struct ImpressumView: View {
             Section("Datenschutz") {
                 Text("Der Entwickler erhebt keine Daten. Es gibt kein eigenes Benutzerkonto, kein Tracking, keine Werbung und keine Analyse-Werkzeuge.")
                 Text("Alle Daten liegen auf diesem Gerät und als verschlüsselte Sync-Datei (AES-256) in deinem persönlichen ByCS-Drive. Der Schlüssel entsteht aus deinem Sync-Passwort und verlässt das Gerät nicht.")
-                Text("An das Schülerheft gehen nur Hausaufgaben und Probentermine der Klasse, keine Schülerdaten. Verbindungen bestehen nur zu Diensten, die du selbst nutzt: ByCS-Drive, Dienstmail und selbst eingetragene Kalender-Abos.")
+                Text("An das Schülerheft gehen nur Hausaufgaben und Probentermine der Klasse, keine Schülerdaten. Verbindungen bestehen nur zu Diensten, die du selbst nutzt: ByCS-Drive, Dienstmail, Schulmanager Online und selbst eingetragene Kalender-Abos.")
                 Text("Für die Daten der Schülerinnen und Schüler bleibt die Schule verantwortlich. Nutze die App im Rahmen der Vorgaben deiner Schule.")
             }
 

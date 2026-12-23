@@ -27,6 +27,9 @@ final class TafelSitzung: ObservableObject {
         var loesung = ""
         var loesungZeigen = false
         var klangAn = false
+        /// Abstimmung: Antworten werden gerade geändert; Reihenfolge der Stimmen für „Stimme zurück“
+        var bearbeiten = false
+        var stimmen: [Int] = []
     }
 
     @Published var bild: Tafelbild?
@@ -103,6 +106,7 @@ final class TafelSitzung: ObservableObject {
     func entfernen(_ id: UUID) {
         TafelTon.shared.rauschenStoppen(id)
         laufzeit[id] = nil
+        if AbstimmungServer.shared.baustein == id { AbstimmungServer.shared.beenden() }
         aendern { $0.bausteine.removeAll { $0.id == id } }
     }
 

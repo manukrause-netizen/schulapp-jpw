@@ -61,7 +61,7 @@ struct TafelTeam: Codable, Equatable, Hashable {
 
 enum BausteinTyp: String, Codable, CaseIterable, Identifiable {
     case uhr, countdown, text, bild, qr, heute, phase, ampel, punkte, timer, wuerfel, gluecksrad,
-         kopfrechnen, klang, ziel, dienste, stimmung, geraeusch, fertig, gruppen, notiz
+         kopfrechnen, klang, ziel, dienste, stimmung, abstimmung, geraeusch, fertig, gruppen, notiz
 
     var id: String { rawValue }
 
@@ -89,6 +89,7 @@ enum BausteinTyp: String, Codable, CaseIterable, Identifiable {
         case .ziel: return "Klassenziel"
         case .dienste: return "Dienste"
         case .stimmung: return "Stimmung"
+        case .abstimmung: return "Abstimmung"
         case .geraeusch: return "Geräuschbudget"
         case .fertig: return "Wer ist fertig?"
         case .gruppen: return "Gruppen"
@@ -115,6 +116,7 @@ enum BausteinTyp: String, Codable, CaseIterable, Identifiable {
         case .ziel: return "target"
         case .dienste: return "list.bullet"
         case .stimmung: return "face.smiling"
+        case .abstimmung: return "chart.bar.xaxis"
         case .geraeusch: return "speaker.wave.2"
         case .fertig: return "checkmark.square"
         case .gruppen: return "person.3"
@@ -141,6 +143,7 @@ enum BausteinTyp: String, Codable, CaseIterable, Identifiable {
         case .ziel: return CGSize(width: 520, height: 220)
         case .dienste: return CGSize(width: 400, height: 280)
         case .stimmung: return CGSize(width: 460, height: 200)
+        case .abstimmung: return CGSize(width: 560, height: 380)
         case .geraeusch: return CGSize(width: 420, height: 220)
         case .fertig: return CGSize(width: 520, height: 280)
         case .gruppen: return CGSize(width: 560, height: 300)
@@ -157,7 +160,7 @@ struct TafelBaustein: Codable, Equatable, Identifiable {
     var y: Double
     var w: Double
     var h: Double
-    /// Countdown-Titel, Text, Notiz, Klassenziel
+    /// Countdown-Titel, Text, Notiz, Klassenziel, Frage der Abstimmung
     var text: String? = nil
     /// Schriftgröße als Anteil der Höhe (Text)
     var schrift: Double? = nil
@@ -167,7 +170,7 @@ struct TafelBaustein: Codable, Equatable, Identifiable {
     var link: String? = nil
     /// Heute vorzulegen: Schultage vor/zurück; Dienste: Wochen weitergerückt
     var versatz: Int? = nil
-    /// Arbeitsphase (EA, PA, …), Ampel (r, y, g), Kopfrechnen-Stufe, Klangart
+    /// Arbeitsphase (EA, PA, …), Ampel (r, y, g), Kopfrechnen-Stufe, Klangart, Vorlage der Abstimmung (nil = noch keine gewählt)
     var wahl: String? = nil
     /// Timer
     var minuten: Int? = nil
@@ -176,9 +179,9 @@ struct TafelBaustein: Codable, Equatable, Identifiable {
     /// Ziel (erreichte Sterne), Geräuschbudget (0–100)
     var stand: Int? = nil
     var teams: [TafelTeam]? = nil
-    /// Stimmung: Stimmen je Gesicht
+    /// Stimmung: Stimmen je Gesicht; Abstimmung: Stimmen je Antwort
     var zaehler: [Int]? = nil
-    /// Dienste: Namen der Dienste; Wer ist fertig?: Schüler-IDs
+    /// Dienste: Namen der Dienste; Wer ist fertig?: Schüler-IDs; Abstimmung: Antworten
     var liste: [String]? = nil
     /// Gruppen: Schüler-IDs je Gruppe
     var gruppen: [[String]]? = nil
@@ -186,7 +189,7 @@ struct TafelBaustein: Codable, Equatable, Identifiable {
     var farbe: String? = nil
     /// Bild (JPEG, höchstens 1200 px)
     var bild: Data? = nil
-    /// Glücksrad: Gezogene entfernen
+    /// Glücksrad: Gezogene entfernen; Abstimmung: Ergebnis verdeckt
     var an: Bool? = nil
     var lautstaerke: Double? = nil
 
@@ -208,6 +211,7 @@ struct TafelBaustein: Codable, Equatable, Identifiable {
         case .ziel: b.text = "Pünktlich nach der Pause im Zimmer"; b.anzahl = 10; b.stand = 3
         case .dienste: b.liste = ["Tafel", "Ordnung", "Austeilen", "Fenster und Licht"]; b.versatz = 0
         case .stimmung: b.zaehler = [0, 0, 0, 0, 0]
+        case .abstimmung: b.an = false
         case .geraeusch: b.stand = 100
         case .fertig: b.liste = []
         case .gruppen: b.anzahl = 3; b.gruppen = []
@@ -253,6 +257,36 @@ enum TafelPhase: String, CaseIterable {
         case .ST: return 0
         }
     }
+}
+
+/// Vorlagen für den Baustein „Abstimmung“. Frage und Antworten lassen sich danach frei ändern.
+struct AbstimmungsVorlage: Identifiable {
+    let id: String
+    let name: String
+    let symbol: String
+    let frage: String
+    let antworten: [String]
+
+    static let hoechstens = 8
+
+    static let alle: [AbstimmungsVorlage] = [
+        .init(id: "janein", name: "Ja / Nein", symbol: "hand.thumbsup", frage: "Bist du dafür?",
+              antworten: ["👍 Ja", "👎 Nein"]),
+        .init(id: "enthaltung", name: "Mit Enthaltung", symbol: "hand.raised", frage: "Bist du dafür?",
+              antworten: ["👍 Dafür", "👎 Dagegen", "✋ Enthaltung"]),
+        .init(id: "verstanden", name: "Verstanden?", symbol: "lightbulb", frage: "Hast du es verstanden?",
+              antworten: ["🟢 Alles klar", "🟡 Zum Teil", "🔴 Noch nicht"]),
+        .init(id: "quiz", name: "Quiz A bis D", symbol: "questionmark.circle", frage: "Welche Antwort stimmt?",
+              antworten: ["A", "B", "C", "D"]),
+        .init(id: "schwierig", name: "Schwierigkeit", symbol: "gauge.with.dots.needle.50percent", frage: "Wie schwierig war die Aufgabe?",
+              antworten: ["Leicht", "Genau richtig", "Schwierig", "Zu schwierig"]),
+        .init(id: "meinung", name: "Meinung", symbol: "quote.bubble", frage: "Wie sehr stimmst du zu?",
+              antworten: ["Stimme voll zu", "Stimme eher zu", "Stimme eher nicht zu", "Stimme nicht zu"]),
+        .init(id: "skala", name: "Skala 1 bis 5", symbol: "chart.bar", frage: "Wie hat dir die Stunde gefallen?",
+              antworten: ["5 · sehr gut", "4", "3", "2", "1 · gar nicht"]),
+        .init(id: "eigene", name: "Eigene Frage", symbol: "square.and.pencil", frage: "Unsere Frage",
+              antworten: ["Antwort 1", "Antwort 2", "Antwort 3"])
+    ]
 }
 
 /// Kopfrechenaufgaben wie in V1 (Jgst. 5–9).
@@ -355,7 +389,7 @@ enum TafelDatei {
                 b.teams = t.map { TafelTeam(name: $0["n"] as? String ?? "Team", punkte: ($0["p"] as? NSNumber)?.intValue ?? 0) }
             }
         case .stimmung: b.zaehler = (p["v"] as? [NSNumber])?.map(\.intValue) ?? b.zaehler
-        case .uhr, .heute, .fertig: break
+        case .uhr, .heute, .fertig, .abstimmung: break
         }
         return b
     }

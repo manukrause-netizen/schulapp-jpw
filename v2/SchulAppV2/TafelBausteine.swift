@@ -50,6 +50,7 @@ struct BausteinInhalt: View {
             case .ziel: ziel
             case .dienste: dienste
             case .stimmung: stimmung
+            case .abstimmung: AbstimmungBaustein(b: b)
             case .geraeusch: geraeusch
             case .fertig: fertig
             case .gruppen: gruppen
@@ -565,6 +566,11 @@ struct BausteinWerkzeuge: View {
                 Button("Nächste Woche") { setze { $0.versatz = ($0.versatz ?? 0) + 1 } }
             case .stimmung:
                 Button("Zurücksetzen") { setze { $0.zaehler = [0, 0, 0, 0, 0] } }
+            case .abstimmung:
+                if b.wahl != nil {
+                    Button("Vorlagen") { setze { $0.wahl = nil } }.accessibilityLabel("Andere Vorlage wählen")
+                    Button(s.lauf(b.id).bearbeiten ? "✓ Fertig" : "Antworten ändern") { s.lauf(b.id) { $0.bearbeiten.toggle() } }
+                }
             case .fertig:
                 Button("Zurücksetzen") { setze { $0.liste = [] } }
             case .notiz:

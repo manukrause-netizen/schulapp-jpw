@@ -40,6 +40,10 @@ Datenmodell: `Model.swift` (`SyncDocument`, `Klasse`, `Hausaufgabe`, `Probe`). N
 - Absender und Betreff bleiben nur im Arbeitsspeicher.
 - Links in Mails öffnen im Browser, Anhänge werden gespeichert (Mac) bzw. geteilt (iPad).
 
+## Modul Schulmanager
+
+`SchulmanagerView.swift`: Schulmanager Online in der App (Schreibtisch → Schulmanager). Alle Links auf `schulmanager-online.de` (Direktlinks, Kalender, Proben) öffnen dort statt im Browser. Die Anmeldung bleibt auf dem Gerät; die App speichert keine Zugangsdaten. Die Kachel „Schulmanager-Nachrichten“ auf „Jetzt“ liest nur die Zahl der ungelesenen Nachrichten vom Knopf in der Kopfleiste (`#messagesButtonToggle`), keine Absender oder Inhalte. Baut der Schulmanager seine Seite um, zeigt die Kachel keine Zahl.
+
 ## Modul Tafel
 
 `TafelModel.swift`, `TafelView.swift`, `TafelBausteine.swift`, `TafelTon.swift`: das Whiteboard der Version 1 nativ.
@@ -49,7 +53,8 @@ Datenmodell: `Model.swift` (`SyncDocument`, `Klasse`, `Hausaufgabe`, `Probe`). N
 - Zeichnen: 5 Farben, Fein/Mittel/Dick, Radierer, Rückgängig, Alles löschen.
 - Präsentieren: iPad Vollbild, Mac eigenes Fenster im Vollbild (Esc beendet); Zeichnen auch in der Präsentation.
 - Export als PNG, PDF (A4 quer) oder Tafelbild-Datei (JSON); Import liest auch Tafelbild-Dateien der Web-App (ohne deren Zeichnung).
-- Bausteine: Uhr, Countdown, Text/Aufgabe, Bild, QR-Code (Core Image), Heute vorzulegen, Arbeitsphase, Ampel, Punktestand, Timer (Signalton), Würfel, Glücksrad, Kopfrechnen, Klangkulisse (Rauschen über AVAudioEngine), Klassenziel, Dienste, Stimmung, Geräuschbudget, Wer ist fertig?, Gruppen, Notizzettel. Der V1-Baustein „Sitzplan“ fehlt, solange V2 kein Sitzplan-Modul hat.
+- Bausteine: Uhr, Countdown, Text/Aufgabe, Bild, QR-Code (Core Image), Heute vorzulegen, Arbeitsphase, Ampel, Punktestand, Timer (Signalton), Würfel, Glücksrad, Kopfrechnen, Klangkulisse (Rauschen über AVAudioEngine), Klassenziel, Dienste, Stimmung, Abstimmung, Geräuschbudget, Wer ist fertig?, Gruppen, Notizzettel. Der V1-Baustein „Sitzplan“ fehlt, solange V2 kein Sitzplan-Modul hat.
+- Abstimmung (`AbstimmungBaustein.swift`): acht Vorlagen (`AbstimmungsVorlage`), Frage und 2 bis 8 Antworten änderbar, Abstimmen durch Tippen an der Tafel, auf Wunsch verdeckt. „QR-Code“ lässt die Klasse am eigenen Gerät abstimmen (`AbstimmungServer.swift`): Das Lehrergerät liefert die Seite selbst im gleichen WLAN aus (HTTP, Port 8765), ohne Internet und ohne fremden Dienst, eine Stimme je Gerät (Zufallsnummer als Cookie, nur im Arbeitsspeicher). Trennt das WLAN die Geräte voneinander (Client-Isolation), geht das nicht. Gespeichert werden nur Zahlen, keine Namen.
 
 ## Bauen
 

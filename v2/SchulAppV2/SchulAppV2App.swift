@@ -106,7 +106,7 @@ struct RootView: View {
     enum Item: String, CaseIterable, Identifiable {
         case heute = "Heute", unterricht = "Unterricht", schueler = "Schüler", noten = "Noten", hausaufgaben = "Hausaufgaben",
              proben = "Probentermine", listen = "Listen", tafel = "Tafel", kalender = "Kalender",
-             belehrungen = "Belehrungen", drive = "ByCS-Drive", mail = "Dienstmail", klassen = "Klassen", schule = "Schule", sync = "Sync",
+             belehrungen = "Belehrungen", drive = "ByCS-Drive", mail = "Dienstmail", schulmanager = "Schulmanager", klassen = "Klassen", schule = "Schule", sync = "Sync",
              austeilen = "Austeilen", korrigieren = "Korrigieren", zeugnisse = "Zeugnisse",
              einstellungen = "Einstellungen"
         var id: String { rawValue }
@@ -124,6 +124,7 @@ struct RootView: View {
             case .belehrungen: return "exclamationmark.shield"
             case .drive: return "folder"
             case .mail: return "envelope"
+            case .schulmanager: return "graduationcap"
             case .klassen: return "person.3"
             case .schule: return "building.columns"
             case .sync: return "arrow.triangle.2.circlepath.icloud"
@@ -148,12 +149,13 @@ struct RootView: View {
             case .belehrungen: return Palette.senf
             case .drive: return Palette.blau
             case .mail: return Palette.himmel
+            case .schulmanager: return Palette.petrol
             case .austeilen, .korrigieren: return Palette.blau
             case .zeugnisse: return Palette.gruen
             case .klassen, .schule, .sync, .einstellungen: return Palette.grau
             }
         }
-        static let module: [Item] = [.heute, .unterricht, .tafel, .schueler, .noten, .hausaufgaben, .proben, .listen, .kalender, .belehrungen, .drive, .mail]
+        static let module: [Item] = [.heute, .unterricht, .tafel, .schueler, .noten, .hausaufgaben, .proben, .listen, .kalender, .belehrungen, .drive, .mail, .schulmanager]
         static let einstellungsEintraege: [Item] = [.einstellungen]
     }
 
@@ -343,7 +345,7 @@ struct RootView: View {
 
     /// Module mit eigener Vollbild-Oberfläche (Web, Tafel) behalten die kleine Titelleiste.
     private var kleineTitelleiste: Bool {
-        [.tafel, .drive, .mail].contains(selection ?? .heute)
+        [.tafel, .drive, .mail, .schulmanager].contains(selection ?? .heute)
     }
 
     private var ort: Ort? { Ort.von(selection ?? .heute) }
@@ -367,6 +369,7 @@ struct RootView: View {
             case .belehrungen: BelehrungenView()
             case .drive: DriveView()
             case .mail: MailView()
+            case .schulmanager: SchulmanagerView()
             case .klassen: KlassenView()
             case .schule: SchulEinstellungenView()
             case .sync: SyncEinstellungenView()
@@ -379,6 +382,13 @@ struct RootView: View {
             // Inhalt immer oben beginnen: auch leere Bereiche nicht senkrecht mittig (Wunsch Manu).
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .environment(\.modulOeffnen) { selection = $0 }
+            // Schulmanager-Links (Direktlinks, Kalender, Proben) bleiben in der App, alles andere wie bisher im Browser.
+            .environment(\.openURL, OpenURLAction { url in
+                guard SchulmanagerBrowser.istSchulmanager(url) else { return .systemAction }
+                SchulmanagerBrowser.shared.oeffne(url)
+                selection = .schulmanager
+                return .handled
+            })
             .environment(\.imOrt, vollbild && ort != nil)
             .safeAreaInset(edge: .top, spacing: 0) {
                 if vollbild, let o = ort, o != .jetzt { OrtKopf(ort: o, selection: $selection) }
