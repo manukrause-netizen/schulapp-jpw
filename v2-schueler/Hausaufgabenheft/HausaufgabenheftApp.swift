@@ -47,6 +47,7 @@ struct HauptView: View {
                     NavigationStack { ansicht(bereich) }
                         .id(bereich)
                 }
+                .heftHintergrund()
                 .environment(\.oeffnen) { bereich = $0 }
             } else {
                 telefon
@@ -251,7 +252,8 @@ struct HeftLeiste: View {
         }
         .frame(width: 92)
         .frame(maxHeight: .infinity)
-        .background(HeftStil.aktuell.leiste, ignoresSafeAreaEdges: .all)
+        // Oben nicht unter die Statuszeile ziehen, sonst sind Uhrzeit und Datum kaum lesbar (wie im Lehrerpult).
+        .background(HeftStil.aktuell.leiste, ignoresSafeAreaEdges: [.bottom, .leading])
     }
 
     private func knopf(_ r: HauptView.Reiter, _ name: String, _ symbol: String) -> some View {

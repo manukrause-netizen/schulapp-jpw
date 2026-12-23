@@ -164,6 +164,12 @@ struct Schnelleingabe {
             e.fachBestimmen(&rest, k, s, store, antworten, laeuft)
             return e
         }
+        if kern.contains(where: \.isNumber) && !kern.contains(where: \.isLetter) {
+            // Nur eine Zahl, aber keine Note: nicht als Beobachtung „7“ eintragen.
+            e.frage = "„\(kern)“ ist keine Note von 1 bis 6. Bitte die Note als eine Ziffer schreiben."
+            e.text = ganz
+            return e
+        }
         if rest.isEmpty { e.nurSuche = true; return e }
         e.artWaehlbar = true
         e.art = antworten.art ?? (amAnfang ? .beobachtung : .todo)
@@ -209,7 +215,8 @@ struct Schnelleingabe {
         let morgen = "(?<!\\p{L})(?:(?:bis|zum|auf|für)\\s+)?(übermorgen|morgen)(?!\\p{L})"
         let zahl = "(?<!\\p{L})(?:bis|zum|für|auf)\\s+(?:zum\\s+)?(\\d{1,2})\\.\\s?(\\d{1,2})\\.?(?!\\d)"
         var gelesen: Date?, falsch = false
-        if let (m, t) = [mitWort, nurNaechste].lazy.compactMap({ m in Self.treffer(m, rest).map { (m, $0) } }).first {
+        let satz = rest
+        if let (m, t) = [mitWort, nurNaechste].lazy.compactMap({ m in Self.treffer(m, satz).map { (m, $0) } }).first {
             let kuerzel = String(t[1].lowercased().prefix(2))
             let wd = (["mo", "di", "mi", "do", "fr", "sa", "so"].firstIndex(of: kuerzel) ?? 0) + 1
             gelesen = (1...7).map { Tag.plus(heute, $0) }.first { Tag.wochentag($0) == wd }

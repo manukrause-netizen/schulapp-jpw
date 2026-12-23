@@ -139,7 +139,7 @@ struct OrtKopf: View {
             if ort.teile.count > 1 {
                 ViewThatFits(in: .horizontal) {
                     reiter.fixedSize()
-                    ScrollView(.horizontal, showsIndicators: false) { reiter.fixedSize() }
+                    reiterUmbrochen
                 }
             }
         }
@@ -164,6 +164,25 @@ struct OrtKopf: View {
         }
         .pickerStyle(.segmented)
         .labelsHidden()
+    }
+
+    /// Hochformat: Passen die Reiter nicht nebeneinander, stehen sie in mehreren Zeilen, damit keiner verborgen ist.
+    private var reiterUmbrochen: some View {
+        FlussLayout(abstand: 6) {
+            ForEach(ort.teile) { t in
+                let an = t == (selection ?? ort.teile[0])
+                Button { selection = t } label: {
+                    Text(t.teilName)
+                        .font(.subheadline.weight(an ? .semibold : .regular))
+                        .padding(.horizontal, 14).frame(minHeight: 40)
+                        .foregroundStyle(an ? Color.white : Color.primary)
+                        .background(an ? Color.accentColor : Palette.kachel, in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(an ? .isSelected : [])
+            }
+        }
     }
 
     /// Klassen als Kürzel-Knöpfe, bei vielen Klassen als Menü.

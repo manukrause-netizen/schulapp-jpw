@@ -387,6 +387,13 @@ struct MonatsAnsicht: View {
     var body: some View {
         let start = Tag.montag(ersterTag)
         let m = Tag.cal.component(.month, from: ersterTag)
+        // Im Querformat reichen sechs Wochen nicht in die Höhe: dann scrollen, statt den Kopf nach oben zu schieben.
+        GeometryReader { g in
+            ScrollView { raster(start, monat: m, hoehe: max(92, ((g.size.height - 46) / 6).rounded(.down))) }
+        }
+    }
+
+    private func raster(_ start: Date, monat m: Int, hoehe: CGFloat) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"], id: \.self) {
@@ -399,7 +406,7 @@ struct MonatsAnsicht: View {
                     GridRow {
                         ForEach(0..<7, id: \.self) { d in
                             let tag = Tag.plus(start, w * 7 + d)
-                            zelle(tag, imMonat: Tag.cal.component(.month, from: tag) == m, wochenende: d >= 5)
+                            zelle(tag, imMonat: Tag.cal.component(.month, from: tag) == m, wochenende: d >= 5, hoehe: hoehe)
                         }
                     }
                 }
@@ -410,7 +417,7 @@ struct MonatsAnsicht: View {
         .padding(.bottom, 8)
     }
 
-    private func zelle(_ tag: Date, imMonat: Bool, wochenende: Bool) -> some View {
+    private func zelle(_ tag: Date, imMonat: Bool, wochenende: Bool, hoehe: CGFloat) -> some View {
         let z = kalender.eintraege(am: tag)
         let heute = Tag.gleich(tag, Date())
         return VStack(alignment: .leading, spacing: 2) {
@@ -424,7 +431,7 @@ struct MonatsAnsicht: View {
             Spacer(minLength: 0)
         }
         .padding(3)
-        .frame(maxWidth: .infinity, minHeight: 92, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: hoehe, maxHeight: .infinity, alignment: .topLeading)
         .background(wochenende || !imMonat ? Color.secondary.opacity(0.05) : Color.clear)
         .background(.background)
         .opacity(imMonat ? 1 : 0.55)

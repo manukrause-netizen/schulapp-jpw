@@ -69,6 +69,7 @@ private struct Ueberblick: View {
             }
             .padding(20)
         }
+        .background(Palette.grund.ignoresSafeArea())
         .sheet(item: $auswahl) { SchuelerUebersicht(klasse: klasse.id, schuelerID: $0.id) }
         .task { await abo.laden(store.doc.einstellungen.aktiveAbos) }
     }

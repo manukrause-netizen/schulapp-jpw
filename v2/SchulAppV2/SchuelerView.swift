@@ -332,7 +332,7 @@ struct SchuelerKachel: View {
                                 Image(systemName: an(h) ? "checkmark.circle.fill" : "circle")
                                     .foregroundStyle(an(h) ? Palette.salbei : Color.secondary.opacity(0.6))
                                 Text((mitDatum ? h.faellig.formatted(.dateTime.day(.twoDigits).month(.twoDigits)) + " " : "") + "\(h.fach): \(h.text)")
-                                    .font(.caption).lineLimit(1)
+                                    .font(.caption).lineLimit(2).multilineTextAlignment(.leading)
                                 Spacer(minLength: 0)
                             }
                             .contentShape(Rectangle())
@@ -354,7 +354,7 @@ struct SchuelerKachel: View {
                             Label("HA nachreichen: " + (e.fach.isEmpty ? "" : e.fach + " ")
                                   + "(" + e.datum.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "de_DE"))) + ")",
                                   systemImage: "book.closed")
-                                .font(.caption.weight(.semibold)).foregroundStyle(Palette.terrakotta).lineLimit(1)
+                                .font(.caption.weight(.semibold)).foregroundStyle(Palette.terrakotta).lineLimit(2)
                             Spacer(minLength: 0)
                             Button {
                                 var n = e; n.nachgereicht = Date(); store.speichere(n, in: \.schuelerEintraege)

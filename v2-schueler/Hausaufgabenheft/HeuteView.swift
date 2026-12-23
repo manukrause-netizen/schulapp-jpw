@@ -70,7 +70,7 @@ struct HeuteView: View {
         // Klare Ordnung wie in Apples Apps: Symbol oben, darunter großer Titel und eine graue Zeile.
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 14) {
-                AppSymbol(groesse: 44)
+                if breite != .regular { AppSymbol(groesse: 44) }   // iPad: steht schon in der Leiste
                 kopfText
             }
             Spacer(minLength: 8)
