@@ -54,7 +54,7 @@ Datenmodell: `Model.swift` (`SyncDocument`, `Klasse`, `Hausaufgabe`, `Probe`). N
 - Präsentieren: iPad Vollbild, Mac eigenes Fenster im Vollbild (Esc beendet); Zeichnen auch in der Präsentation.
 - Export als PNG, PDF (A4 quer) oder Tafelbild-Datei (JSON); Import liest auch Tafelbild-Dateien der Web-App (ohne deren Zeichnung).
 - Bausteine: Uhr, Countdown, Text/Aufgabe, Bild, QR-Code (Core Image), Heute vorzulegen, Arbeitsphase, Ampel, Punktestand, Timer (Signalton), Würfel, Glücksrad, Kopfrechnen, Klangkulisse (Rauschen über AVAudioEngine), Klassenziel, Dienste, Stimmung, Abstimmung, Geräuschbudget, Wer ist fertig?, Gruppen, Notizzettel. Der V1-Baustein „Sitzplan“ fehlt, solange V2 kein Sitzplan-Modul hat.
-- Abstimmung (`AbstimmungBaustein.swift`): acht Vorlagen (`AbstimmungsVorlage`), Frage und 2 bis 8 Antworten änderbar, Abstimmen durch Tippen an der Tafel, auf Wunsch verdeckt. Gespeichert werden nur Zahlen, keine Namen.
+- Abstimmung (`AbstimmungBaustein.swift`): acht Vorlagen (`AbstimmungsVorlage`), Frage und 2 bis 8 Antworten änderbar, Abstimmen durch Tippen an der Tafel, auf Wunsch verdeckt. „QR-Code“ lässt die Klasse am eigenen Gerät abstimmen (`AbstimmungServer.swift`): Das Lehrergerät liefert die Seite selbst im gleichen WLAN aus (HTTP, Port 8765), ohne Internet und ohne fremden Dienst, eine Stimme je Gerät (Zufallsnummer als Cookie, nur im Arbeitsspeicher). Trennt das WLAN die Geräte voneinander (Client-Isolation), geht das nicht. Gespeichert werden nur Zahlen, keine Namen.
 
 ## Bauen
 

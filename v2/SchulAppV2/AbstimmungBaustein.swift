@@ -1,11 +1,13 @@
 import SwiftUI
 
-/// Baustein „Abstimmung“: Vorlage wählen, dann stimmt die Klasse durch Tippen an der Tafel ab
-/// (oder die Lehrkraft zählt Handzeichen). Es werden nur Zahlen gespeichert, keine Namen.
+/// Baustein „Abstimmung“: Vorlage wählen, dann stimmt die Klasse durch Tippen an der Tafel ab,
+/// am eigenen Gerät über den QR-Code (`AbstimmungServer`) oder die Lehrkraft zählt Handzeichen. Es werden nur Zahlen gespeichert, keine Namen.
 /// Verdeckt sieht man nur, wie viele abgestimmt haben, bis das Ergebnis gezeigt wird.
 struct AbstimmungBaustein: View {
     @ObservedObject private var s = TafelSitzung.shared
+    @ObservedObject private var server = AbstimmungServer.shared
     @Environment(\.tafelSkala) private var k
+    @Environment(\.tafelStatisch) private var statisch
     /// Größe bereits in Bildschirmpunkten (wie bei allen Bausteinen).
     let b: TafelBaustein
 
@@ -18,6 +20,8 @@ struct AbstimmungBaustein: View {
     private var antworten: [String] { b.liste ?? [] }
     private var verdeckt: Bool { b.an ?? false }
     private var gesamt: Int { antworten.indices.reduce(0) { $0 + stimmen($1) } }
+
+    private var live: Bool { server.baustein == b.id }
 
     private func stimmen(_ i: Int) -> Int {
         guard let z = b.zaehler, z.indices.contains(i) else { return 0 }
@@ -72,6 +76,7 @@ struct AbstimmungBaustein: View {
             $0.liste = v.antworten
             $0.zaehler = Array(repeating: 0, count: v.antworten.count)
         }
+        if live { server.neueRunde() }
         s.lauf(b.id) { $0.stimmen = []; $0.bearbeiten = v.id == "eigene" }
     }
 
@@ -82,10 +87,13 @@ struct AbstimmungBaustein: View {
         return VStack(spacing: b.h * 0.025) {
             TafelTextFeld(text: Binding(get: { b.text ?? "" }, set: { v in setze { $0.text = v } }),
                           schrift: fs(0.09, .bold), mehrzeilig: false)
-            VStack(spacing: b.h * 0.018) {
-                ForEach(antworten.indices, id: \.self) { i in
-                    if l.bearbeiten { bearbeitenZeile(i) } else { zeile(i) }
+            HStack(spacing: 14 * k) {
+                VStack(spacing: b.h * 0.018) {
+                    ForEach(antworten.indices, id: \.self) { i in
+                        if l.bearbeiten { bearbeitenZeile(i) } else { zeile(i) }
+                    }
                 }
+                if live && !l.bearbeiten && !statisch { qrFeld.frame(width: b.w * 0.36) }
             }
             .frame(maxHeight: .infinity)
             fuss(l)
@@ -126,6 +134,44 @@ struct AbstimmungBaustein: View {
         .accessibilityHint("Tippen zum Abstimmen")
     }
 
+    /// QR-Code zum Mitmachen am eigenen Gerät (gleiches WLAN).
+    private var qrFeld: some View {
+        VStack(spacing: 6 * k) {
+            if let a = server.adresse, let cg = QRCode.bild(a) {
+                Image(decorative: cg, scale: 1).interpolation(.none).resizable().scaledToFit()
+                    .accessibilityHidden(true)
+                Text(a.replacingOccurrences(of: "http://", with: "")).font(.system(size: 15 * k, weight: .semibold)).monospaced()
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                Text(server.geraete.count == 1 ? "1 Gerät hat abgestimmt" : "\(server.geraete.count) Geräte haben abgestimmt")
+                    .font(.system(size: 14 * k)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.6)
+            } else if let f = server.fehler {
+                Image(systemName: "wifi.exclamationmark").font(.system(size: 30 * k)).foregroundStyle(.secondary)
+                Text(f).font(.system(size: 15 * k)).multilineTextAlignment(.center)
+            } else {
+                ProgressView()
+            }
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    private func qrUmschalten() {
+        if live { server.beenden(); return }
+        // Platz für den QR-Code schaffen, damit man ihn auch von hinten scannen kann.
+        setze {
+            $0.w = min(Tafelbild.breite, max($0.w, 860))
+            $0.h = min(Tafelbild.hoehe - 40, max($0.h, 460))
+            $0.x = max(0, min($0.x, Tafelbild.breite - $0.w))
+            $0.y = max(0, min($0.y, Tafelbild.hoehe - $0.h))
+        }
+        server.starten(b.id)
+    }
+
+    private func neu() {
+        if live { server.neueRunde() }
+        setze { $0.zaehler = Array(repeating: 0, count: $0.liste?.count ?? 0) }
+        s.lauf(b.id) { $0.stimmen = [] }
+    }
+
     private func bearbeitenZeile(_ i: Int) -> some View {
         HStack(spacing: 8 * k) {
             TafelTextFeld(text: Binding(get: { antworten.indices.contains(i) ? antworten[i] : "" },
@@ -161,12 +207,11 @@ struct AbstimmungBaustein: View {
                 Text(gesamt == 1 ? "1 Stimme" : "\(gesamt) Stimmen").font(.system(size: 17 * k)).monospacedDigit().foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
+                Button(live ? "QR beenden" : "QR-Code", action: qrUmschalten).buttonStyle(MiniKnopf(aktiv: live))
+                    .accessibilityLabel(live ? "Abstimmen am eigenen Gerät beenden" : "QR-Code zum Abstimmen am eigenen Gerät zeigen")
                 Button("Zurück", action: letzteZurueck).buttonStyle(MiniKnopf()).disabled(l.stimmen.isEmpty)
                     .accessibilityLabel("Letzte Stimme zurücknehmen")
-                Button("Neu") {
-                    setze { $0.zaehler = Array(repeating: 0, count: $0.liste?.count ?? 0) }
-                    s.lauf(b.id) { $0.stimmen = [] }
-                }
+                Button("Neu", action: neu)
                 .buttonStyle(MiniKnopf()).disabled(gesamt == 0)
                 .accessibilityLabel("Alle Stimmen löschen")
                 Button(verdeckt ? "Ergebnis zeigen" : "Verdecken") { setze { $0.an = !($0.an ?? false) } }
@@ -208,5 +253,7 @@ struct AbstimmungBaustein: View {
         }
         // Die gemerkte Reihenfolge passt nicht mehr zu den Antworten.
         s.lauf(b.id) { $0.stimmen = [] }
+        // Haben schon Geräte abgestimmt, beginnt die Abstimmung mit den neuen Antworten von vorn.
+        if live && !server.geraete.isEmpty { neu() }
     }
 }

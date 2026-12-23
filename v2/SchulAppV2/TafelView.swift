@@ -106,6 +106,7 @@ final class TafelSitzung: ObservableObject {
     func entfernen(_ id: UUID) {
         TafelTon.shared.rauschenStoppen(id)
         laufzeit[id] = nil
+        if AbstimmungServer.shared.baustein == id { AbstimmungServer.shared.beenden() }
         aendern { $0.bausteine.removeAll { $0.id == id } }
     }
 
