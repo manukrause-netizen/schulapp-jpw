@@ -158,8 +158,13 @@ struct HeuteView: View {
                     .buttonBorderShape(.capsule)
                 }
                 Button { neueHA = EigeneHausaufgabe(fach: "Deutsch", text: "", faellig: naechsterSchultag) } label: {
-                    Label("Eigene Hausaufgabe", systemImage: "plus").font(.callout.weight(.semibold)).lineLimit(1)
+                    ViewThatFits(in: .horizontal) {
+                        Label("Eigene Hausaufgabe", systemImage: "plus")
+                        Label("Eigene", systemImage: "plus")
+                    }
+                    .font(.callout.weight(.semibold)).lineLimit(1)
                 }
+                .accessibilityLabel("Eigene Hausaufgabe")
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
                 Spacer(minLength: 0)
@@ -290,7 +295,7 @@ struct Kachel<Inhalt: View>: View {
                     .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(farbe)
                         .environment(\.colorScheme, .light))
                 Text(HeftStil.aktuell.titelGross ? titel.uppercased() : titel).font(HeftStil.aktuell.kachelTitel)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1).minimumScaleFactor(0.7)   // schmale Kachel: kleiner statt mitten im Wort umbrechen
                 Spacer(minLength: 0)
                 if ziel != nil {
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
