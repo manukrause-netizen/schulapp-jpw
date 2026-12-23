@@ -2,16 +2,27 @@ import SwiftUI
 import WebKit
 
 /// Schulmanager Online in der App (statt im Browser). Die Anmeldung bleibt auf diesem Gerät erhalten,
-/// die App liest keine Inhalte aus der Seite und speichert keine Zugangsdaten.
+/// die App speichert keine Zugangsdaten. Für die Kachel „Schulmanager-Nachrichten“ liest sie aus der Seite
+/// nur die Zahl der ungelesenen Nachrichten, keine Absender, Betreffe oder Texte. Die Zahl bleibt im Arbeitsspeicher.
 @MainActor
 final class SchulmanagerBrowser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     static let shared = SchulmanagerBrowser()
     static let start = URL(string: "https://login.schulmanager-online.de/#/dashboard")!
+    static let nachrichten = URL(string: "https://login.schulmanager-online.de/#/modules/messenger/messages")!
 
     let webView: WKWebView
     @Published var kannZurueck = false
     @Published var kannVor = false
     @Published var fehler: String?
+
+    enum Zustand: Equatable { case unbekannt, anmelden, angemeldet }
+    @Published private(set) var zustand: Zustand = .unbekannt
+    /// Ungelesene Nachrichten (nil = noch unbekannt oder auf der Seite nicht gefunden).
+    @Published private(set) var ungelesen: Int?
+    /// Modul gerade offen: dann nie von selbst neu laden.
+    var sichtbar = false
+    private var letztesLaden = Date.distantPast
+    private var abrufTask: Task<Void, Never>?
     private var geladen = false
     private var downloads: [WKDownload: URL] = [:]
 
@@ -40,6 +51,8 @@ final class SchulmanagerBrowser: NSObject, ObservableObject, WKNavigationDelegat
 
     func oeffne(_ url: URL) {
         geladen = true
+        letztesLaden = Date()
+        abrufStarten()
         fehler = nil
         webView.load(URLRequest(url: url))
     }
@@ -47,6 +60,60 @@ final class SchulmanagerBrowser: NSObject, ObservableObject, WKNavigationDelegat
     func neuLaden() {
         fehler = nil
         if webView.url == nil { oeffne(Self.start) } else { webView.reload() }
+    }
+
+    // MARK: Zahl der ungelesenen Nachrichten
+
+    /// Zähler am Knopf „Nachrichten“ in der Kopfleiste. Die Beschriftung für Bedienungshilfen lautet
+    /// „Nachrichten, 3 ungelesene Nachrichten“ bzw. nur „Nachrichten“. Gibt sonst nichts zurück.
+    private static let zahlSkript = """
+    (() => {
+      if (location.hash.startsWith('#/login')) return { status: 'login' };
+      const b = document.getElementById('messagesButtonToggle');
+      if (!b) return { status: 'unbekannt' };
+      const m = (b.getAttribute('aria-label') || '').match(/(\\d+)\\s+ungelesene/);
+      return { status: 'ok', zahl: m ? parseInt(m[1], 10) : 0 };
+    })()
+    """
+
+    private func abrufStarten() {
+        guard abrufTask == nil else { return }
+        abrufTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                await self?.minuetlich()
+            }
+        }
+    }
+
+    private func minuetlich() async {
+        // Alle 10 Minuten frisch laden, aber nur im Hintergrund und nur auf der Startseite,
+        // damit nie eine angefangene Eingabe verloren geht.
+        if !sichtbar, Date().timeIntervalSince(letztesLaden) > 600,
+           webView.url?.fragment?.hasPrefix("/dashboard") == true {
+            letztesLaden = Date()
+            webView.reload()
+            return
+        }
+        await zahlLesen()
+    }
+
+    func zahlLesen() async {
+        guard let url = webView.url, Self.istSchulmanager(url), !webView.isLoading,
+              let r = (try? await webView.evaluateJavaScript(Self.zahlSkript)) as? [String: Any],
+              let status = r["status"] as? String else { return }
+        switch status {
+        case "ok":
+            zustand = .angemeldet
+            ungelesen = (r["zahl"] as? NSNumber)?.intValue
+        case "login":
+            zustand = .anmelden
+            ungelesen = nil
+        default:
+            // Seite baut sich noch auf oder wurde umgebaut: lieber keine Zahl als eine falsche.
+            ungelesen = nil
+            if zustand == .anmelden { zustand = .unbekannt }
+        }
     }
 
     private func aktualisieren() {
@@ -65,7 +132,15 @@ final class SchulmanagerBrowser: NSObject, ObservableObject, WKNavigationDelegat
     // MARK: WKNavigationDelegate
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { aktualisieren() }
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { fehler = nil; aktualisieren() }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        fehler = nil
+        aktualisieren()
+        // Der Schulmanager holt die Zahl erst nach dem Aufbau der Seite, vorher stünde dort 0.
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            await self?.zahlLesen()
+        }
+    }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { gescheitert(error) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { gescheitert(error) }
 
@@ -174,7 +249,11 @@ struct SchulmanagerView: View {
                     .background(Palette.grund)
                 }
             }
-            .onAppear { browser.ladeStart() }
+            .onAppear { browser.sichtbar = true; browser.ladeStart() }
+            .onDisappear {
+                browser.sichtbar = false
+                Task { await browser.zahlLesen() }
+            }
             .navigationTitle("Schulmanager")
             .toolbar {
                 ToolbarItemGroup(placement: .navigation) {
@@ -188,5 +267,38 @@ struct SchulmanagerView: View {
                     Button { browser.neuLaden() } label: { Label("Neu laden", systemImage: "arrow.clockwise") }
                 }
             }
+    }
+}
+
+/// Kachel auf „Jetzt“: Zahl der ungelesenen Nachrichten im Schulmanager, ohne Absender und Inhalte.
+struct SchulmanagerNachrichtenKachel: View {
+    @ObservedObject private var browser = SchulmanagerBrowser.shared
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if browser.fehler != nil {
+                Text("Schulmanager nicht erreichbar.").foregroundStyle(.secondary)
+                Button("Erneut versuchen") { browser.neuLaden() }
+            } else if browser.zustand == .anmelden {
+                Text("Nicht angemeldet.").foregroundStyle(.secondary)
+                Button("Schulmanager öffnen und anmelden") { openURL(SchulmanagerBrowser.start) }
+            } else if let n = browser.ungelesen {
+                Button { openURL(SchulmanagerBrowser.nachrichten) } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("\(n)").font(.system(size: 44, weight: .semibold)).monospacedDigit()
+                        Text(n == 1 ? "neue Nachricht" : "neue Nachrichten")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Nachrichten im Schulmanager öffnen")
+            } else {
+                Text("Noch keine Zahl vom Schulmanager.").foregroundStyle(.secondary)
+                Button("Nachrichten öffnen") { openURL(SchulmanagerBrowser.nachrichten) }
+            }
+        }
+        .onAppear { browser.ladeStart() }
     }
 }

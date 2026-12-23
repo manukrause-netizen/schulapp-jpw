@@ -33,7 +33,7 @@ struct HeuteView: View {
     /// Bekommt ein Modul eine Kachel, hier einen Fall mit `modul` ergänzen: Er erscheint dann
     /// automatisch auf „Heute“ (neue Kacheln werden hinten angehängt).
     enum KarteTyp: String, CaseIterable {
-        case tag, stunden, hausaufgaben, beobachtung, listen, belehrungen, proben, termine, todo, mail, links
+        case tag, stunden, hausaufgaben, beobachtung, listen, belehrungen, proben, termine, todo, mail, schulmanager, links
         var name: String {
             switch self {
             case .tag: return "Datum und Countdown"
@@ -46,6 +46,7 @@ struct HeuteView: View {
             case .termine: return "Termine heute"
             case .todo: return "To-dos"
             case .mail: return "Neue Mails"
+            case .schulmanager: return "Schulmanager-Nachrichten"
             case .links: return "Direktlinks"
             }
         }
@@ -62,6 +63,7 @@ struct HeuteView: View {
             case .termine: return Palette.terrakotta
             case .todo: return Palette.kupfer
             case .mail: return Palette.himmel
+            case .schulmanager: return Palette.petrol
             case .links: return Palette.blau
             }
         }
@@ -77,6 +79,7 @@ struct HeuteView: View {
             case .termine: return "calendar"
             case .todo: return "checklist"
             case .mail: return "envelope.badge"
+            case .schulmanager: return "bubble.left.and.bubble.right"
             case .links: return "link"
             }
         }
@@ -91,6 +94,7 @@ struct HeuteView: View {
             case .proben: return .proben
             case .termine: return .kalender
             case .mail: return .mail
+            case .schulmanager: return .schulmanager
             case .tag, .todo, .links: return nil
             }
         }
@@ -175,6 +179,8 @@ struct HeuteView: View {
         case .todo: todoKarte(groesse(typ))
         case .mail:
             Karte(titel: typ.name, symbol: typ.symbol, oeffnen: oeffner(typ)) { NeueMailsKachel { modulOeffnen(.mail) } }
+        case .schulmanager:
+            Karte(titel: typ.name, symbol: typ.symbol, oeffnen: oeffner(typ)) { SchulmanagerNachrichtenKachel() }
         case .links:
             Karte(titel: typ.name, symbol: typ.symbol) { DirektlinksKachel() }
         }
