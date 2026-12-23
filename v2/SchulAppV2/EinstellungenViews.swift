@@ -368,7 +368,7 @@ struct SyncEinstellungenView: View {
             SchuelerAppEinstellungenView()
 
             Section {
-                Button("Anderen Ordner oder anderes Sync-Passwort wählen …") { neuFragen = true }
+                Button("Anderen Speicherort oder anderes Sync-Passwort wählen …") { neuFragen = true }
             } header: {
                 Text("Nur bei Problemen")
             } footer: {
