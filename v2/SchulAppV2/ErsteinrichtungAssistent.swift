@@ -511,7 +511,7 @@ struct ErsteinrichtungAssistent: View {
 
             InfoKarte(symbol: "lightbulb", farbe: Palette.ocker, titel: "Gut zu wissen") {
                 if modus != "geraet" {
-                    Punkt("Zweites Gerät (iPad oder Mac): Lehrerpult dort starten, denselben Ordner wählen, dasselbe Sync-Passwort eingeben.")
+                    Punkt("Zweites Gerät (iPad oder Mac): Lehrerpult dort starten und dasselbe Sync-Passwort eingeben. Am iPad meldest du dich vorher im ByCS-Drive an, am Mac wählst du den Ordner „SchulApp“.")
                 }
                 Punkt("Alles Offene findest du unter Einstellungen ganz oben bei „Einrichtung fortsetzen“.")
             }

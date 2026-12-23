@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 // Erster Start (Wunsch Manu 18.12.2026, Reihenfolge und Vereinfachung 19.12.2026):
-// Kurzer Start mit Fahrplan → Datenschutz (Haken) → 1 Sync-Passwort (Ordner + Passwort) → 2 Gerät sichern.
+// Kurzer Start mit Fahrplan → Datenschutz (Haken) → 1 Sync-Passwort (Mac: Ordner, iPad: ByCS-Anmeldung; dann Passwort) → 2 Gerät sichern.
 // Danach führt ErsteinrichtungAssistent weiter: 3 ByCS-Drive → 4 Dienstmail → 5 Klasse → 6 Stundenplan → 7 Extras.
 
 /// Die Schritte der ganzen Ersteinrichtung, wie sie im Fahrplan oben stehen.
@@ -58,6 +58,9 @@ struct EinrichtungView: View {
     @State private var wiederholung = ""
     @State private var laeuft = false
     @State private var fehler: String?
+    /// iPad: Anmeldeseite offen, gefundene Sync-Dateien auf dem Server.
+    @State private var driveOffen = false
+    @State private var funde: [SyncStore.ServerFund] = []
     @State private var impressum = false
     @State private var mehrInfos = false
     /// Schritt Gerätecode: Code vorhanden und Face ID / Code einmal bestätigt.
@@ -208,7 +211,12 @@ struct EinrichtungView: View {
         case .willkommen: return nil
         case .datenschutz: return "Setze unten den Haken, dann geht es weiter."
         case .sync:
+            #if os(macOS)
             if ordner == nil { return "Wähle zuerst den Ordner (Teil ①)." }
+            #else
+            if ordner == nil { return pruefe ? nil : "Melde dich zuerst im ByCS-Drive an (Teil ①)." }
+            #endif
+            if pruefe { return nil }
             if !ordnerOK { return "Bitte die Datei „SchulApp.sync“ wählen." }
             return vorhanden ? "Gib dein Sync-Passwort ein (Teil ②)." : "Lege dein Sync-Passwort fest (Teil ②)."
         case .geraet: return laeuft ? nil : "Tippe zuerst auf „Prüfen“."
@@ -239,10 +247,8 @@ struct EinrichtungView: View {
                 Haken("Deine ByCS-Zugangsdaten (Benutzername und Passwort)")
                 #if os(macOS)
                 Haken("Das Programm „ByCS Drive“ auf diesem Mac, angemeldet")
-                #else
-                Haken("Die App „ByCS Drive“ auf diesem iPad, angemeldet")
-                #endif
                 Haken("Im ByCS-Drive unter „Persönlich“ einen Ordner „SchulApp“")
+                #endif
                 Haken("Deine Zugangsdaten für die Dienstmail")
                 Haken("Etwa 15 Minuten Zeit")
             }
@@ -277,9 +283,14 @@ struct EinrichtungView: View {
 
     private static func fahrplanText(_ i: Int, _ titel: String) -> String {
         switch i {
+        #if os(iOS)
+        case 0: return "Im ByCS-Drive anmelden und Sync-Passwort festlegen: schützt deine Daten"
+        case 2: return "ByCS-Drive: mit der Anmeldung aus Schritt 1 schon erledigt"
+        #else
         case 0: return "Sync-Passwort festlegen: schützt deine Daten"
-        case 1: return "Gerät sichern: Code und Face ID bzw. Touch ID"
         case 2: return "Im ByCS-Drive anmelden: für Klassen und Schülerheft"
+        #endif
+        case 1: return "Gerät sichern: Code und Face ID bzw. Touch ID"
         case 3: return "Dienstmail anmelden"
         case 4: return "Deine Klasse anlegen (geht nur mit ByCS-Anmeldung)"
         case 5: return "Deinen Stundenplan eintragen"
@@ -329,21 +340,21 @@ struct EinrichtungView: View {
 
     private var syncSchritt: some View {
         Group {
+            #if os(macOS)
             Text("Deine Daten werden mit einem Passwort verschlüsselt und in deinem ByCS-Drive gespeichert. Dazu wählst du einmal den Ordner und legst das Passwort fest.")
                 .font(.title3)
+            #else
+            Text("Deine Daten werden mit einem Passwort verschlüsselt und in deinem ByCS-Drive gespeichert. Dazu meldest du dich einmal an und legst das Passwort fest.")
+                .font(.title3)
+            #endif
 
-            // ① Ordner
+            // ① Mac: Ordner, iPad: Anmeldung im ByCS-Drive
             VStack(alignment: .leading, spacing: 12) {
-                TeilTitel(nummer: "①", titel: "Ordner „SchulApp“ wählen", fertig: ordnerOK)
                 #if os(macOS)
+                TeilTitel(nummer: "①", titel: "Ordner „SchulApp“ wählen", fertig: ordnerOK)
                 NummerPunkt(1, "Auf „Ordner wählen“ klicken.")
                 NummerPunkt(2, "Links „bycsdrive“ → „Persönlich“ → „SchulApp“ anklicken.")
                 NummerPunkt(3, "Unten rechts auf „Öffnen“ klicken.")
-                #else
-                NummerPunkt(1, "Auf „Ordner wählen“ tippen.")
-                NummerPunkt(2, "Links „ByCS Drive“ → „Persönlich“ → „SchulApp“ antippen.")
-                NummerPunkt(3, "Oben rechts auf „Öffnen“ tippen.")
-                #endif
 
                 Button { typen = [.folder]; waehlen = true } label: {
                     Label(ordner.map { SyncStore.istDatei($0) ? "Anderen Ordner wählen …" : "Gewählt: \($0.lastPathComponent)" }
@@ -365,20 +376,8 @@ struct EinrichtungView: View {
                           systemImage: "checkmark.circle.fill")
                         .foregroundStyle(Palette.salbei)
                 }
-
-                #if os(iOS)
-                DisclosureGroup("Der Ordner lässt sich nicht antippen?") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Dann hast du Lehrerpult schon am Mac eingerichtet. Wähle direkt die Datei „SchulApp.sync“ in diesem Ordner:")
-                            .font(.callout).foregroundStyle(.secondary)
-                        Button { typen = [.data]; waehlen = true } label: {
-                            Label("Datei „SchulApp.sync“ wählen …", systemImage: "doc.badge.ellipsis")
-                        }
-                        .buttonStyle(.bordered)
-                    }
-                    .padding(.top, 6)
-                }
-                .font(.callout)
+                #else
+                driveTeil
                 #endif
             }
             .padding(16)
@@ -420,6 +419,146 @@ struct EinrichtungView: View {
             .opacity(ordnerOK ? 1 : 0.5)
         }
     }
+
+    #if os(iOS)
+    /// Teil ① am iPad: Anmeldung im ByCS-Drive statt Ordnerwahl. In der Dateien-App ist ByCS-Drive für andere
+    /// Apps ausgegraut, deshalb spricht die App direkt mit dem Server und legt den Ordner selbst an.
+    private var driveTeil: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TeilTitel(nummer: "①", titel: "Im ByCS-Drive anmelden", fertig: ordnerOK)
+            NummerPunkt(1, "Auf „Im ByCS-Drive anmelden“ tippen.")
+            NummerPunkt(2, "Mit deinem ByCS-Benutzernamen und Passwort anmelden.")
+            NummerPunkt(3, "Fertig. Den Ordner „SchulApp“ legt die App selbst an.")
+
+            Button {
+                Task {
+                    if await DriveBrowser.shared.token() != nil { await driveSuchen() } else { driveOffen = true }
+                }
+            } label: {
+                Label(serverGewaehlt ? "Angemeldet" : "Im ByCS-Drive anmelden",
+                      systemImage: serverGewaehlt ? "checkmark.circle.fill" : "person.badge.key")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent).tint(serverGewaehlt ? Palette.salbei : Palette.blau)
+            .controlSize(.large)
+            .disabled(pruefe)
+
+            if pruefe { ProgressView("Wird geprüft …") }
+            else if let ordner {
+                if SyncStore.istDatei(ordner) && !vorhanden {
+                    Label("Diese Datei lässt sich nicht lesen. Bitte die Datei „SchulApp.sync“ wählen.",
+                          systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(Palette.terrakotta)
+                } else {
+                    Label(vorhanden ? "Hier liegen schon Daten. Du verbindest ein weiteres Gerät, die App übernimmt sie."
+                                    : "Alles richtig. Die App legt deine Daten neu an.",
+                          systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(Palette.salbei)
+                }
+            }
+
+            if serverGewaehlt && funde.count > 1 {
+                Text("Es gibt mehrere Sync-Dateien. Wähle die, die du am anderen Gerät benutzt:")
+                    .font(.callout).foregroundStyle(.secondary)
+                ForEach(funde) { f in
+                    let gewaehlt = ordner == SyncStore.serverOrt(f.ordner)
+                    Button { ordner = SyncStore.serverOrt(f.ordner) } label: {
+                        HStack {
+                            Image(systemName: gewaehlt ? "largecircle.fill.circle" : "circle")
+                            VStack(alignment: .leading) {
+                                Text(f.ordner)
+                                if let d = f.geaendert {
+                                    Text("Geändert \(d, format: .dateTime.day().month().hour().minute())")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .frame(minHeight: 44)
+                    .accessibilityAddTraits(gewaehlt ? .isSelected : [])
+                }
+            }
+
+            DisclosureGroup("Schon am Mac eingerichtet, aber es werden keine Daten gefunden?") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Dann liegt dein Ordner an einer anderen Stelle. Wähle direkt die Datei „SchulApp.sync“ (dafür brauchst du die App „ByCS Drive“ auf diesem iPad):")
+                        .font(.callout).foregroundStyle(.secondary)
+                    Button { typen = [.data]; waehlen = true } label: {
+                        Label("Datei „SchulApp.sync“ wählen …", systemImage: "doc.badge.ellipsis")
+                    }
+                    .buttonStyle(.bordered)
+                }
+                .padding(.top, 6)
+            }
+            .font(.callout)
+        }
+        .sheet(isPresented: $driveOffen) { driveAnmeldung }
+        .task {
+            // Schon angemeldet (z. B. beim Wechsel des Speicherorts)? Dann ohne Tippen weiter.
+            DriveBrowser.shared.ladeStart()
+            for _ in 0..<8 where ordner == nil && !driveOffen && !pruefe {
+                if await DriveBrowser.shared.token() != nil { await driveSuchen(); return }
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                if Task.isCancelled { return }
+            }
+        }
+    }
+
+    private var serverGewaehlt: Bool { ordner.map(SyncStore.istServer) ?? false }
+
+    /// Anmeldeseite von ByCS-Drive; schließt sich von selbst, sobald die Anmeldung steht.
+    private var driveAnmeldung: some View {
+        NavigationStack {
+            DriveWebView(browser: .shared)
+                .navigationTitle("Im ByCS-Drive anmelden")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { driveOffen = false } }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { DriveBrowser.shared.heim() } label: { Label("Neu laden", systemImage: "arrow.clockwise") }
+                    }
+                }
+        }
+        .task {
+            DriveBrowser.shared.ladeStart()
+            while !Task.isCancelled {
+                if await DriveBrowser.shared.token() != nil {
+                    driveOffen = false
+                    // Eigene Aufgabe: Die des Blatts endet mit dem Schließen.
+                    Task { await driveSuchen() }
+                    return
+                }
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            }
+        }
+    }
+
+    /// Nach der Anmeldung: Gibt es schon eine Sync-Datei (weiteres Gerät), oder wird neu angelegt?
+    private func driveSuchen() async {
+        guard !pruefe else { return }
+        pruefe = true
+        fehler = nil
+        defer { pruefe = false }
+        do {
+            funde = try await SyncStore.aufServerSuchen()
+            ordner = SyncStore.serverOrt(funde.first?.ordner ?? SyncStore.serverOrdner)
+            vorhanden = !funde.isEmpty
+        } catch DriveFehler.nichtAngemeldet {
+            // Anmeldung abgelaufen: Seite neu laden, damit sie wieder nach den Zugangsdaten fragt.
+            ordner = nil
+            vorhanden = false
+            DriveBrowser.shared.heim()
+            fehler = "Deine Anmeldung im ByCS-Drive ist abgelaufen. Bitte melde dich noch einmal an."
+        } catch {
+            ordner = nil
+            vorhanden = false
+            fehler = "ByCS-Drive ist gerade nicht erreichbar: \(error.localizedDescription)"
+        }
+    }
+    #endif
 
     private func einrichten() async {
         guard let ordner else { return }
@@ -486,7 +625,7 @@ struct EinrichtungView: View {
             .disabled(geraetPruefe || geraetOK)
 
             if geraetOK {
-                Label("Jetzt unten auf „Fertig, weiter“ tippen. Danach geht es mit dem ByCS-Drive weiter.", systemImage: "hand.point.down")
+                Label("Jetzt unten auf „Fertig, weiter“ tippen. Danach geht es Schritt für Schritt weiter.", systemImage: "hand.point.down")
                     .font(.callout).foregroundStyle(.secondary)
             }
             if let m = geraetMeldung {

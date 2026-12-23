@@ -39,6 +39,21 @@ final class SyncStore: ObservableObject {
     /// keine Ordnerauswahl für andere Apps (Ordner sind dort ausgegraut), Dateien aber schon.
     nonisolated static func istDatei(_ ort: URL) -> Bool { !ort.hasDirectoryPath && ort.pathExtension.lowercased() == "sync" }
     nonisolated static func syncDatei(_ ort: URL) -> URL { istDatei(ort) ? ort : ort.appendingPathComponent(dateiname) }
+
+    /// Dritter Fall: ein Ordner direkt auf dem ByCS-Drive-Server, ohne Dateien-App (Standard am iPad, weil sich
+    /// ByCS-Drive dort nicht als Ordner wählen lässt). Als URL „bycs-drive:///Persönlich/<Pfad>“ dargestellt.
+    nonisolated static func istServer(_ ort: URL) -> Bool { ort.scheme == serverSchema }
+    nonisolated static func serverOrt(_ pfad: String) -> URL? {
+        var k = URLComponents()
+        k.scheme = serverSchema
+        k.host = ""
+        k.path = "/Persönlich/" + pfad
+        return k.url
+    }
+    private nonisolated static let serverSchema = "bycs-drive"
+    /// Ordner, den die App auf dem Server selbst anlegt.
+    nonisolated static let serverOrdner = "SchulApp"
+    private static let serverKey = "v2.syncServerOrdner"
     private static let bookmarkKey = "v2.syncOrdner"
     private static let passwortKey = "syncPasswort"
 
@@ -95,11 +110,37 @@ final class SyncStore: ObservableObject {
         }.value
     }
 
+    /// Eine Sync-Datei, die schon im persönlichen ByCS-Drive liegt (z. B. vom Mac).
+    struct ServerFund: Identifiable, Hashable {
+        /// Ordner im persönlichen Bereich, z. B. „00__Allgemein/SchulApp“.
+        let ordner: String
+        let geaendert: Date?
+        var id: String { ordner }
+    }
+
+    /// Sucht vorhandene Sync-Dateien auf dem Server: „SchulApp“ ganz oben oder in einem der obersten Ordner.
+    /// Die zuletzt geänderte steht vorn. Fehler (z. B. kein Internet) werden gemeldet, damit nie aus Versehen
+    /// eine zweite Sync-Datei angelegt wird.
+    static func aufServerSuchen() async throws -> [ServerFund] {
+        let space = try await DriveAPI.persoenlich()
+        let oben = try await DriveAPI.liste(space, "") ?? []
+        var kandidaten = [serverOrdner]
+        for o in oben where o.ordner && o.name != serverOrdner { kandidaten.append(o.name + "/" + serverOrdner) }
+        var funde: [ServerFund] = []
+        for k in kandidaten {
+            guard let datei = try await DriveAPI.liste(space, k)?.first(where: { !$0.ordner && $0.name == dateiname }) else { continue }
+            funde.append(ServerFund(ordner: k, geaendert: datei.geaendert))
+        }
+        return funde.sorted { ($0.geaendert ?? .distantPast) > ($1.geaendert ?? .distantPast) }
+    }
+
     /// Richtet den Sync ein. Wirft einen Fehler, wenn das Passwort nicht zur vorhandenen Datei passt.
     func einrichten(ordner url: URL, passwort pw: String) async throws {
         let ok = url.startAccessingSecurityScopedResource()
         defer { if ok { url.stopAccessingSecurityScopedResource() } }
-        let lesezeichen = try url.bookmarkData(options: Self.erstellOptionen, includingResourceValuesForKeys: nil, relativeTo: nil)
+        let server = Self.istServer(url)
+        let lesezeichen = server ? nil
+            : try url.bookmarkData(options: Self.erstellOptionen, includingResourceValuesForKeys: nil, relativeTo: nil)
 
         let alterOrdner = ordner, altesPasswort = passwort, alterKey = key
         ordner = url
@@ -111,7 +152,13 @@ final class SyncStore: ObservableObject {
             ordner = alterOrdner; passwort = altesPasswort; key = alterKey
             throw NSError(domain: "SchulApp", code: 1, userInfo: [NSLocalizedDescriptionKey: fehler])
         }
-        UserDefaults.standard.set(lesezeichen, forKey: Self.bookmarkKey)
+        if server {
+            UserDefaults.standard.set(url.absoluteString, forKey: Self.serverKey)
+            UserDefaults.standard.removeObject(forKey: Self.bookmarkKey)
+        } else {
+            UserDefaults.standard.set(lesezeichen, forKey: Self.bookmarkKey)
+            UserDefaults.standard.removeObject(forKey: Self.serverKey)
+        }
         passwortMerken(pw)
         ordnerName = url.lastPathComponent
         zustand = .bereit
@@ -149,7 +196,7 @@ final class SyncStore: ObservableObject {
         let neuerKey = try await Task.detached { try SyncCrypto.newKey(password: pw) }.value
         let daten = try SyncCrypto.encrypt(try SyncDocument.encoder().encode(stand), with: neuerKey)
         var geschrieben = false
-        if let z = await fernZiel(ordner) {
+        if let z = try await fernZiel(ordner) {
             let url = DriveAPI.url(z.space, z.pfad)
             let (_, h) = try await DriveAPI.anfrage(url, methode: "HEAD", erlaubt: [404])
             // Am Standardort keine Datei: Dann lief der Abgleich über die Datei, also auch dorthin schreiben.
@@ -230,7 +277,7 @@ final class SyncStore: ObservableObject {
             // Bevorzugt direkt mit dem ByCS-Drive-Server abgleichen: Die ByCS-Drive-App am iPad liefert
             // über die Dateien-App oft einen alten Zwischenstand (verschiedene Uhrzeiten auf iPad und Mac).
             var ergebnis: (SyncDocument, SyncCrypto.Key)?
-            if let ziel = await fernZiel(ordner) {
+            if let ziel = try await fernZiel(ordner) {
                 ergebnis = try await syncFern(ziel, lokal: lokal, pw: pw)
             }
             if ergebnis == nil {
@@ -293,6 +340,7 @@ final class SyncStore: ObservableObject {
     /// (z. B. …/bycsdrive/Persönlich/00__Allgemein/SchulApp/SchulApp.sync).
     nonisolated static func drivePfad(_ ort: URL) -> String? {
         let teile = syncDatei(ort).pathComponents.map { $0.precomposedStringWithCanonicalMapping }
+        if istServer(ort) { return teile.dropFirst(2).joined(separator: "/") }   // „/“ und „Persönlich“
         guard let i = teile.lastIndex(where: { $0 == "Persönlich" || $0 == "Personal" }), i + 1 < teile.count else { return nil }
         return teile[(i + 1)...].joined(separator: "/")
     }
@@ -302,7 +350,8 @@ final class SyncStore: ObservableObject {
     private var driveGewartet = false
 
     /// Server-Ziel, wenn die Drive-Anmeldung in der App besteht; sonst nil (dann über die Datei).
-    private func fernZiel(_ ort: URL) async -> (space: DriveSpace, pfad: String, sicher: Bool)? {
+    /// Liegt der Ort nur auf dem Server, gibt es keine Datei als Ausweg: Dann wird der Fehler gemeldet.
+    private func fernZiel(_ ort: URL) async throws -> (space: DriveSpace, pfad: String, sicher: Bool)? {
         let b = DriveBrowser.shared
         b.ladeStart()
         var t = await b.token()
@@ -314,7 +363,16 @@ final class SyncStore: ObservableObject {
                 t = await b.token()
             }
         }
-        guard t != nil, let s = try? await DriveAPI.persoenlich() else { return nil }
+        let nurServer = Self.istServer(ort)
+        guard t != nil else {
+            if nurServer { throw DriveFehler.nichtAngemeldet }
+            return nil
+        }
+        let s: DriveSpace
+        do { s = try await DriveAPI.persoenlich() } catch {
+            if nurServer { throw error }
+            return nil
+        }
         if let p = Self.drivePfad(ort) { return (s, p, true) }
         return (s, Self.standardPfad, false)
     }
@@ -334,6 +392,10 @@ final class SyncStore: ObservableObject {
                 try Self.verarbeite(alt, lokal: lokal, pw: pw, key: k)
             }.value
             guard let neu else { return (zusammen, schluessel) }
+            // Erste Einrichtung am iPad: Den Ordner legt die App selbst an.
+            if alt == nil, let ordner, Self.istServer(ordner) {
+                try await DriveAPI.ordnerAnlegen(z.space, z.pfad.split(separator: "/").dropLast().joined(separator: "/"))
+            }
             var kopf = ["Content-Type": "application/octet-stream"]
             if let etag { kopf["If-Match"] = etag } else { kopf["If-None-Match"] = "*" }
             let (_, p) = try await DriveAPI.anfrage(url, methode: "PUT", header: kopf, body: neu, erlaubt: [412])
@@ -424,6 +486,7 @@ final class SyncStore: ObservableObject {
     #endif
 
     private static func ordnerAusLesezeichen() -> URL? {
+        if let s = UserDefaults.standard.string(forKey: serverKey), let url = URL(string: s) { return url }
         guard let daten = UserDefaults.standard.data(forKey: bookmarkKey) else { return nil }
         var veraltet = false
         guard let url = try? URL(resolvingBookmarkData: daten, options: aufloeseOptionen,

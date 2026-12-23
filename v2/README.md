@@ -13,9 +13,9 @@ Plan: Claude Doc „SchulApp Version 2 – Plan native App“.
 ByCS-Drive läuft mit ownCloud Infinite Scale und erlaubt WebDAV nur mit Anmeldung über die ByCS-Seite (Test vom 11.12.2026: App-Passwort → 401). Die App schreibt die Sync-Datei deshalb in einen **Ordner, den die Lehrkraft einmal auswählt**:
 
 - **Mac:** im Ordner des ownCloud-Desktop-Programms, z. B. `~/bycsdrive/Persönlich/SchulApp`
-- **iPad:** in der Dateien-App unter „ByCS Drive“ (App „ByCS Drive“ muss installiert und angemeldet sein)
+- **iPad:** Die Lehrkraft meldet sich in der App im ByCS-Drive an; die App spricht direkt mit dem Server und legt `Persönlich/SchulApp` selbst an. Eine Ordnerwahl über die Dateien-App geht nicht, weil ByCS-Drive dort für andere Apps ausgegraut ist (nur einzelne Dateien sind wählbar). Vorhandene Sync-Dateien findet die App in `SchulApp` und in `<oberster Ordner>/SchulApp`; liegt die Datei woanders, lässt sich `SchulApp.sync` direkt wählen.
 
-Die App merkt sich den Ordner als Lesezeichen und braucht kein Passwort fürs ByCS-Drive.
+Am Mac merkt sich die App den Ordner als Lesezeichen, am iPad den Pfad auf dem Server. Läuft die ByCS-Anmeldung am iPad ab, arbeitet die App mit der lokalen Kopie weiter und meldet unter Einstellungen → ByCS-Drive & Abgleich, dass eine neue Anmeldung nötig ist.
 
 ## Stand: Phase 2 – Grundgerüst
 
