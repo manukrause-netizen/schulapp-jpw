@@ -23,7 +23,7 @@ extension Notification.Name {
 }
 
 struct HauptView: View {
-    enum Reiter: String { case heute, hausaufgaben, stundenplan, proben, todo, mehr }
+    enum Reiter: String { case heute, hausaufgaben, stundenplan, proben, todo, tasche, mehr }
 
     @EnvironmentObject private var heft: Heft
     @EnvironmentObject private var drive: DriveZugang
@@ -105,6 +105,7 @@ struct HauptView: View {
         case .stundenplan: StundenplanView()
         case .proben: ProbenView()
         case .todo: ToDoView()
+        case .tasche: TascheView()
         case .mehr: MehrView()
         case .heute: HeuteView()
         }
@@ -237,6 +238,7 @@ struct HeftLeiste: View {
         (.stundenplan, "Woche", "calendar"),
         (.proben, "Proben", "doc.text.magnifyingglass"),
         (.todo, "To-do", "checklist"),
+        (.tasche, "Tasche", "backpack"),
     ]
 
     var body: some View {

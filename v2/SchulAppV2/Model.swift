@@ -401,7 +401,7 @@ struct Leistungsnachweis: SyncRecord {
 /// Beobachtung, Notiz, Elterngespräch oder vergessene Hausaufgabe zu einer Schülerin / einem Schüler.
 struct SchuelerEintrag: SyncRecord {
     enum Art: String, Codable, CaseIterable {
-        case hausaufgabe = "Hausaufgabe vergessen", arbeitsverhalten = "Arbeitsverhalten",
+        case hausaufgabe = "Hausaufgabe vergessen", arbeitsverhalten = "Arbeitsverhalten", mitarbeit = "Mitarbeit",
              sozialverhalten = "Sozialverhalten", elterngespraech = "Elterngespräch", notiz = "Notiz"
         init(from d: Decoder) throws {
             self = Art(rawValue: try d.singleValueContainer().decode(String.self)) ?? .notiz
@@ -410,6 +410,7 @@ struct SchuelerEintrag: SyncRecord {
             switch self {
             case .hausaufgabe: return "pencil.slash"
             case .arbeitsverhalten: return "brain.head.profile"
+            case .mitarbeit: return "hand.raised"
             case .sozialverhalten: return "person.2"
             case .elterngespraech: return "bubble.left.and.bubble.right"
             case .notiz: return "note.text"
@@ -439,6 +440,10 @@ struct Hausaufgabe: SyncRecord {
     var kontrolliert: Bool? = false
     /// Schüler-ID → hat vorgezeigt
     var vorgezeigt: [String: Bool]? = nil
+    /// Schüler-ID → zählt bei dieser Hausaufgabe nicht (z. B. krank): kein Eintrag „vergessen“.
+    var ausgenommen: [String: Bool]? = nil
+    /// Kontrolle bewusst ausgelassen: Niemand bekommt einen Eintrag.
+    var ausgelassen: Bool? = nil
     var geaendert = Date()
     var geloescht = false
 }
@@ -705,13 +710,31 @@ struct Probe: SyncRecord {
     var geloescht = false
 }
 
+/// Sitzordnung einer Klasse. Raster 16 × 12, ein Tisch ist 2 × 2 groß.
+struct Sitzplan: SyncRecord {
+    struct Tisch: Codable, Equatable, Hashable, Identifiable {
+        var schueler: UUID
+        var x: Double
+        var y: Double
+        var id: UUID { schueler }
+    }
+    var id = UUID()
+    var klasse: UUID
+    var tische: [Tisch] = []
+    var geaendert = Date()
+    var geloescht = false
+}
+
 /// Inhalt der Sync-Datei (vor der Verschlüsselung). Neue Felder in Datensätzen immer als Optional anlegen,
 /// neue Listen hier mit decodeIfPresent lesen,
 /// damit ältere und neuere App-Versionen dieselbe Datei verwenden können.
 struct SyncDocument: Codable, Equatable {
     static let currentFormat = "schulapp-v2"
+    /// Stand des Datenformats. Erhöhen, wenn eine ältere App beim Abgleich Daten verlieren würde:
+    /// Sie liest die Datei dann nicht mehr und schreibt sie nicht zurück (Versionsprüfung in SyncStore.verarbeite).
+    static let aktuelleVersion = 2
     var format = SyncDocument.currentFormat
-    var version = 1
+    var version = SyncDocument.aktuelleVersion
     var klassen: [Klasse] = []
     var hausaufgaben: [Hausaufgabe] = []
     var proben: [Probe] = []
@@ -733,11 +756,13 @@ struct SyncDocument: Codable, Equatable {
     var quali: [QualiEintrag] = []
     var tafeln: [Tafelbild] = []
     var klassenStunden: [KlassenStunde] = []
+    var sitzplaene: [Sitzplan] = []
+    var papierkorb: [PapierkorbEintrag] = []
     var einstellungen = Einstellungen()
 
     init() {}
 
-    enum CodingKeys: String, CodingKey { case format, version, klassen, hausaufgaben, proben, planStunden, termine, aufgaben, listen, lernbereiche, planungen, taetigkeiten, noten, nachweise, belehrungen, belehrungsEintraege, schuelerEintraege, aufsichten, zeugnisse, zeugnisBausteine, quali, tafeln, klassenStunden, einstellungen }
+    enum CodingKeys: String, CodingKey { case format, version, klassen, hausaufgaben, proben, planStunden, termine, aufgaben, listen, lernbereiche, planungen, taetigkeiten, noten, nachweise, belehrungen, belehrungsEintraege, schuelerEintraege, aufsichten, zeugnisse, zeugnisBausteine, quali, tafeln, klassenStunden, sitzplaene, papierkorb, einstellungen }
 
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -764,13 +789,15 @@ struct SyncDocument: Codable, Equatable {
         quali = try c.decodeIfPresent([QualiEintrag].self, forKey: .quali) ?? []
         tafeln = try c.decodeIfPresent([Tafelbild].self, forKey: .tafeln) ?? []
         klassenStunden = (try? c.decodeIfPresent([KlassenStunde].self, forKey: .klassenStunden)) ?? []
+        sitzplaene = (try? c.decodeIfPresent([Sitzplan].self, forKey: .sitzplaene)) ?? []
+        papierkorb = (try? c.decodeIfPresent([PapierkorbEintrag].self, forKey: .papierkorb)) ?? []
         einstellungen = try c.decodeIfPresent(Einstellungen.self, forKey: .einstellungen) ?? Einstellungen()
     }
 
     /// Führt zwei Stände Eintrag für Eintrag zusammen: Der zuletzt geänderte Eintrag gewinnt.
     static func merge(_ a: SyncDocument, _ b: SyncDocument) -> SyncDocument {
         var m = SyncDocument()
-        m.version = max(a.version, b.version)
+        m.version = max(a.version, b.version, aktuelleVersion)
         m.klassen = mergeRecords(a.klassen, b.klassen)
         m.hausaufgaben = mergeRecords(a.hausaufgaben, b.hausaufgaben)
         m.proben = mergeRecords(a.proben, b.proben)
@@ -792,6 +819,8 @@ struct SyncDocument: Codable, Equatable {
         m.quali = mergeRecords(a.quali, b.quali)
         m.tafeln = mergeRecords(a.tafeln, b.tafeln)
         m.klassenStunden = mergeRecords(a.klassenStunden, b.klassenStunden)
+        m.sitzplaene = mergeRecords(a.sitzplaene, b.sitzplaene)
+        m.papierkorb = mergeRecords(a.papierkorb, b.papierkorb)
         m.einstellungen = b.einstellungen.geaendert > a.einstellungen.geaendert ? b.einstellungen : a.einstellungen
         return m
     }
@@ -867,6 +896,8 @@ extension SyncDocument {
         leeren(&quali, vorher?.quali)
         leeren(&tafeln, vorher?.tafeln)
         leeren(&klassenStunden, vorher?.klassenStunden)
+        leeren(&sitzplaene, vorher?.sitzplaene)
+        leeren(&papierkorb, vorher?.papierkorb)
     }
 }
 

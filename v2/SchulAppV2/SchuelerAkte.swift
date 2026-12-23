@@ -171,6 +171,11 @@ struct EintraegeAbschnitt: View {
                 }
                 .buttonStyle(.plain)
                 .contextMenu {
+                    if x.art == .hausaufgabe {
+                        Button(x.nachgereicht == nil ? "Nachgereicht" : "Doch nicht nachgereicht", systemImage: "checkmark.circle") {
+                            var n = x; n.nachgereicht = x.nachgereicht == nil ? Date() : nil; store.speichere(n, in: \.schuelerEintraege)
+                        }
+                    }
                     Button("Löschen", systemImage: "trash", role: .destructive) { store.loesche(x, in: \.schuelerEintraege) }
                 }
             }
@@ -203,6 +208,9 @@ struct EintragBearbeiten: View {
                 }
                 DatePicker("Datum", selection: $e.datum, displayedComponents: .date)
                 if e.art == .hausaufgabe {
+                    Toggle("Nachgereicht", isOn: Binding(get: { e.nachgereicht != nil }, set: { e.nachgereicht = $0 ? Date() : nil }))
+                }
+                if e.art == .hausaufgabe || e.art == .mitarbeit {
                     Picker("Fach", selection: $e.fach) {
                         Text("Ohne Fach").tag("")
                         ForEach(Faecher.alle, id: \.self) { Text($0).tag($0) }
@@ -235,6 +243,7 @@ struct EintragBearbeiten: View {
         switch e.art {
         case .hausaufgabe: return "z. B. Heft vergessen"
         case .arbeitsverhalten: return "z. B. arbeitet konzentriert, braucht viele Hilfen …"
+        case .mitarbeit: return "Plus oder Minus"
         case .sozialverhalten: return "z. B. hilfsbereit, Konflikt in der Pause …"
         case .elterngespraech: return "Wer war da, Thema, Vereinbarungen"
         case .notiz: return "Notiz"

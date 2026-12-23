@@ -18,9 +18,9 @@ enum Ort: String, CaseIterable, Identifiable {
 
     var teile: [RootView.Item] {
         switch self {
-        case .jetzt: return [.heute]
+        case .jetzt: return [.heute, .tag]
         case .unterricht: return [.unterricht, .tafel, .austeilen, .korrigieren]
-        case .klassen: return [.schueler, .noten, .hausaufgaben, .proben, .listen, .belehrungen, .zeugnisse]
+        case .klassen: return [.blick, .schueler, .sitzplan, .mitarbeit, .noten, .hausaufgaben, .proben, .listen, .belehrungen, .zeugnisse]
         case .schreibtisch: return [.kalender, .mail, .schulmanager, .drive]
         }
     }
@@ -203,6 +203,7 @@ struct OrtLeiste: View {
     @Binding var selection: RootView.Item?
     let ungelesen: Int
     let suche: () -> Void
+    @EnvironmentObject private var store: SyncStore
     @Environment(\.colorScheme) private var farbschema
 
     private var aktuell: Ort? { Ort.von(selection ?? .heute) }
@@ -215,10 +216,15 @@ struct OrtLeiste: View {
             ForEach(Ort.allCases) { o in
                 knopf(o.rawValue, symbol: o.symbol, an: aktuell == o, punkt: o == .schreibtisch && ungelesen > 0,
                       farbe: Stil.aktuell.ortFarbe(o)) {
-                    if aktuell != o { selection = o.teile[0] }
+                    if aktuell != o || o == .jetzt { selection = o.teile[0] }
                 }
             }
             Spacer(minLength: 12)
+            if let a = store.letzteAktion {
+                knopf("Rückgängig", symbol: "arrow.uturn.backward", an: false, punkt: false) { store.rueckgaengig() }
+                    .help("Rückgängig: \(a.name)")
+                    .accessibilityHint(a.name)
+            }
             knopf("Suche", symbol: "magnifyingglass", an: false, punkt: false, aktion: suche)
                 .keyboardShortcut("k", modifiers: .command)
             knopf("Einstellungen", symbol: "gearshape", an: selection == .einstellungen, punkt: false) {
@@ -286,82 +292,5 @@ struct ZeugnisseTeil: View {
             .labelsHidden()
             .frame(maxWidth: 360)
         }
-    }
-}
-
-// MARK: - Suche
-
-/// Ein Feld für alles: Schüler, Klassen, Hausaufgaben und Funktionen (⌘K).
-struct SucheBlatt: View {
-    @EnvironmentObject private var store: SyncStore
-    @Environment(\.dismiss) private var dismiss
-    let oeffnen: (RootView.Item) -> Void
-    @State private var text = ""
-    @FocusState private var fokus: Bool
-
-    private struct Treffer: Identifiable {
-        let id = UUID()
-        let titel: String
-        let unter: String
-        let symbol: String
-        let aktion: () -> Void
-    }
-
-    private var treffer: [Treffer] {
-        let q = text.trimmingCharacters(in: .whitespaces)
-        func passt(_ s: String) -> Bool { q.isEmpty || s.localizedCaseInsensitiveContains(q) }
-        var t: [Treffer] = []
-        for item in Ort.allCases.flatMap(\.teile) where passt(item.rawValue) || passt(item.teilName) {
-            let o = Ort.von(item)?.rawValue ?? ""
-            t.append(.init(titel: item.teilName, unter: "Funktion · \(o)", symbol: item.symbol) { oeffnen(item) })
-        }
-        if passt("Lehrnachweis") {
-            t.append(.init(titel: "Lehrnachweis", unter: "Funktion · Unterricht", symbol: "doc.richtext") { oeffnen(.unterricht) })
-        }
-        guard !q.isEmpty else { return t }
-        for k in store.klassen {
-            if passt(k.name) || passt("Klasse \(k.name)") {
-                t.append(.init(titel: "Klasse \(k.name)", unter: k.faecher.joined(separator: " · "), symbol: "person.2") {
-                    OrtKlasse.setzen(k.id); oeffnen(.schueler)
-                })
-            }
-            for s in k.schuelerSortiert where passt("\(s.vorname) \(s.nachname)") {
-                t.append(.init(titel: "\(s.vorname) \(s.nachname)", unter: "Schüler · \(k.name)", symbol: "person") {
-                    OrtKlasse.setzen(k.id); oeffnen(.schueler)
-                })
-            }
-        }
-        for h in store.doc.hausaufgaben.aktiv.sorted(by: { $0.faellig > $1.faellig }) where passt(h.text) {
-            let k = store.klasse(h.klasse)
-            t.append(.init(titel: h.text, unter: "Hausaufgabe · \(k?.name ?? "") \(h.fach) · \(h.faellig.formatted(.dateTime.day().month()))",
-                           symbol: "pencil.and.list.clipboard") {
-                if let k { OrtKlasse.setzen(k.id) }
-                oeffnen(.hausaufgaben)
-            })
-        }
-        return Array(t.prefix(40))
-    }
-
-    var body: some View {
-        NavigationStack {
-            List(treffer) { e in
-                Button { e.aktion(); dismiss() } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: e.symbol).foregroundStyle(Color.accentColor).frame(width: 26)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(e.titel).foregroundStyle(.primary).lineLimit(1)
-                            Text(e.unter).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                    }
-                }
-            }
-            .searchable(text: $text, placement: .automatic, prompt: "Schüler, Klasse, Hausaufgabe, Funktion")
-            .navigationTitle("Suche")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }
-        }
-        .frame(minWidth: 480, minHeight: 520)
     }
 }

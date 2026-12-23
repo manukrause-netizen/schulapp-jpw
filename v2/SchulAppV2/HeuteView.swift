@@ -13,6 +13,8 @@ struct HeuteView: View {
     @State private var neuesTodo = ""
     /// „Neue Hausaufgabe“ im Banner
     @State private var neueHA: Hausaufgabe?
+    @State private var erledigtZeigen = false
+    @Environment(\.sucheOeffnen) private var sucheOeffnen
     /// Gerade abgehakte To-dos bleiben kurz sichtbar und verschwinden dann.
     @State private var geradeErledigt: Set<UUID> = []
     @State private var jetzt: Date = {
@@ -231,6 +233,7 @@ struct HeuteView: View {
             HausaufgabeBearbeiten(ha: h, istNeu: true)
                 .presentationDetents([.large])
         }
+        .sheet(isPresented: $erledigtZeigen) { ErledigtBlatt { h in if h != nil { modulOeffnen(.tag) } } }
         .task(id: store.doc.einstellungen.aktiveAbos) { await abo.laden(store.doc.einstellungen.aktiveAbos) }
         .task {
             while !Task.isCancelled {
@@ -290,6 +293,23 @@ struct HeuteView: View {
                 Text("Jetzt").font(Stil.aktuell.titel())
             }
             Spacer()
+            HStack(spacing: 10) {
+                if Stil.aktuell.jetztKarteFlaeche == nil {
+                    // Designs ohne große Karte: „Tag starten“ steht hier oben.
+                    Button { modulOeffnen(.tag) } label: { Label("Tag starten", systemImage: "play.fill").frame(minHeight: 32) }
+                        .buttonStyle(.borderedProminent)
+                }
+                Button(action: sucheOeffnen) {
+                    Label("Suchen oder eintragen", systemImage: "magnifyingglass")
+                        .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                        .padding(.horizontal, 16).frame(minHeight: 44)
+                        .background(Capsule().fill(Palette.kachel))
+                        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08)))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help("Suchen oder eintragen (⌘K)")
+            }
         }
     }
 
@@ -395,7 +415,9 @@ struct HeuteView: View {
     /// Fokus-Design: große Karte „Jetzt“ – laufende bzw. nächste Stunde mit den Handgriffen, die man dafür braucht.
     @ViewBuilder private var jetztKarte: some View {
         let weiss = Color.white
-        if let n = jetztOderNaechste {
+        if feierabend {
+            feierabendKarte
+        } else if let n = jetztOderNaechste {
             let s = n.stunde
             let z = Schuljahr.stunden[s.stunde]
             let danach = store.unterricht(am: n.tag).filter { !$0.ausgefallen && $0.stunde > s.stunde }.sorted { $0.stunde < $1.stunde }
@@ -409,12 +431,12 @@ struct HeuteView: View {
                         .font(.title3).foregroundStyle(weiss.opacity(0.85))
                     // Im Hochformat umbrechen, statt die Beschriftungen abzuschneiden.
                     ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 10) { haKontrolleKnopf; neueHAKnopf(s, am: n.tag); tafelKnopf }
+                        HStack(spacing: 10) { tagKnopf; neueHAKnopf(s, am: n.tag); tafelKnopf }
                         VStack(alignment: .leading, spacing: 10) {
-                            HStack(spacing: 10) { haKontrolleKnopf; tafelKnopf }
+                            HStack(spacing: 10) { tagKnopf; tafelKnopf }
                             neueHAKnopf(s, am: n.tag)
                         }
-                        VStack(alignment: .leading, spacing: 10) { haKontrolleKnopf; neueHAKnopf(s, am: n.tag); tafelKnopf }
+                        VStack(alignment: .leading, spacing: 10) { tagKnopf; neueHAKnopf(s, am: n.tag); tafelKnopf }
                     }
                     .padding(.top, 14)
                 }
@@ -449,7 +471,7 @@ struct HeuteView: View {
                 Text("Im Ort Unterricht legst du den Stundenplan fest.").font(.title3).foregroundStyle(weiss.opacity(0.85))
                 HStack(spacing: 10) {
                     jetztAktion("Stundenplan", "calendar", .unterricht)
-                    jetztAktion("HA kontrollieren", "checklist", .hausaufgaben)
+                    tagKnopf
                     jetztAktion("Tafel", "rectangle.and.pencil.and.ellipsis", .tafel)
                 }
                 .padding(.top, 14)
@@ -458,7 +480,35 @@ struct HeuteView: View {
         }
     }
 
-    private var haKontrolleKnopf: some View { jetztAktion("HA kontrollieren", "checklist", .hausaufgaben) }
+    private var tagKnopf: some View { jetztAktion("Tag starten", "play.fill", .tag) }
+
+    /// Unterricht für heute vorbei: Die Karte lädt zum Tagesabschluss ein.
+    private var feierabend: Bool {
+        guard !store.unterricht(am: heute).filter({ !$0.ausgefallen }).isEmpty else { return false }
+        return store.laufendeStunde(jetzt) == nil && store.nochHeute(jetzt).isEmpty
+    }
+
+    private var feierabendKarte: some View {
+        let weiss = Color.white, offen = store.offeneKontrollen(am: jetzt).count
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("UNTERRICHT VORBEI").font(.footnote.weight(.semibold)).tracking(0.4).foregroundStyle(weiss.opacity(0.75))
+            Text("Für heute erledigt?")
+                .font(Stil.aktuell == .candlelight ? Stil.aktuell.titel(40) : .system(size: 40, weight: .bold)).foregroundStyle(weiss)
+                .lineLimit(1).minimumScaleFactor(0.6)
+            Text(offen == 0 ? "Keine Hausaufgabenkontrolle offen." : (offen == 1 ? "1 Hausaufgabenkontrolle ist noch offen." : "\(offen) Hausaufgabenkontrollen sind noch offen."))
+                .font(.title3).foregroundStyle(weiss.opacity(0.85))
+            HStack(spacing: 10) {
+                jetztKnopf("Erledigt", "checkmark") { erledigtZeigen = true }
+                jetztAktion("Dein Tag", "checklist", .tag)
+            }
+            .padding(.top, 14)
+            if let n = jetztOderNaechste {
+                Text("\(n.titel.capitalized): \(store.klassenNamen(n.stunde.alleKlassen)) · \(n.stunde.fachText), \(Schuljahr.zeit(Schuljahr.stunden[n.stunde.stunde].beginn)) Uhr")
+                    .font(.callout).foregroundStyle(weiss.opacity(0.75)).padding(.top, 8)
+            }
+        }
+        .jetztKartenRahmen()
+    }
     private var tafelKnopf: some View { jetztAktion("Tafel", "rectangle.and.pencil.and.ellipsis", .tafel) }
     private func neueHAKnopf(_ s: Unterricht, am tag: Date) -> some View {
         jetztKnopf("Neue Hausaufgabe", "plus.circle") { neueHausaufgabe(s, am: tag) }

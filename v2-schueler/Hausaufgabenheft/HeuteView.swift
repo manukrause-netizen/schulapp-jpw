@@ -6,6 +6,7 @@ struct HeuteView: View {
     @Environment(\.oeffnen) private var oeffnen
     @Environment(\.horizontalSizeClass) private var breite
     @State private var neueHA: EigeneHausaufgabe?
+    @State private var loslegen = false
 
     private var heute: Date { Tag.start(Date()) }
     /// Nächster Schultag (heute Nachmittag zählt schon „morgen“).
@@ -37,6 +38,7 @@ struct HeuteView: View {
                                 if heft.stundenplan != nil { StundenplanKachel() }
                             }
                             VStack(spacing: 18) {
+                                taschenKarte
                                 HStack(alignment: .top, spacing: 18) { probeKarte; todoKarte }
                                 HStack(alignment: .top, spacing: 18) { ferienKarte; ZitatKachel() }
                             }
@@ -44,6 +46,7 @@ struct HeuteView: View {
                         .frame(maxHeight: .infinity)
                     } else {
                         hausaufgabenKarte
+                        taschenKarte
                         if heft.stundenplan != nil { StundenplanKachel() }
                         HStack(alignment: .top, spacing: 14) { probeKarte; todoKarte }
                         HStack(alignment: .top, spacing: 14) { ferienKarte; ZitatKachel() }
@@ -58,6 +61,7 @@ struct HeuteView: View {
         .refreshable { await abrufen() }
         .navigationTitle("Übersicht")
         .toolbar(.hidden, for: .navigationBar)
+        .fullScreenCover(isPresented: $loslegen) { LoslegenView() }
         .sheet(item: $neueHA) { h in EigeneHABearbeiten(ha: h, istNeu: true) }
     }
 
@@ -145,13 +149,25 @@ struct HeuteView: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-            HStack {
-                Button { neueHA = EigeneHausaufgabe(fach: "Deutsch", text: "", faellig: naechsterSchultag) } label: {
-                    Label("Eigene Hausaufgabe", systemImage: "plus").font(.callout.weight(.semibold))
+            HStack(spacing: 10) {
+                if !heft.offeneHA.isEmpty {
+                    Button { loslegen = true } label: {
+                        Label("Loslegen", systemImage: "play.fill").font(.callout.weight(.semibold))
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
                 }
-                .buttonStyle(.borderedProminent)
+                Button { neueHA = EigeneHausaufgabe(fach: "Deutsch", text: "", faellig: naechsterSchultag) } label: {
+                    Label("Eigene Hausaufgabe", systemImage: "plus").font(.callout.weight(.semibold)).lineLimit(1)
+                }
+                .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
-                Spacer()
+                Spacer(minLength: 0)
+            }
+            if let d = heft.daten.letzterAbruf {
+                // So sieht man ohne Internet, wie alt die Liste ist.
+                Text("Zuletzt geladen: \(Tag.relativ(d)), \(d.formatted(date: .omitted, time: .shortened)) Uhr")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -172,6 +188,27 @@ struct HeuteView: View {
             } else {
                 GrosseZahl(wert: "–", einheit: "")
                 Text("Keine angekündigt").foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// Tasche packen; darunter, was heute im Lernplan steht.
+    private var taschenKarte: some View {
+        let dinge = heft.packFaecher + heft.daten.taschenDinge
+        let drin = dinge.filter(heft.istGepackt).count
+        let lernen = heft.lernenHeute
+        return Kachel(titel: "Tasche für \(Tag.relativ(heft.packTag))", symbol: "backpack.fill", farbe: Palette.petrol, ziel: .tasche) {
+            Text(dinge.isEmpty || drin < dinge.count ? "\(drin) von \(dinge.count) eingepackt" : "Alles eingepackt")
+                .font(.headline)
+            if !heft.packFaecher.isEmpty {
+                Text(heft.packFaecher.joined(separator: ", ")).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+            }
+            ForEach(lernen.prefix(3), id: \.schritt.id) { l in
+                HStack(spacing: 8) {
+                    Haken(an: false) { withAnimation { heft.lernschrittUmschalten(l.schritt, l.probe) } }
+                    Text("\(Faecher.kurz(l.probe.fach)): \(l.schritt.text)").lineLimit(2)
+                    Spacer(minLength: 0)
+                }
             }
         }
     }

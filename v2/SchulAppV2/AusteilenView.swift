@@ -316,6 +316,17 @@ struct AusteilenView: View {
     @ObservedObject private var planer = AusteilPlaner.gemeinsam
     @State private var verwerfen = false
     @Environment(\.imOrt) private var imOrt
+    @EnvironmentObject private var store: SyncStore
+    @AppStorage("v2.austeilStunde") private var austeilStunde = ""
+
+    /// Einmal je Stunde die Klasse der laufenden Stunde vorwählen. Vorgemerktes und eigene Wahl bleiben.
+    private func klasseDerStunde() {
+        guard !m.laeuft, !planer.etwasVorgemerkt, let u = store.laufendeStunde(), austeilStunde != u.id else { return }
+        let namen = u.alleKlassen.map(store.klassenName)
+        guard !namen.contains(m.klasse), let k = namen.first(where: m.klassen.contains) else { return }
+        austeilStunde = u.id
+        m.klasse = k
+    }
 
     var body: some View {
         NavHuelle {
@@ -342,7 +353,10 @@ struct AusteilenView: View {
             }
         }
         // Während eines Laufs die Spaces nicht neu lesen (der Lauf arbeitet mit dem Stand vom Start).
-        .task { if !m.laeuft || m.spaces.isEmpty { await m.laden() } }
+        .task {
+            if !m.laeuft || m.spaces.isEmpty { await m.laden() }
+            klasseDerStunde()
+        }
         #if os(macOS)
         .frame(minWidth: 960, idealWidth: 1120, minHeight: 640, idealHeight: 780)
         #endif

@@ -60,16 +60,17 @@ struct KalenderView: View {
                 } label: { Label("Optionen", systemImage: "ellipsis.circle") }
             }
             ToolbarItem {
-                Button { openURL(ProbenView.smKalender) } label: {
-                    Label("Termin für alle (Schulmanager)", systemImage: "person.3")
+                Menu {
+                    Button { bearbeiten = TerminAuswahl(termin: Termin(titel: "", datum: datum)) } label: {
+                        Label("Für mich (nur im Lehrerpult)", systemImage: "person")
+                    }
+                    Button { openURL(ProbenView.smKalender) } label: {
+                        Label("Für alle (im Schulmanager)", systemImage: "person.3")
+                    }
+                } label: {
+                    Label("Termin", systemImage: "plus").labelStyle(.titleAndIcon)
                 }
-                .help("Termine für das ganze Kollegium im Schulmanager-Kalender eintragen")
-            }
-            ToolbarItem {
-                Button { bearbeiten = TerminAuswahl(termin: Termin(titel: "", datum: datum)) } label: {
-                    Label("Mein Termin", systemImage: "plus")
-                }
-                .help("Eigener Termin, nur in deiner App sichtbar")
+                .help("Neuer Termin: für dich oder für das ganze Kollegium im Schulmanager-Kalender")
             }
         }
         .sheet(item: $bearbeiten) { a in

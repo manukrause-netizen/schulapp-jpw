@@ -27,6 +27,15 @@ Am Mac merkt sich die App den Ordner als Lesezeichen, am iPad den Pfad auf dem S
 
 Datenmodell: `Model.swift` (`SyncDocument`, `Klasse`, `Hausaufgabe`, `Probe`). Neue Felder immer optional lesen, damit ältere App-Versionen die Datei weiter öffnen können.
 
+## Tagesablauf und Sicherheit (Dezember 2026)
+
+- **Dein Tag** (`Tagesstart.swift`): „Tag starten“ auf „Jetzt“ öffnet Hausaufgabenkontrolle (mehrere Hausaufgaben zugleich), To-do und Rest des Tages. „Hausaufgabe vergessen“ kommt erst mit **Erledigt** in die Akten, nie von selbst. Einzelne Kinder lassen sich ausnehmen, eine Kontrolle lässt sich auslassen.
+- **Suchen oder eintragen** (⌘K, `Schnelleingabe.swift`): Sätze wie „HA 7a Mathe S. 86 Nr. 2 bis Fr“. Vor dem Eintragen steht immer eine Vorschau, bei Unklarem fragt die App nach.
+- **Noten:** Zelle antippen, dann Ziffer um Ziffer (auch mit Tastatur, 0 = keine Note). Notensystem 1 bis 6.
+- **Überblick, Sitzplan, Mitarbeit** (`Klassenraum.swift`) im Ort Klassen, Gesprächsblatt für Eltern in der Schülerakte.
+- **Rückgängig, Papierkorb, Sicherungen** (`Sicherheit.swift`): Rückgängig für die letzten 20 Aktionen seit dem Start, Papierkorb 7 Tage, verschlüsselte Sicherungen auf dem Gerät für 14 Tage (Einstellungen → Sicherungen und Papierkorb).
+- **Versionsprüfung:** `SyncDocument.aktuelleVersion` (jetzt 2). Ist die Sync-Datei neuer als die App, wird sie weder gelesen noch überschrieben. Bei neuen Feldern, die eine ältere App verlieren würde, die Zahl erhöhen. Apps vor Version 2 des Formats prüfen das noch nicht: alle Geräte zusammen aktualisieren.
+
 ## Klassenstundenplan (Modul Unterricht)
 
 `KlassenStundenplanView.swift`: Unterricht → „…“ → **Klassenstundenplan …**. Stundenplan der Schüler einer Klasse mit allen Fächern, Lehrkraft und Raum (`SyncDocument.klassenStunden`, Datensatz `KlassenStunde`). „Meine Stunden übernehmen“ trägt die eigenen Stunden der Klasse aus dem festen Stundenplan ein. Der Plan geht mit Stunden- und Pausenzeiten als Feld `stundenplan` in die Klassendatei (`Klassenfeed.swift`) und erscheint im Schülerheft. Schickt schon eine andere Lehrkraft einen neueren Plan für die Klasse, kann man ihn übernehmen; das Schülerheft zeigt immer den zuletzt geänderten.

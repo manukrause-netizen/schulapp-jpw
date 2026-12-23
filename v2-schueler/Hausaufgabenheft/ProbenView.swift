@@ -5,6 +5,7 @@ struct ProbenView: View {
     @Environment(\.abrufen) private var abrufen
     @State private var bearbeiten: EigeneProbe?
     @State private var neu = false
+    @State private var lernplan: ProbenZeile?
 
     /// Gruppen wie im Kalender: diese Woche, nächste Woche, später, nach den Ferien.
     private var gruppen: [(titel: String, proben: [ProbenZeile])] {
@@ -59,6 +60,12 @@ struct ProbenView: View {
                 Button { neu = true } label: { Label("Eigener Probentermin", systemImage: "plus") }
             }
         }
+        .sheet(item: $lernplan) { p in
+            LernplanView(probe: p, bearbeiten: heft.eigeneProbe(p).map { e in
+                // Erst das eine Blatt schließen, dann das andere öffnen.
+                { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { bearbeiten = e } }
+            })
+        }
         .sheet(item: $bearbeiten) { p in EigeneProbeBearbeiten(probe: p, istNeu: false) }
         .sheet(isPresented: $neu) {
             EigeneProbeBearbeiten(probe: EigeneProbe(fach: "Mathematik", thema: "",
@@ -84,18 +91,20 @@ struct ProbenView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 let zusatz = [p.hinweis, p.eigen ? "eigener Eintrag" : ""].filter { !$0.isEmpty }.joined(separator: " · ")
                 if !zusatz.isEmpty { Text(zusatz).font(.footnote).foregroundStyle(.secondary) }
+                let plan = heft.lernplan(p)
+                Text(plan.isEmpty ? "Lernplan anlegen" : "Lernplan: \(plan.filter(\.erledigt).count) von \(plan.count) geschafft")
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Color.accentColor)
             }
             Spacer(minLength: 8)
             Text(n == 0 ? "heute" : n == 1 ? "morgen" : "in \(n) Tagen")
                 .font(.subheadline.weight(n <= 3 ? .semibold : .regular))
                 .foregroundStyle(n <= 3 ? Palette.ocker : Color.secondary)
-            if p.eigen {
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-            }
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
         }
         .padding(.vertical, 4)
         .contentShape(Rectangle())
-        .onTapGesture { if let e = heft.eigeneProbe(p) { bearbeiten = e } }
+        .onTapGesture { lernplan = p }
+        .accessibilityAddTraits(.isButton)
     }
 }
 
