@@ -407,10 +407,14 @@ struct HeuteView: View {
                         .lineLimit(1).minimumScaleFactor(0.6)
                     Text("\(s.stunde + 1). Stunde · \(Schuljahr.zeit(z.beginn))–\(Schuljahr.zeit(z.ende))\(s.raum.isEmpty ? "" : " · " + s.raum)\(s.thema.isEmpty ? "" : " · " + s.thema)")
                         .font(.title3).foregroundStyle(weiss.opacity(0.85))
-                    HStack(spacing: 10) {
-                        jetztAktion("HA kontrollieren", "checklist", .hausaufgaben)
-                        jetztKnopf("Neue Hausaufgabe", "plus.circle") { neueHausaufgabe(s, am: n.tag) }
-                        jetztAktion("Tafel", "rectangle.and.pencil.and.ellipsis", .tafel)
+                    // Im Hochformat umbrechen, statt die Beschriftungen abzuschneiden.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { haKontrolleKnopf; neueHAKnopf(s, am: n.tag); tafelKnopf }
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 10) { haKontrolleKnopf; tafelKnopf }
+                            neueHAKnopf(s, am: n.tag)
+                        }
+                        VStack(alignment: .leading, spacing: 10) { haKontrolleKnopf; neueHAKnopf(s, am: n.tag); tafelKnopf }
                     }
                     .padding(.top, 14)
                 }
@@ -454,6 +458,12 @@ struct HeuteView: View {
         }
     }
 
+    private var haKontrolleKnopf: some View { jetztAktion("HA kontrollieren", "checklist", .hausaufgaben) }
+    private var tafelKnopf: some View { jetztAktion("Tafel", "rectangle.and.pencil.and.ellipsis", .tafel) }
+    private func neueHAKnopf(_ s: Unterricht, am tag: Date) -> some View {
+        jetztKnopf("Neue Hausaufgabe", "plus.circle") { neueHausaufgabe(s, am: tag) }
+    }
+
     private func jetztAktion(_ titel: String, _ symbol: String, _ modul: RootView.Item) -> some View {
         jetztKnopf(titel, symbol) { modulOeffnen(modul) }
     }
@@ -468,6 +478,7 @@ struct HeuteView: View {
     private func jetztKnopf(_ titel: String, _ symbol: String, aktion: @escaping () -> Void) -> some View {
         Button(action: aktion) {
             Label(titel, systemImage: symbol).font(.callout.weight(.semibold))
+                .lineLimit(1).fixedSize()
                 .padding(.horizontal, 16).frame(height: 40)
                 .background(Capsule().fill(Color.white.opacity(0.18)))
                 .foregroundStyle(.white)
