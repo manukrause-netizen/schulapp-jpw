@@ -11,6 +11,8 @@ struct HeuteView: View {
     #endif
     @AppStorage(ModulleisteWahl.schluessel) private var leisteImmer = false
     @State private var neuesTodo = ""
+    /// „Neue Hausaufgabe“ im Banner
+    @State private var neueHA: Hausaufgabe?
     /// Gerade abgehakte To-dos bleiben kurz sichtbar und verschwinden dann.
     @State private var geradeErledigt: Set<UUID> = []
     @State private var jetzt: Date = {
@@ -219,6 +221,10 @@ struct HeuteView: View {
         .background(Palette.grund.ignoresSafeArea())
         .navigationTitle("Jetzt")
         .modifier(OhneTitelleiste())
+        .sheet(item: $neueHA) { h in
+            HausaufgabeBearbeiten(ha: h, istNeu: true)
+                .presentationDetents([.large])
+        }
         .task(id: store.doc.einstellungen.aktiveAbos) { await abo.laden(store.doc.einstellungen.aktiveAbos) }
         .task {
             while !Task.isCancelled {
@@ -397,7 +403,7 @@ struct HeuteView: View {
                         .font(.title3).foregroundStyle(weiss.opacity(0.85))
                     HStack(spacing: 10) {
                         jetztAktion("HA kontrollieren", "checklist", .hausaufgaben)
-                        jetztAktion("Note eintragen", "plus.circle", .noten)
+                        jetztKnopf("Neue Hausaufgabe", "plus.circle") { neueHausaufgabe(s, am: n.tag) }
                         jetztAktion("Tafel", "rectangle.and.pencil.and.ellipsis", .tafel)
                     }
                     .padding(.top, 14)
@@ -443,7 +449,18 @@ struct HeuteView: View {
     }
 
     private func jetztAktion(_ titel: String, _ symbol: String, _ modul: RootView.Item) -> some View {
-        Button { modulOeffnen(modul) } label: {
+        jetztKnopf(titel, symbol) { modulOeffnen(modul) }
+    }
+
+    /// Hausaufgabe zur Stunde im Banner: Klasse, Fach und Abgabe (nächste Stunde des Fachs) sind schon ausgefüllt.
+    private func neueHausaufgabe(_ s: Unterricht, am tag: Date) {
+        neueHA = Hausaufgabe(klasse: s.klasse, fach: s.fach, text: "", gestellt: tag,
+                             faellig: store.naechsteStunde(klasse: s.klasse, fach: s.fach, nach: tag)
+                                ?? Schuljahr.naechsterSchultag(nach: tag))
+    }
+
+    private func jetztKnopf(_ titel: String, _ symbol: String, aktion: @escaping () -> Void) -> some View {
+        Button(action: aktion) {
             Label(titel, systemImage: symbol).font(.callout.weight(.semibold))
                 .padding(.horizontal, 16).frame(height: 40)
                 .background(Capsule().fill(Color.white.opacity(0.18)))

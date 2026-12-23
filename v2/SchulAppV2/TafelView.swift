@@ -27,6 +27,9 @@ final class TafelSitzung: ObservableObject {
         var loesung = ""
         var loesungZeigen = false
         var klangAn = false
+        /// Abstimmung: Antworten werden gerade geändert; Reihenfolge der Stimmen für „Stimme zurück“
+        var bearbeiten = false
+        var stimmen: [Int] = []
     }
 
     @Published var bild: Tafelbild?
