@@ -125,10 +125,10 @@ struct RootView: View {
             case .hausaufgaben: return "pencil.and.list.clipboard"
             case .proben: return "doc.text.magnifyingglass"
             case .listen: return "checklist"
-            case .tafel: return "rectangle.and.pencil.and.ellipsis"
+            case .tafel: return "rectangle.inset.filled.and.person.filled"
             case .kalender: return "calendar"
-            case .belehrungen: return "exclamationmark.shield"
-            case .drive: return "folder"
+            case .belehrungen: return "megaphone"
+            case .drive: return "externaldrive"
             case .mail: return "envelope"
             case .schulmanager: return "graduationcap"
             case .klassen: return "person.3"
@@ -137,7 +137,7 @@ struct RootView: View {
             case .einstellungen: return "gearshape"
             case .austeilen: return "square.and.arrow.up.on.square"
             case .korrigieren: return "pencil.and.scribble"
-            case .zeugnisse: return "doc.text"
+            case .zeugnisse: return "scroll"
             }
         }
         /// Gedeckte Farbe des Symbols im iPad-Dock.
@@ -659,7 +659,7 @@ struct EinstellungenUebersicht: View {
                 NavigationLink { UnterrichtEinstellungen() } label: {
                     EinstellungZeile("Stundenplan", "Stunden, Pausenaufsichten, Zeiten, Fächerfarben", "tablecells", Palette.ocker)
                 }
-                BlattEintrag("Zeugnisse", "Schulleitung, Unterschriften, Textbausteine", "doc.text", Palette.altrosa) {
+                BlattEintrag("Zeugnisse", "Schulleitung, Unterschriften, Textbausteine", "scroll", Palette.altrosa) {
                     ZeugnisVorgabenView().grossesBlatt()
                 }
             } header: {

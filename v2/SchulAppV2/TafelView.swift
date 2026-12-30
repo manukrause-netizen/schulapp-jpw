@@ -199,7 +199,7 @@ struct TafelView: View {
         Group {
             if sichtbar.isEmpty {
                 ContentUnavailableView {
-                    Label("Noch kein Tafelbild", systemImage: "rectangle.and.pencil.and.ellipsis")
+                    Label("Noch kein Tafelbild", systemImage: "rectangle.inset.filled.and.person.filled")
                 } description: {
                     Text("Ein Tafelbild sammelt Bausteine wie Uhr, Timer, Aufgaben, Glücksrad oder Gruppen. Darauf kannst du auch zeichnen und es im Vollbild zeigen.")
                 } actions: {

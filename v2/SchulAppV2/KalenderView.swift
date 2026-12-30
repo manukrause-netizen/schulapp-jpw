@@ -68,7 +68,7 @@ struct KalenderView: View {
                         Label("Für alle (im Schulmanager)", systemImage: "person.3")
                     }
                 } label: {
-                    Label("Termin", systemImage: "plus").labelStyle(.titleAndIcon)
+                    Label("Termin", systemImage: "plus.circle").labelStyle(.titleAndIcon)
                 }
                 .help("Neuer Termin: für dich oder für das ganze Kollegium im Schulmanager-Kalender")
             }

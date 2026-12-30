@@ -238,7 +238,7 @@ struct HeftLeiste: View {
         (.hausaufgaben, "Aufgaben", "pencil.and.list.clipboard"),
         (.stundenplan, "Woche", "calendar"),
         (.proben, "Proben", "doc.text.magnifyingglass"),
-        (.todo, "To-do", "checklist"),
+        (.todo, "To-do", "checkmark.square"),
         (.tasche, "Tasche", "backpack"),
     ]
 

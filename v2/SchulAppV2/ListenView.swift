@@ -55,7 +55,7 @@ struct ListenView: View {
             }
             ToolbarItem {
                 Button { neu = Liste(klasse: filter ?? store.klassen.first!.id, titel: "") } label: {
-                    Label("Liste anlegen", systemImage: "plus")
+                    Label("Liste anlegen", systemImage: "plus.circle")
                 }
                 .disabled(store.klassen.isEmpty)
             }

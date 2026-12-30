@@ -44,7 +44,7 @@ struct ErsteinrichtungAssistent: View {
         }
         var symbol: String {
             switch self {
-            case .drive: return "folder"
+            case .drive: return "externaldrive"
             case .mail: return "envelope"
             case .klassen: return "person.3"
             case .stundenplan: return "tablecells"
@@ -306,7 +306,7 @@ struct ErsteinrichtungAssistent: View {
                 NummerPunkt(3, "Siehst du deine Ordner? Dann oben rechts auf „Fertig“.")
             }
             if !erledigt(.drive) {
-                hauptKnopf("ByCS-Drive öffnen", "folder", Palette.blau) { offen = .drive }
+                hauptKnopf("ByCS-Drive öffnen", "externaldrive", Palette.blau) { offen = .drive }
             } else {
                 Button("Noch einmal öffnen") { offen = .drive }.buttonStyle(.borderless)
             }

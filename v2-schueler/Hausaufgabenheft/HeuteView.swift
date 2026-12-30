@@ -159,8 +159,8 @@ struct HeuteView: View {
                 }
                 Button { neueHA = EigeneHausaufgabe(fach: "Deutsch", text: "", faellig: naechsterSchultag) } label: {
                     ViewThatFits(in: .horizontal) {
-                        Label("Eigene Hausaufgabe", systemImage: "plus")
-                        Label("Eigene", systemImage: "plus")
+                        Label("Eigene Hausaufgabe", systemImage: "plus.circle")
+                        Label("Eigene", systemImage: "plus.circle")
                     }
                     .font(.callout.weight(.semibold)).lineLimit(1)
                 }
@@ -220,7 +220,7 @@ struct HeuteView: View {
 
     private var todoKarte: some View {
         let offen = heft.offeneToDos
-        return Kachel(titel: "To-do", symbol: "checklist", farbe: Palette.salbei, ziel: .todo) {
+        return Kachel(titel: "To-do", symbol: "checkmark.square", farbe: Palette.salbei, ziel: .todo) {
             GrosseZahl(wert: "\(offen.count)", einheit: "offen")
             if offen.isEmpty {
                 Text("Alles erledigt 🎉").foregroundStyle(.secondary)

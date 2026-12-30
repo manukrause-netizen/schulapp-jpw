@@ -57,7 +57,7 @@ struct ProbenView: View {
         .modifier(Untertitel(text: untertitel))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button { neu = true } label: { Label("Eigener Probentermin", systemImage: "plus") }
+                Button { neu = true } label: { Label("Eigener Probentermin", systemImage: "plus.circle") }
             }
         }
         .sheet(item: $lernplan) { p in

@@ -261,7 +261,7 @@ struct AufsichtenBlatt: View {
                                 LabeledContent(x.titel, value: x.jedeWoche ? "jede Woche" : "nur heute")
                             }
                         }
-                        Button("Weitere Aufsicht eintragen", systemImage: "plus") { neu = true }
+                        Button("Weitere Aufsicht eintragen", systemImage: "plus.circle") { neu = true }
                     }
                     if !entfallen.isEmpty, let tag = auswahl.datum {
                         Section("An diesem Tag entfallen") {

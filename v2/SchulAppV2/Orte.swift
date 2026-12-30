@@ -9,7 +9,7 @@ enum Ort: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .jetzt: return "scope"
+        case .jetzt: return "play.circle"
         case .unterricht: return "book.pages"
         case .klassen: return "person.2"
         case .schreibtisch: return "tray.full"

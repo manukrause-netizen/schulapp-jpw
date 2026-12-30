@@ -63,8 +63,8 @@ struct KlassenView: View {
                 .help("Klassen übernehmen, in die dich eine Klassenleitung eingeladen hat")
             Menu {
                 Button("Aus ByCS …", systemImage: "person.3.sequence") { ausByCS = true; bearbeiten = Klasse(name: "") }
-                Button("Leere Klasse", systemImage: "plus") { ausByCS = false; bearbeiten = Klasse(name: "") }
-            } label: { Label("Klasse hinzufügen", systemImage: "plus") }
+                Button("Leere Klasse", systemImage: "plus.circle") { ausByCS = false; bearbeiten = Klasse(name: "") }
+            } label: { Label("Klasse hinzufügen", systemImage: "plus.circle") }
         }
         .safeAreaInset(edge: .bottom) {
             if let m = byCS.meldung {

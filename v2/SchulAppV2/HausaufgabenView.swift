@@ -104,7 +104,7 @@ struct HausaufgabenView: View {
                 }
             }
             ToolbarItem {
-                Button { bearbeiten = neue() } label: { Label("Hausaufgabe eintragen", systemImage: "plus") }
+                Button { bearbeiten = neue() } label: { Label("Hausaufgabe eintragen", systemImage: "plus.circle") }
                     .disabled(store.klassen.isEmpty)
             }
         }

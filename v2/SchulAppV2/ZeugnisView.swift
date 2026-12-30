@@ -366,7 +366,7 @@ struct ZeugnisFormular: View {
         Karte(titel: "Fächer", symbol: "books.vertical") {
             ForEach(faecher, id: \.self) { f in fachZeile(f) }
             HStack {
-                Button { neuesFach = true } label: { Label("Fach hinzufügen", systemImage: "plus") }
+                Button { neuesFach = true } label: { Label("Fach hinzufügen", systemImage: "plus.circle") }
                 Spacer()
                 Text("Ø und Vorschlag aus der Notenverwaltung. Bei x,50 entscheidest du in pädagogischer Verantwortung.")
                     .font(.caption).foregroundStyle(.secondary)
@@ -569,7 +569,7 @@ struct ZeugnisFormular: View {
                 }
             }
             if (e.ziele ?? []).count < 3 {
-                Button { e.ziele = (e.ziele ?? []) + [LEGZiel()] } label: { Label("Ziel hinzufügen", systemImage: "plus") }
+                Button { e.ziele = (e.ziele ?? []) + [LEGZiel()] } label: { Label("Ziel hinzufügen", systemImage: "plus.circle") }
             }
         }
     }
@@ -770,7 +770,7 @@ struct ZeugnisVorgabenView: View {
                         .buttonStyle(.plain)
                     }
                     Button { bearbeiten = ZeugnisBaustein(teilbereich: "sv.verantwortung", stufe: "2", praesens: "") } label: {
-                        Label("Eigenen Baustein anlegen", systemImage: "plus")
+                        Label("Eigenen Baustein anlegen", systemImage: "plus.circle")
                     }
                 } header: { Text("Eigene Bausteine") } footer: {
                     Text("Platzhalter: [N] Name/Pronomen (wechselt ab), [D] dasselbe im Dativ, [er], [ihm], [ihn], [sein]e. Auch der Wortlaut eines Vermerks lässt sich hier anpassen.")

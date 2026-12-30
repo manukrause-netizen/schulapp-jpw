@@ -197,7 +197,7 @@ struct BelehrungenView: View {
                     .toolbar {
                         ToolbarItem {
                             Button { neu = Belehrung(titel: "", kategorie: Belehrung.Kategorie.sonstiges.rawValue) } label: {
-                                Label("Eigene Belehrung", systemImage: "plus")
+                                Label("Eigene Belehrung", systemImage: "plus.circle")
                             }
                         }
                         ToolbarItem {
@@ -398,7 +398,7 @@ struct BelehrungDetail: View {
                     Text("Eintrag antippen, um Fehlende nachzubelehren.")
                 }
                 Section {
-                    Button("Belehrung bearbeiten", systemImage: "pencil") { bearbeiten = b }
+                    Button("Belehrung bearbeiten", systemImage: "wrench.and.screwdriver") { bearbeiten = b }
                     Button(b.eigene ? "Belehrung löschen" : "Belehrung ausblenden", systemImage: b.eigene ? "trash" : "eye.slash",
                            role: .destructive) { ausblendenFragen = true }
                 }

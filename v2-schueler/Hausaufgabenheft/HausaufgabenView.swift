@@ -98,7 +98,7 @@ struct HausaufgabenView: View {
         .navigationTitle("Hausaufgaben")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button { neu = true } label: { Label("Eigene Hausaufgabe", systemImage: "plus") }
+                Button { neu = true } label: { Label("Eigene Hausaufgabe", systemImage: "plus.circle") }
             }
         }
         .fullScreenCover(isPresented: $loslegen) { LoslegenView() }

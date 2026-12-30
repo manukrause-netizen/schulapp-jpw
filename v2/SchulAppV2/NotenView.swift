@@ -10,7 +10,7 @@ struct NotenModulView: View {
         var symbol: String {
             switch self {
             case .verwaltung: return "list.number"
-            case .zeugnis: return "doc.text"
+            case .zeugnis: return "scroll"
             case .quali: return "graduationcap"
             }
         }
@@ -422,7 +422,7 @@ struct NotenVerwaltungView: View {
                 Button {
                     istNeu = true
                     bearbeiten = Leistungsnachweis(klasse: k.id, fach: f, art: .probe, datum: Tag.start(Date()))
-                } label: { Image(systemName: "plus").font(.title3) }
+                } label: { Image(systemName: "plus.circle").font(.title3) }
                     .buttonStyle(.borderless)
                     .help("Neuer Leistungsnachweis")
                     .accessibilityLabel("Neuer Leistungsnachweis")
@@ -1015,7 +1015,7 @@ struct EinzelnotenView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    Button("Note eintragen", systemImage: "plus") {
+                    Button("Note eintragen", systemImage: "plus.circle") {
                         istNeu = true
                         bearbeiten = Note(klasse: klasse, schueler: schueler.id, fach: fach, art: .muendlich, note: 3, datum: Tag.start(Date()))
                     }

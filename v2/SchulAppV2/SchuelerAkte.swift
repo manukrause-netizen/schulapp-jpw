@@ -179,7 +179,7 @@ struct EintraegeAbschnitt: View {
                     Button("Löschen", systemImage: "trash", role: .destructive) { store.loesche(x, in: \.schuelerEintraege) }
                 }
             }
-            Button(arten == [.hausaufgabe] ? "Heute vergessen eintragen" : "Eintrag hinzufügen", systemImage: "plus") {
+            Button(arten == [.hausaufgabe] ? "Heute vergessen eintragen" : "Eintrag hinzufügen", systemImage: "plus.circle") {
                 istNeu = true
                 bearbeiten = SchuelerEintrag(klasse: klasse, schueler: schueler, art: arten[0], datum: Tag.start(Date()))
             }

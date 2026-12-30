@@ -181,7 +181,7 @@ struct LernplanView: View {
                     TextField("z. B. Vokabeln Unit 3 lernen", text: $neu, axis: .vertical).lineLimit(1...3)
                     DatePicker("Wann?", selection: $neuDatum, in: Tag.start(Date())...max(probe.datum, Tag.start(Date())), displayedComponents: .date)
                         .environment(\.locale, Locale(identifier: "de_DE"))
-                    Button("Hinzufügen", systemImage: "plus") {
+                    Button("Hinzufügen", systemImage: "plus.circle") {
                         heft.setzeLernplan(plan + [LernSchritt(text: neu.trimmingCharacters(in: .whitespacesAndNewlines), datum: Tag.start(neuDatum))], probe)
                         neu = ""
                     }

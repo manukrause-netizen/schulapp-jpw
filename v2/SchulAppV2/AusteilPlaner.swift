@@ -464,7 +464,7 @@ struct PlanerBereich: View {
                         }
                     }
                     .disabled(anzahl == 0)
-                    Button("Vorlage bearbeiten …", systemImage: "pencil") { vorlage = true }
+                    Button("Vorlage bearbeiten …", systemImage: "wrench.and.screwdriver") { vorlage = true }
                 } label: { Label("Vorlage", systemImage: "list.bullet.indent") }
                 .menuStyle(.borderlessButton)
             } header: {
@@ -701,7 +701,7 @@ struct PlanerBereich: View {
             #endif
         }
         .contextMenu {
-            Button("Namen ändern", systemImage: "pencil") { umbenennen = d.id }
+            Button("Namen ändern", systemImage: "wrench.and.screwdriver") { umbenennen = d.id }
             Button("Nach oben", systemImage: "arrow.up") { verschieben(d.id, um: -1) }
                 .disabled(zeilen.first?.id == d.id)
             Button("Nach unten", systemImage: "arrow.down") { verschieben(d.id, um: 1) }
@@ -890,7 +890,7 @@ struct VorlageEditor: View {
                         }
                         .padding(.leading, CGFloat(z.tiefe) * 24)
                     }
-                    Button { m.baum.append(OrdnerKnoten(name: "")) } label: { Label("Fach hinzufügen", systemImage: "plus") }
+                    Button { m.baum.append(OrdnerKnoten(name: "")) } label: { Label("Fach hinzufügen", systemImage: "plus.circle") }
                 } header: {
                     Text("Ordnerstruktur")
                 } footer: {

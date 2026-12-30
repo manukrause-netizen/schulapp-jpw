@@ -278,7 +278,7 @@ struct TagView: View {
         .navigationTitle("Dein Tag")
         .toolbar {
             ToolbarItem { Button { modulOeffnen(.heute) } label: { Label("Jetzt", systemImage: "chevron.left") }.help("Zurück zu Jetzt") }
-            ToolbarItem { Button { modulOeffnen(.tafel) } label: { Label("Tafel", systemImage: "rectangle.and.pencil.and.ellipsis").labelStyle(.titleAndIcon) } }
+            ToolbarItem { Button { modulOeffnen(.tafel) } label: { Label("Tafel", systemImage: "rectangle.inset.filled.and.person.filled").labelStyle(.titleAndIcon) } }
             ToolbarItem(placement: .primaryAction) {
                 Button { erledigtZeigen = true } label: { Label("Erledigt", systemImage: "checkmark").labelStyle(.titleAndIcon) }
                     .buttonStyle(.borderedProminent)
@@ -345,7 +345,7 @@ struct TagView: View {
                 }
             }
             Spacer(minLength: 8)
-            Button("Alle haben sie", systemImage: "checkmark.circle") { store.alleVorgezeigt(has) }.buttonStyle(.bordered)
+            Button("Alle haben sie", systemImage: "checkmark") { store.alleVorgezeigt(has) }.buttonStyle(.bordered)
         }
     }
 
@@ -356,7 +356,7 @@ struct TagView: View {
         let liste = store.doc.aufgaben.aktiv
             .filter { (!$0.erledigt || geradeErledigt.contains($0.id)) && ($0.faellig.map { Tag.start($0) <= heute } ?? true) }
             .sorted { ($0.faellig ?? .distantFuture) < ($1.faellig ?? .distantFuture) }
-        return Karte(titel: "To-do heute", symbol: "checklist") {
+        return Karte(titel: "To-do heute", symbol: "checkmark.square") {
             if liste.isEmpty { Text("Nichts offen.").foregroundStyle(.secondary) }
             ForEach(liste) { a in
                 Button {

@@ -76,10 +76,10 @@ struct HeuteView: View {
             case .hausaufgaben: return "pencil.and.list.clipboard"
             case .beobachtung: return "eye"
             case .listen: return "checklist.checked"
-            case .belehrungen: return "exclamationmark.shield"
+            case .belehrungen: return "megaphone"
             case .proben: return "doc.text.magnifyingglass"
             case .termine: return "calendar"
-            case .todo: return "checklist"
+            case .todo: return "checkmark.square"
             case .mail: return "envelope.badge"
             case .schulmanager: return "bubble.left.and.bubble.right"
             case .links: return "link"
@@ -211,7 +211,7 @@ struct HeuteView: View {
                                                    ablegen: { verschiebe($0, vor: k) }))
                         .contextMenu {
                             if !bearbeiten {
-                                Button("Bearbeiten", systemImage: "square.grid.2x2") { withAnimation { bearbeiten = true } }
+                                Button("Bearbeiten", systemImage: "wrench.and.screwdriver") { withAnimation { bearbeiten = true } }
                                 Button("Ausblenden", systemImage: "eye.slash") { ausblenden(k) }
                             }
                         }
@@ -472,7 +472,7 @@ struct HeuteView: View {
                 HStack(spacing: 10) {
                     jetztAktion("Stundenplan", "calendar", .unterricht)
                     tagKnopf
-                    jetztAktion("Tafel", "rectangle.and.pencil.and.ellipsis", .tafel)
+                    jetztAktion("Tafel", "rectangle.inset.filled.and.person.filled", .tafel)
                 }
                 .padding(.top, 14)
             }
@@ -509,7 +509,7 @@ struct HeuteView: View {
         }
         .jetztKartenRahmen()
     }
-    private var tafelKnopf: some View { jetztAktion("Tafel", "rectangle.and.pencil.and.ellipsis", .tafel) }
+    private var tafelKnopf: some View { jetztAktion("Tafel", "rectangle.inset.filled.and.person.filled", .tafel) }
     private func neueHAKnopf(_ s: Unterricht, am tag: Date) -> some View {
         jetztKnopf("Neue Hausaufgabe", "plus.circle") { neueHausaufgabe(s, am: tag) }
     }
@@ -709,7 +709,7 @@ struct HeuteView: View {
     private func todoKarte(_ g: KachelGroesse) -> some View {
         let offen = store.doc.aufgaben.aktiv.filter { !$0.erledigt || geradeErledigt.contains($0.id) }
         // Klein: Eingabefeld oben, damit es ohne Scrollen erreichbar ist; weitere To-dos scrollen.
-        return Karte(titel: offen.isEmpty ? "To-dos" : "To-dos (\(offen.count))", symbol: "checklist") {
+        return Karte(titel: offen.isEmpty ? "To-dos" : "To-dos (\(offen.count))", symbol: "checkmark.square") {
             if g == .klein { neuesTodoFeld }
             ForEach(offen) { a in
                 HStack {
