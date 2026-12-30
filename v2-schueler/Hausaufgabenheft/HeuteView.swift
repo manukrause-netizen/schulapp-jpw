@@ -287,20 +287,7 @@ struct Kachel<Inhalt: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                Image(systemName: symbol)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Palette.symbolWeiss)
-                    .frame(width: 28, height: 28)
-                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(farbe)
-                        .environment(\.colorScheme, .light))
-                Text(HeftStil.aktuell.titelGross ? titel.uppercased() : titel).font(HeftStil.aktuell.kachelTitel)
-                    .lineLimit(1).minimumScaleFactor(0.7)   // schmale Kachel: kleiner statt mitten im Wort umbrechen
-                Spacer(minLength: 0)
-                if ziel != nil {
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                }
-            }
+            KachelKopf(titel: titel, symbol: symbol, farbe: farbe, pfeilZeigen: ziel != nil)
             inhalt
         }
         .padding(20)
@@ -310,6 +297,47 @@ struct Kachel<Inhalt: View>: View {
         .onTapGesture { if let ziel { oeffnen(ziel) } }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(ziel != nil ? .isButton : [])
+    }
+}
+
+/// Kopf einer Kachel: farbiges Symbol, Titel, bei Bedarf Pfeil.
+struct KachelKopf: View {
+    let titel: String
+    let symbol: String
+    let farbe: Color
+    var pfeilZeigen = false
+
+    private var zeichen: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(Palette.symbolWeiss)
+            .frame(width: 28, height: 28)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(farbe)
+                .environment(\.colorScheme, .light))
+    }
+    private var titelText: some View {
+        Text(HeftStil.aktuell.titelGross ? titel.uppercased() : titel).font(HeftStil.aktuell.kachelTitel).lineLimit(1)
+    }
+    @ViewBuilder private var pfeil: some View {
+        if pfeilZeigen {
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+    }
+
+    var body: some View {
+        // Schmale Kachel (iPad im Hochformat): Titel unter das Symbol, statt ihn zu kürzen.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                zeichen
+                titelText
+                Spacer(minLength: 0)
+                pfeil
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack { zeichen; Spacer(minLength: 0); pfeil }
+                titelText.minimumScaleFactor(0.6)
+            }
+        }
     }
 }
 
