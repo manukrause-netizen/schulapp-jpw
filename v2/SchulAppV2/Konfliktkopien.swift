@@ -10,7 +10,7 @@ struct Konfliktkopie: Identifiable, Equatable {
         case fragen
         /// Anderes Passwort, neuere App-Version oder beschädigt.
         case unlesbar
-        /// Zusammengeführt und dann „Rückgängig“ getippt: nicht übernommen, also auch nicht erledigt.
+        /// Nach dem Zusammenführen wurde „Rückgängig“ getippt: nicht sicher übernommen, also auch nicht erledigt.
         case zurueckgenommen
 
         var text: String {
@@ -20,7 +20,7 @@ struct Konfliktkopie: Identifiable, Equatable {
             case .nichtsNeues: return "Nichts Neues enthalten"
             case .fragen: return "Enthält Klassen, die du hier nicht hast"
             case .unlesbar: return "Lässt sich nicht lesen (anderes Sync-Passwort, neuere App oder beschädigt)"
-            case .zurueckgenommen: return "Rückgängig gemacht, nicht übernommen"
+            case .zurueckgenommen: return "Nach „Rückgängig“ nicht sicher übernommen, Datei bleibt liegen"
             }
         }
         var erledigt: Bool { self == .zusammengefuehrt || self == .nichtsNeues }

@@ -821,16 +821,20 @@ struct SyncDocument: Codable, Equatable {
         m.klassenStunden = mergeRecords(a.klassenStunden, b.klassenStunden)
         m.sitzplaene = mergeRecords(a.sitzplaene, b.sitzplaene)
         m.papierkorb = mergeRecords(a.papierkorb, b.papierkorb)
-        m.einstellungen = b.einstellungen.geaendert > a.einstellungen.geaendert ? b.einstellungen : a.einstellungen
+        m.einstellungen = neuer(b.einstellungen.geaendert, a.einstellungen.geaendert) ? b.einstellungen : a.einstellungen
         return m
     }
+
+    /// Zeitpunkte verlieren beim Speichern als Zahl etwas Genauigkeit. Ohne Spielraum wirkte derselbe Eintrag im
+    /// Speicher oft neuer als in der Datei, und die App schrieb bei jedem Abgleich unnötig.
+    static func neuer(_ a: Date, _ b: Date) -> Bool { a.timeIntervalSince(b) > 0.00001 }
 
     static func mergeRecords<T: SyncRecord>(_ a: [T], _ b: [T]) -> [T] {
         var byID: [UUID: T] = [:]
         var order: [UUID] = []
         for r in a + b {
             if let e = byID[r.id] {
-                if r.geaendert > e.geaendert { byID[r.id] = r }
+                if neuer(r.geaendert, e.geaendert) { byID[r.id] = r }
             } else {
                 byID[r.id] = r
                 order.append(r.id)
