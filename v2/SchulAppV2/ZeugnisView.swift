@@ -41,7 +41,7 @@ struct ZeugnisErstellungView: View {
                                 ZeugnisFormular(klasse: k, schueler: s, art: a)
                                     .id(s.id.uuidString + a.rawValue + k.id.uuidString)
                             } else {
-                                ContentUnavailableView("Schüler wählen", systemImage: "doc.text",
+                                ContentUnavailableView("Schüler wählen", systemImage: "scroll",
                                                        description: Text("Wähle links eine Schülerin oder einen Schüler."))
                             }
                         }

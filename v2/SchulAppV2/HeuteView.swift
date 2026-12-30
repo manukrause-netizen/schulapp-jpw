@@ -211,7 +211,7 @@ struct HeuteView: View {
                                                    ablegen: { verschiebe($0, vor: k) }))
                         .contextMenu {
                             if !bearbeiten {
-                                Button("Bearbeiten", systemImage: "wrench.and.screwdriver") { withAnimation { bearbeiten = true } }
+                                Button("Bearbeiten", systemImage: "square.grid.2x2") { withAnimation { bearbeiten = true } }
                                 Button("Ausblenden", systemImage: "eye.slash") { ausblenden(k) }
                             }
                         }
