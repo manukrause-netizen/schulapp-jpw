@@ -443,12 +443,24 @@ final class SyncStore: ObservableObject {
         if stand != doc {
             // Ohne Sicherung nichts zusammenführen; beim nächsten Abgleich wird es erneut versucht.
             guard sicherungAnlegen() else { return }
-            aendern("Konfliktkopie zusammengeführt") { $0 = stand }
-            zeigeHinweis("Konfliktkopie zusammengeführt", mitRueckgaengig: true)
+            aendern(Konfliktkopie.aktion) { $0 = stand }
+            zuletztZusammengefuehrt = Set(kopien.filter { $0.status == .zusammengefuehrt && gemerkt[$0.id] != .zusammengefuehrt }.map(\.id))
+            zeigeHinweis(Konfliktkopie.aktion, mitRueckgaengig: true)
         }
         if konfliktkopien != kopien { konfliktkopien = kopien }
         let neu = Dictionary(kopien.map { ($0.id, $0.status) }, uniquingKeysWith: { a, _ in a })
         if neu != gemerkt { Konfliktkopie.gemerkt = neu }
+    }
+
+    private var zuletztZusammengefuehrt: Set<String> = []
+
+    /// Nach „Rückgängig“ ist der Inhalt der Kopie nicht mehr übernommen: nicht als erledigt zum Löschen anbieten.
+    func konfliktkopienZurueckgenommen() {
+        for i in konfliktkopien.indices where zuletztZusammengefuehrt.contains(konfliktkopien[i].id) {
+            konfliktkopien[i].status = .zurueckgenommen
+        }
+        Konfliktkopie.gemerkt = Dictionary(konfliktkopien.map { ($0.id, $0.status) }, uniquingKeysWith: { a, _ in a })
+        zuletztZusammengefuehrt = []
     }
 
     func konfliktkopieErneut(_ k: Konfliktkopie) async {

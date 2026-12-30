@@ -10,6 +10,8 @@ struct Konfliktkopie: Identifiable, Equatable {
         case fragen
         /// Anderes Passwort, neuere App-Version oder beschädigt.
         case unlesbar
+        /// Zusammengeführt und dann „Rückgängig“ getippt: nicht übernommen, also auch nicht erledigt.
+        case zurueckgenommen
 
         var text: String {
             switch self {
@@ -18,6 +20,7 @@ struct Konfliktkopie: Identifiable, Equatable {
             case .nichtsNeues: return "Nichts Neues enthalten"
             case .fragen: return "Enthält Klassen, die du hier nicht hast"
             case .unlesbar: return "Lässt sich nicht lesen (anderes Sync-Passwort, neuere App oder beschädigt)"
+            case .zurueckgenommen: return "Rückgängig gemacht, nicht übernommen"
             }
         }
         var erledigt: Bool { self == .zusammengefuehrt || self == .nichtsNeues }
@@ -33,6 +36,8 @@ struct Konfliktkopie: Identifiable, Equatable {
 
     /// Ältere Kopien bleiben liegen: Löschvermerke werden nach 180 Tagen entfernt, danach käme Gelöschtes zurück.
     static let hoechstalter: TimeInterval = 150 * 24 * 3600
+
+    static let aktion = "Konfliktkopie zusammengeführt"
 
     static func istKopie(_ name: String, von datei: String) -> Bool {
         let n = name.precomposedStringWithCanonicalMapping.lowercased()
@@ -91,7 +96,7 @@ struct KonfliktkopienAbschnitt: View {
                         Spacer(minLength: 8)
                         if k.status.erledigt {
                             Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.salbei).accessibilityHidden(true)
-                        } else {
+                        } else if k.status != .zurueckgenommen {
                             Button(k.status == .fragen ? "Trotzdem zusammenführen" : "Erneut versuchen") {
                                 Task { await store.konfliktkopieErneut(k) }
                             }

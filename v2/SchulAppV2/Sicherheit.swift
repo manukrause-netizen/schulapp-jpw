@@ -267,6 +267,7 @@ extension SyncStore {
             d = r.doc
             rest = r.uebersprungen
         }
+        if a.name == Konfliktkopie.aktion { konfliktkopienZurueckgenommen() }
         zeigeHinweis(rest == 0 ? "Rückgängig: \(a.name)" : "Teilweise rückgängig, \(rest) inzwischen geändert")
     }
 }
