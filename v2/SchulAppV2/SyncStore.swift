@@ -31,6 +31,7 @@ final class SyncStore: ObservableObject {
     @Published private(set) var letzterSync: Date?
     @Published private(set) var syncFehler: String?
     @Published private(set) var ordnerName: String?
+    @Published private(set) var konfliktkopien: [Konfliktkopie] = []
 
     nonisolated static let dateiname = "SchulApp.sync"
 
@@ -398,6 +399,7 @@ final class SyncStore: ObservableObject {
             syncFehler = nil
             lokalSpeichern()
             if doc != zusammen { aendern(rueckgaengig: false, papierkorb: false) { _ in } }
+            await konfliktkopienPruefen()
         } catch let e as SyncCrypto.Failure {
             syncFehler = e.localizedDescription
         } catch let e as CocoaError where e.code == .fileWriteFileExists {
@@ -405,6 +407,77 @@ final class SyncStore: ObservableObject {
         } catch {
             syncFehler = "Abgleich mit dem ByCS-Drive fehlgeschlagen: \(error.localizedDescription)"
         }
+    }
+
+    // MARK: Konfliktkopien
+
+    /// Sucht Konfliktkopien neben der Sync-Datei und führt neue mit dem jetzigen Stand zusammen.
+    /// Nur wo der Ordner auf dem Gerät liegt (Mac); das iPad bekommt das Ergebnis über den Abgleich.
+    private func konfliktkopienPruefen(erzwingen: Konfliktkopie? = nil) async {
+        guard let ordner, !Self.istServer(ordner), !doc.klassen.aktiv.isEmpty else { return }
+        let gemerkt = Konfliktkopie.gemerkt, pw = passwort, k = key
+        let gelesen = await Task.detached { () -> [(kopie: Konfliktkopie, inhalt: SyncDocument?)] in
+            let ok = ordner.startAccessingSecurityScopedResource()
+            defer { if ok { ordner.stopAccessingSecurityScopedResource() } }
+            return Konfliktkopie.suchen(neben: Self.syncDatei(ordner)).map { fund in
+                var f = fund
+                if f.id != erzwingen?.id, let s = gemerkt[f.id] { f.status = s; return (f, nil) }
+                guard let daten = try? Self.lesen(f.url),
+                      let r = try? SyncCrypto.decrypt(daten, password: pw, known: k),
+                      let d = try? SyncDocument.decoder().decode(SyncDocument.self, from: r.plain),
+                      d.format == SyncDocument.currentFormat, d.version <= SyncDocument.aktuelleVersion else {
+                    f.status = .unlesbar
+                    return (f, nil)
+                }
+                return (f, d)
+            }
+        }.value
+
+        // Ab hier ohne Unterbrechung, damit zwischendurch nichts geändert werden kann.
+        var stand = doc, kopien: [Konfliktkopie] = []
+        for g in gelesen {
+            var f = g.kopie
+            if let d = g.inhalt { (stand, f.status) = Konfliktkopie.einordnen(d, in: stand, erzwingen: f.id == erzwingen?.id) }
+            kopien.append(f)
+        }
+        if stand != doc {
+            // Ohne Sicherung nichts zusammenführen; beim nächsten Abgleich wird es erneut versucht.
+            guard sicherungAnlegen() else { return }
+            aendern("Konfliktkopie zusammengeführt") { $0 = stand }
+            zeigeHinweis("Konfliktkopie zusammengeführt", mitRueckgaengig: true)
+        }
+        if konfliktkopien != kopien { konfliktkopien = kopien }
+        let neu = Dictionary(kopien.map { ($0.id, $0.status) }, uniquingKeysWith: { a, _ in a })
+        if neu != gemerkt { Konfliktkopie.gemerkt = neu }
+    }
+
+    func konfliktkopieErneut(_ k: Konfliktkopie) async {
+        guard !syncLaeuft else { return }
+        syncLaeuft = true
+        await konfliktkopienPruefen(erzwingen: k)
+        syncLaeuft = false
+    }
+
+    /// Löscht nur Kopien, deren Inhalt schon übernommen ist und die sich seitdem nicht geändert haben.
+    func konfliktkopienLoeschen() async {
+        guard let ordner, !syncLaeuft, syncFehler == nil else { return }
+        let erledigt = Set(konfliktkopien.filter(\.status.erledigt).map(\.id))
+        let weg = await Task.detached { () -> Set<String> in
+            let ok = ordner.startAccessingSecurityScopedResource()
+            defer { if ok { ordner.stopAccessingSecurityScopedResource() } }
+            var weg: Set<String> = []
+            for f in Konfliktkopie.suchen(neben: Self.syncDatei(ordner)) where erledigt.contains(f.id) {
+                #if os(macOS)
+                // Am Mac in den Papierkorb, dort lassen sie sich notfalls zurückholen.
+                if (try? FileManager.default.trashItem(at: f.url, resultingItemURL: nil)) != nil { weg.insert(f.id) }
+                #else
+                if (try? FileManager.default.removeItem(at: f.url)) != nil { weg.insert(f.id) }
+                #endif
+            }
+            return weg
+        }.value
+        konfliktkopien.removeAll { weg.contains($0.id) }
+        if weg.count < erledigt.count { zeigeHinweis("Einige Kopien ließen sich nicht löschen") }
     }
 
     /// Entschlüsselt den Stand vom Server bzw. aus der Datei, führt ihn mit dem lokalen zusammen und

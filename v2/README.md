@@ -34,6 +34,7 @@ Datenmodell: `Model.swift` (`SyncDocument`, `Klasse`, `Hausaufgabe`, `Probe`). N
 - **Noten:** Zelle antippen, dann Ziffer um Ziffer (auch mit Tastatur, 0 = keine Note). Notensystem 1 bis 6.
 - **Überblick, Sitzplan, Mitarbeit** (`Klassenraum.swift`) im Ort Klassen, Gesprächsblatt für Eltern in der Schülerakte.
 - **Rückgängig, Papierkorb, Sicherungen** (`Sicherheit.swift`): Rückgängig für die letzten 20 Aktionen seit dem Start, Papierkorb 7 Tage, verschlüsselte Sicherungen auf dem Gerät für 14 Tage (Einstellungen → Sicherungen und Papierkorb).
+- **Konfliktkopien** (`Konfliktkopien.swift`): Liegt am Mac eine „conflicted copy“ neben der Sync-Datei, führt die App sie beim Abgleich von selbst zusammen (neuere Fassung je Eintrag, vorher Sicherung, rückgängig machbar). Kopien mit unbekannten Klassen nur auf Nachfrage. Gelöscht werden die Dateien nur von Hand.
 - **Versionsprüfung:** `SyncDocument.aktuelleVersion` (jetzt 2). Ist die Sync-Datei neuer als die App, wird sie weder gelesen noch überschrieben. Bei neuen Feldern, die eine ältere App verlieren würde, die Zahl erhöhen. Apps vor Version 2 des Formats prüfen das noch nicht: alle Geräte zusammen aktualisieren.
 
 ## Klassenstundenplan (Modul Unterricht)

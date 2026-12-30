@@ -378,6 +378,8 @@ struct SicherungenView: View {
                 Text("Gelöschtes liegt hier \(PapierkorbEintrag.tage) Tage, verschlüsselt wie alle Daten. Danach wird es geleert.")
             }
 
+            KonfliktkopienAbschnitt()
+
             Section {
                 Button("Jetzt sichern", systemImage: "externaldrive.badge.plus") {
                     store.sicherungAnlegen()
