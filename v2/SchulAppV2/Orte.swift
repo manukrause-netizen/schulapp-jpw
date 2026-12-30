@@ -194,7 +194,7 @@ struct OrtKopf: View {
                     let an = k.id == klasse?.id
                     Button { OrtKlasse.setzen(k.id) } label: {
                         Text(k.name)
-                            .font(.headline.monospaced())
+                            .font(.subheadline.weight(an ? .semibold : .regular))   // gleiche Schrift wie die Reiter
                             .frame(minWidth: 44, minHeight: 36)
                             .padding(.horizontal, 6)
                             .foregroundStyle(an ? Color.white : Color.primary)

@@ -126,7 +126,7 @@ struct SchuelerBearbeiten: View {
 /// Modul Schüler: alle Schülerinnen und Schüler einer Klasse als kleine Kacheln.
 struct SchuelerModulView: View {
     enum Teil: String, CaseIterable, Identifiable {
-        case liste = "Schüler", beobachtungen = "Unterrichtsbeobachtungen", gespraeche = "Gesprächsnotizen", hausaufgaben = "Vergessene Hausaufgaben"
+        case liste = "Allgemein", beobachtungen = "Unterrichtsbeobachtungen", gespraeche = "Gesprächsnotizen", hausaufgaben = "Vergessene Hausaufgaben"
         var id: String { rawValue }
         var symbol: String {
             switch self {
