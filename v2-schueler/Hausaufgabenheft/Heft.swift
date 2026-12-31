@@ -40,6 +40,11 @@ struct HeftDaten: Codable, Equatable {
     var eigeneHA: [EigeneHausaufgabe] = []
     var eigeneProben: [EigeneProbe] = []
     var todos: [ToDo] = []
+    /// Proben-ID → Lernschritte.
+    var lernplaene: [String: [LernSchritt]] = [:]
+    var tasche = TaschenStand()
+    /// Dinge, die jeden Tag in die Tasche gehören.
+    var taschenDinge = ["Mäppchen", "Hausaufgaben", "Trinkflasche"]
 
     init() {}
     init(from d: Decoder) throws {
@@ -51,6 +56,9 @@ struct HeftDaten: Codable, Equatable {
         eigeneHA = (try? c.decodeIfPresent([EigeneHausaufgabe].self, forKey: .eigeneHA)) ?? []
         eigeneProben = (try? c.decodeIfPresent([EigeneProbe].self, forKey: .eigeneProben)) ?? []
         todos = (try? c.decodeIfPresent([ToDo].self, forKey: .todos)) ?? []
+        lernplaene = (try? c.decodeIfPresent([String: [LernSchritt]].self, forKey: .lernplaene)) ?? [:]
+        tasche = (try? c.decodeIfPresent(TaschenStand.self, forKey: .tasche)) ?? TaschenStand()
+        taschenDinge = (try? c.decodeIfPresent([String].self, forKey: .taschenDinge)) ?? HeftDaten().taschenDinge
     }
 }
 
@@ -204,6 +212,9 @@ final class Heft: ObservableObject {
         d.eigeneProben.removeAll { $0.datum < grenze }
         d.todos.removeAll { $0.erledigt && ($0.datum ?? $0.erstellt) < grenze }
         daten = d
+        // Lernpläne vergangener oder gestrichener Proben fallen weg.
+        let probenIDs = Set(proben.filter { $0.datum >= grenze }.map(\.id))
+        if !feeds.isEmpty { daten.lernplaene = daten.lernplaene.filter { probenIDs.contains($0.key) } }
     }
 
     /// Neue Hausaufgaben seit dem letzten Abruf (für den Hinweis „2 neue Hausaufgaben“).

@@ -155,17 +155,7 @@ struct ZitatKachel: View {
         TimelineView(.everyMinute) { kontext in
             let z = Zitate.spruch(art: art, am: kontext.date)
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
-                    Image(systemName: art.symbol)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Palette.symbolWeiss)
-                        .frame(width: 28, height: 28)
-                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Palette.altrosa)
-                            .environment(\.colorScheme, .light))
-                    Text(HeftStil.aktuell.titelGross ? art.titel.uppercased() : art.titel).font(HeftStil.aktuell.kachelTitel)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                }
+                KachelKopf(titel: art.titel, symbol: art.symbol, farbe: Palette.altrosa)
                 VStack(alignment: .leading, spacing: 8) {
                     Text(art == .sport ? "„\(z.text)“" : z.text)
                         .font(.body.weight(.semibold))

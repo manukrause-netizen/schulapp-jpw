@@ -6,6 +6,7 @@ struct HeuteView: View {
     @Environment(\.oeffnen) private var oeffnen
     @Environment(\.horizontalSizeClass) private var breite
     @State private var neueHA: EigeneHausaufgabe?
+    @State private var loslegen = false
 
     private var heute: Date { Tag.start(Date()) }
     /// Nächster Schultag (heute Nachmittag zählt schon „morgen“).
@@ -37,6 +38,7 @@ struct HeuteView: View {
                                 if heft.stundenplan != nil { StundenplanKachel() }
                             }
                             VStack(spacing: 18) {
+                                taschenKarte
                                 HStack(alignment: .top, spacing: 18) { probeKarte; todoKarte }
                                 HStack(alignment: .top, spacing: 18) { ferienKarte; ZitatKachel() }
                             }
@@ -44,6 +46,7 @@ struct HeuteView: View {
                         .frame(maxHeight: .infinity)
                     } else {
                         hausaufgabenKarte
+                        taschenKarte
                         if heft.stundenplan != nil { StundenplanKachel() }
                         HStack(alignment: .top, spacing: 14) { probeKarte; todoKarte }
                         HStack(alignment: .top, spacing: 14) { ferienKarte; ZitatKachel() }
@@ -58,6 +61,7 @@ struct HeuteView: View {
         .refreshable { await abrufen() }
         .navigationTitle("Übersicht")
         .toolbar(.hidden, for: .navigationBar)
+        .fullScreenCover(isPresented: $loslegen) { LoslegenView() }
         .sheet(item: $neueHA) { h in EigeneHABearbeiten(ha: h, istNeu: true) }
     }
 
@@ -66,7 +70,7 @@ struct HeuteView: View {
         // Klare Ordnung wie in Apples Apps: Symbol oben, darunter großer Titel und eine graue Zeile.
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 14) {
-                AppSymbol(groesse: 44)
+                if breite != .regular { AppSymbol(groesse: 44) }   // iPad: steht schon in der Leiste
                 kopfText
             }
             Spacer(minLength: 8)
@@ -145,13 +149,30 @@ struct HeuteView: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-            HStack {
-                Button { neueHA = EigeneHausaufgabe(fach: "Deutsch", text: "", faellig: naechsterSchultag) } label: {
-                    Label("Eigene Hausaufgabe", systemImage: "plus").font(.callout.weight(.semibold))
+            HStack(spacing: 10) {
+                if !heft.offeneHA.isEmpty {
+                    Button { loslegen = true } label: {
+                        Label("Loslegen", systemImage: "play.fill").font(.callout.weight(.semibold))
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
                 }
-                .buttonStyle(.borderedProminent)
+                Button { neueHA = EigeneHausaufgabe(fach: "Deutsch", text: "", faellig: naechsterSchultag) } label: {
+                    ViewThatFits(in: .horizontal) {
+                        Label("Eigene Hausaufgabe", systemImage: "plus.circle")
+                        Label("Eigene", systemImage: "plus.circle")
+                    }
+                    .font(.callout.weight(.semibold)).lineLimit(1)
+                }
+                .accessibilityLabel("Eigene Hausaufgabe")
+                .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
-                Spacer()
+                Spacer(minLength: 0)
+            }
+            if let d = heft.daten.letzterAbruf {
+                // So sieht man ohne Internet, wie alt die Liste ist.
+                Text("Zuletzt geladen: \(Tag.relativ(d)), \(d.formatted(date: .omitted, time: .shortened)) Uhr")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -176,9 +197,30 @@ struct HeuteView: View {
         }
     }
 
+    /// Tasche packen; darunter, was heute im Lernplan steht.
+    private var taschenKarte: some View {
+        let dinge = heft.packFaecher + heft.daten.taschenDinge
+        let drin = dinge.filter(heft.istGepackt).count
+        let lernen = heft.lernenHeute
+        return Kachel(titel: "Tasche für \(Tag.relativ(heft.packTag))", symbol: "backpack.fill", farbe: Palette.petrol, ziel: .tasche) {
+            Text(dinge.isEmpty || drin < dinge.count ? "\(drin) von \(dinge.count) eingepackt" : "Alles eingepackt")
+                .font(.headline)
+            if !heft.packFaecher.isEmpty {
+                Text(heft.packFaecher.joined(separator: ", ")).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+            }
+            ForEach(lernen.prefix(3), id: \.schritt.id) { l in
+                HStack(spacing: 8) {
+                    Haken(an: false) { withAnimation { heft.lernschrittUmschalten(l.schritt, l.probe) } }
+                    Text("\(Faecher.kurz(l.probe.fach)): \(l.schritt.text)").lineLimit(2)
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+    }
+
     private var todoKarte: some View {
         let offen = heft.offeneToDos
-        return Kachel(titel: "To-do", symbol: "checklist", farbe: Palette.salbei, ziel: .todo) {
+        return Kachel(titel: "To-do", symbol: "checkmark.square", farbe: Palette.salbei, ziel: .todo) {
             GrosseZahl(wert: "\(offen.count)", einheit: "offen")
             if offen.isEmpty {
                 Text("Alles erledigt 🎉").foregroundStyle(.secondary)
@@ -245,20 +287,7 @@ struct Kachel<Inhalt: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                Image(systemName: symbol)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Palette.symbolWeiss)
-                    .frame(width: 28, height: 28)
-                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(farbe)
-                        .environment(\.colorScheme, .light))
-                Text(HeftStil.aktuell.titelGross ? titel.uppercased() : titel).font(HeftStil.aktuell.kachelTitel)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                if ziel != nil {
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                }
-            }
+            KachelKopf(titel: titel, symbol: symbol, farbe: farbe, pfeilZeigen: ziel != nil)
             inhalt
         }
         .padding(20)
@@ -268,6 +297,47 @@ struct Kachel<Inhalt: View>: View {
         .onTapGesture { if let ziel { oeffnen(ziel) } }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(ziel != nil ? .isButton : [])
+    }
+}
+
+/// Kopf einer Kachel: farbiges Symbol, Titel, bei Bedarf Pfeil.
+struct KachelKopf: View {
+    let titel: String
+    let symbol: String
+    let farbe: Color
+    var pfeilZeigen = false
+
+    private var zeichen: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(Palette.symbolWeiss)
+            .frame(width: 28, height: 28)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(farbe)
+                .environment(\.colorScheme, .light))
+    }
+    private var titelText: some View {
+        Text(HeftStil.aktuell.titelGross ? titel.uppercased() : titel).font(HeftStil.aktuell.kachelTitel).lineLimit(1)
+    }
+    @ViewBuilder private var pfeil: some View {
+        if pfeilZeigen {
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+    }
+
+    var body: some View {
+        // Schmale Kachel (iPad im Hochformat): Titel unter das Symbol, statt ihn zu kürzen.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                zeichen
+                titelText
+                Spacer(minLength: 0)
+                pfeil
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack { zeichen; Spacer(minLength: 0); pfeil }
+                titelText.minimumScaleFactor(0.6)
+            }
+        }
     }
 }
 

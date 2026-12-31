@@ -217,7 +217,7 @@ struct UnterrichtView: View {
             Button {
                 blatt = .taetigkeit(Taetigkeit(datum: Tag.start(tag), art: .elterngespraech), neu: true)
             } label: {
-                Label("Eintragen", systemImage: "plus").font(.caption).frame(maxWidth: .infinity, minHeight: 28)
+                Label("Eintragen", systemImage: "plus.circle").font(.caption).frame(maxWidth: .infinity, minHeight: 28)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

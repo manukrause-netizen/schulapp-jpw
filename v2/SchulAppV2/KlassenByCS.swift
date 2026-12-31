@@ -112,9 +112,9 @@ final class KlassenByCS: ObservableObject {
         if KlassenOrdner.shared.spaces[name] == nil { _ = try await DriveAPI.spaceAnlegen(KlassenOrdner.spaceName(name)) }
         var n = k
         n.klassenleitung = true
-        store.speichere(n, in: \.klassen)
+        store.speichere(n, in: \.klassen, rueckgaengig: false)
         if store.doc.einstellungen.schuelerApp == nil {
-            store.aendern { d in d.einstellungen.schuelerApp = .neu(); d.einstellungen.geaendert = Date() }
+            store.aendern(rueckgaengig: false, papierkorb: false) { d in d.einstellungen.schuelerApp = .neu(); d.einstellungen.geaendert = Date() }
         }
         try await spacesLaden()
         try await klasseSchreiben(n)
@@ -148,7 +148,7 @@ final class KlassenByCS: ObservableObject {
         l.removeAll { $0.id == p.id }
         l.append(KlassenLehrkraft(id: p.id, name: p.name, faecher: faecher))
         n.lehrkraefte = l.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        store.speichere(n, in: \.klassen)
+        store.speichere(n, in: \.klassen, rueckgaengig: false)
         try await klasseSchreiben(n)
     }
 
@@ -156,7 +156,7 @@ final class KlassenByCS: ObservableObject {
     func faecherAendern(_ lk: KlassenLehrkraft, in k: Klasse, store: SyncStore) async {
         var n = k
         n.lehrkraefte = (n.lehrkraefte ?? []).map { $0.id == lk.id ? lk : $0 }
-        store.speichere(n, in: \.klassen)
+        store.speichere(n, in: \.klassen, rueckgaengig: false)
         try? await klasseSchreiben(n)
     }
 
@@ -239,7 +239,7 @@ final class KlassenByCS: ObservableObject {
             }
         }
         k.schueler = liste
-        if neu || k != vorhanden { store.speichere(k, in: \.klassen) }
+        if neu || k != vorhanden { store.speichere(k, in: \.klassen, rueckgaengig: false) }
         return neu
     }
 
@@ -352,7 +352,7 @@ final class KlassenByCS: ObservableObject {
             return kinder.first { $0.name == n }?.id
         }
         var aenderung = false
-        store.aendern { d in
+        store.aendern(rueckgaengig: false, papierkorb: false) { d in
             // Alte Fassung dieser Lehrkraft und dieses Fachs entfernen, dann neue eintragen.
             let neueNW = Set(l.nachweise.map(\.id)), neueN = Set(l.noten.map(\.id))
             for i in d.nachweise.indices where d.nachweise[i].klasse == k.id && d.nachweise[i].fach == l.fach

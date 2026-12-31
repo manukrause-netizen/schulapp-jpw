@@ -248,7 +248,7 @@ struct StundenzeitenView: View {
                                 .accessibilityLabel("Pause entfernen")
                         }
                     }
-                    Button("Pause hinzufügen", systemImage: "plus") {
+                    Button("Pause hinzufügen", systemImage: "plus.circle") {
                         pausen.append(Pause(name: "Pause", beginn: 10 * 60, ende: 10 * 60 + 15))
                     }
                 } header: {
@@ -257,7 +257,7 @@ struct StundenzeitenView: View {
                     Text("Ändert sich der Beginn, ändert sich das Ende mit (gleiche Länge). Stunden und Pausen gelten auf allen deinen Geräten.")
                 }
                 Section {
-                    Button("Stunde hinzufügen", systemImage: "plus") {
+                    Button("Stunde hinzufügen", systemImage: "plus.circle") {
                         let letzte = zeiten.last ?? StundenZeit(beginn: 7 * 60 + 15, ende: 8 * 60)
                         zeiten.append(StundenZeit(beginn: letzte.ende, ende: letzte.ende + 45))
                     }

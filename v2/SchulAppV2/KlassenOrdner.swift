@@ -288,7 +288,7 @@ struct SchuelerAppEinstellungenView: View {
     }
 
     private func aendern(_ f: (inout SchuelerAppEinstellungen) -> Void) {
-        store.aendern { d in
+        store.aendern(rueckgaengig: false, papierkorb: false) { d in
             var s = d.einstellungen.schuelerApp ?? .neu()
             f(&s)
             d.einstellungen.schuelerApp = s
@@ -438,7 +438,7 @@ struct KlassenOrdnerEinrichten: View {
             protokoll.append("Space „\(spaceName)“ angelegt.")
             // Die eigene Datei gleich hineinschreiben, damit die Schüler-App etwas findet.
             if store.doc.einstellungen.schuelerApp == nil {
-                store.aendern { d in d.einstellungen.schuelerApp = .neu(); d.einstellungen.geaendert = Date() }
+                store.aendern(rueckgaengig: false, papierkorb: false) { d in d.einstellungen.schuelerApp = .neu(); d.einstellungen.geaendert = Date() }
             }
         } catch { protokoll.append(error.localizedDescription) }
         laeuft = false

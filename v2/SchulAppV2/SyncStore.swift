@@ -31,6 +31,7 @@ final class SyncStore: ObservableObject {
     @Published private(set) var letzterSync: Date?
     @Published private(set) var syncFehler: String?
     @Published private(set) var ordnerName: String?
+    @Published private(set) var konfliktkopien: [Konfliktkopie] = []
 
     nonisolated static let dateiname = "SchulApp.sync"
 
@@ -87,6 +88,8 @@ final class SyncStore: ObservableObject {
         ordnerName = url.lastPathComponent
         await lokalLaden()
         zustand = .bereit
+        // Vor dem ersten Abgleich sichern: Beim Umstieg auf eine neue Version ist das der alte Stand.
+        sicherungWennNoetig()
         await sync()
         alteLoeschvermerkeLeeren()
     }
@@ -95,7 +98,7 @@ final class SyncStore: ObservableObject {
     private func alteLoeschvermerkeLeeren() {
         let merker = "v2.loeschvermerkeGeleert"
         guard !UserDefaults.standard.bool(forKey: merker), syncFehler == nil else { return }
-        aendern { $0.loeschvermerkeLeeren(vorher: nil, versatz: 1) }
+        aendern(rueckgaengig: false, papierkorb: false) { $0.loeschvermerkeLeeren(vorher: nil, versatz: 1) }
         UserDefaults.standard.set(true, forKey: merker)
     }
 
@@ -222,6 +225,7 @@ final class SyncStore: ObservableObject {
         key = neuerKey
         passwortMerken(pw)
         lokalSpeichern()
+        await sicherungenUmschluesseln(altesPasswort: alt, neuerKey: neuerKey)
         letzterSync = Date()
     }
 
@@ -234,13 +238,18 @@ final class SyncStore: ObservableObject {
     // MARK: Ändern
 
     /// Ändert die Daten, speichert lokal und gleicht kurz danach mit dem ByCS-Drive ab.
-    func aendern(_ f: (inout SyncDocument) -> Void) {
+    /// `rueckgaengig: false` für alles, was die App von selbst tut (Abgleich, Aufräumen).
+    /// `papierkorb: false`, wenn Gelöschtes nicht aufgehoben werden soll.
+    func aendern(_ name: String? = nil, rueckgaengig: Bool = true, papierkorb: Bool = true, _ f: (inout SyncDocument) -> Void) {
         let vorher = doc
         var neu = doc
         f(&neu)
+        let u = Unterschied(vorher, neu)
+        neu.papierkorbPflegen(papierkorb ? u : nil)
         // Datenschutz: Gelöschtes nicht mit Inhalt als Löschvermerk aufheben.
         neu.loeschvermerkeLeeren(vorher: vorher)
         doc = neu
+        if rueckgaengig { merkeAktion(name, vorher: vorher, geloescht: papierkorb && u.geloeschtAnzahl > 0) }
         lokalSpeichern()
         geplant?.cancel()
         geplant = Task { [weak self] in
@@ -250,10 +259,95 @@ final class SyncStore: ObservableObject {
         }
     }
 
-    func speichere<T: SyncRecord>(_ r: T, in pfad: WritableKeyPath<SyncDocument, [T]>) {
+    // MARK: Rückgängig und Hinweise
+
+    struct Hinweis: Equatable {
+        let id = UUID()
+        let text: String
+        let mitRueckgaengig: Bool
+    }
+    @Published private(set) var aktionen: [RueckAktion] = []
+    @Published private(set) var hinweis: Hinweis?
+    var letzteAktion: RueckAktion? { aktionen.last }
+
+    private func merkeAktion(_ name: String?, vorher: SyncDocument, geloescht: Bool) {
+        let u = Unterschied(vorher, doc)
+        // Nur Einstellungen geändert oder nur die Tafel (hat ein eigenes „Rückgängig“).
+        guard !u.istLeer, u.listen != ["Tafelbild"] || geloescht else { return }
+        // Laufendes Tippen (z. B. Zeugnistext) zu einer Aktion zusammenfassen.
+        let text: Set<String> = ["Stundeneintrag", "Zeugnis"]
+        if let l = aktionen.last, l.listen == u.listen, u.listen.count == 1, text.contains(u.listen[0]),
+           Date().timeIntervalSince(l.zeit) < 60, l.neu.planungen.map(\.id) == u.neu.planungen.map(\.id),
+           l.neu.zeugnisse.map(\.id) == u.neu.zeugnisse.map(\.id) {
+            aktionen[aktionen.count - 1].neu = u.neu
+            return
+        }
+        aktionen.append(RueckAktion(name: name ?? u.aktion, zeit: Date(), alt: u.alt, neu: u.neu, geloescht: geloescht, listen: u.listen))
+        if aktionen.count > 20 { aktionen.removeFirst() }
+        if geloescht { zeigeHinweis(name ?? u.aktion, mitRueckgaengig: true) }
+    }
+
+    func letzteAktionEntnehmen() -> RueckAktion? { aktionen.popLast() }
+    func aktionenVergessen() { aktionen = [] }
+
+    func zeigeHinweis(_ text: String, mitRueckgaengig: Bool = false) {
+        let h = Hinweis(text: text, mitRueckgaengig: mitRueckgaengig)
+        withAnimation { hinweis = h }
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: mitRueckgaengig ? 6_000_000_000 : 2_500_000_000)
+            if self?.hinweis?.id == h.id { withAnimation { self?.hinweis = nil } }
+        }
+    }
+
+    // MARK: Sicherungen
+
+    /// Sichert den jetzigen Stand verschlüsselt auf diesem Gerät.
+    @discardableResult
+    func sicherungAnlegen() -> Bool {
+        if demo { return false }
+        guard let key, let plain = try? SyncDocument.encoder().encode(doc),
+              let enc = try? SyncCrypto.encrypt(plain, with: key) else { return false }
+        do { try SicherungsOrdner.schreiben(enc); return true } catch { return false }
+    }
+
+    /// Beim Start und beim Öffnen: eine Sicherung, wenn die letzte älter als vier Stunden ist.
+    func sicherungWennNoetig() {
+        guard zustand == .bereit, !doc.klassen.isEmpty else { return }
+        if let l = SicherungsOrdner.liste().first, Date().timeIntervalSince(l.zeit) < 4 * 3600 { return }
+        sicherungAnlegen()
+    }
+
+    func sicherungLesen(_ s: Sicherung) async throws -> SyncDocument {
+        let pw = passwort, k = key
+        return try await Task.detached {
+            let daten = try Data(contentsOf: s.url)
+            let r = try SyncCrypto.decrypt(daten, password: pw, known: k)
+            return try SyncDocument.decoder().decode(SyncDocument.self, from: r.plain)
+        }.value
+    }
+
+    /// Nach einem neuen Sync-Passwort die Sicherungen neu verschlüsseln, damit sie lesbar bleiben.
+    private func sicherungenUmschluesseln(altesPasswort: String, neuerKey: SyncCrypto.Key) async {
+        await Task.detached {
+            var bekannt: SyncCrypto.Key?
+            for s in SicherungsOrdner.liste() {
+                guard let daten = try? Data(contentsOf: s.url),
+                      let r = try? SyncCrypto.decrypt(daten, password: altesPasswort, known: bekannt),
+                      let neu = try? SyncCrypto.encrypt(r.plain, with: neuerKey) else { continue }
+                bekannt = r.key
+                #if os(iOS)
+                try? neu.write(to: s.url, options: [.atomic, .completeFileProtection])
+                #else
+                try? neu.write(to: s.url, options: .atomic)
+                #endif
+            }
+        }.value
+    }
+
+    func speichere<T: SyncRecord>(_ r: T, in pfad: WritableKeyPath<SyncDocument, [T]>, rueckgaengig: Bool = true) {
         var neu = r
         neu.geaendert = Date()
-        aendern { d in
+        aendern(rueckgaengig: rueckgaengig, papierkorb: rueckgaengig) { d in
             if let i = d[keyPath: pfad].firstIndex(where: { $0.id == neu.id }) { d[keyPath: pfad][i] = neu }
             else { d[keyPath: pfad].append(neu) }
         }
@@ -304,7 +398,8 @@ final class SyncStore: ObservableObject {
             letzterSync = Date()
             syncFehler = nil
             lokalSpeichern()
-            if doc != zusammen { aendern { _ in } }
+            if doc != zusammen { aendern(rueckgaengig: false, papierkorb: false) { _ in } }
+            await konfliktkopienPruefen()
         } catch let e as SyncCrypto.Failure {
             syncFehler = e.localizedDescription
         } catch let e as CocoaError where e.code == .fileWriteFileExists {
@@ -312,6 +407,86 @@ final class SyncStore: ObservableObject {
         } catch {
             syncFehler = "Abgleich mit dem ByCS-Drive fehlgeschlagen: \(error.localizedDescription)"
         }
+    }
+
+    // MARK: Konfliktkopien
+
+    /// Sucht Konfliktkopien neben der Sync-Datei und führt neue mit dem jetzigen Stand zusammen.
+    /// Nur wo der Ordner auf dem Gerät liegt (Mac); das iPad bekommt das Ergebnis über den Abgleich.
+    private func konfliktkopienPruefen(erzwingen: Konfliktkopie? = nil) async {
+        guard let ordner, !Self.istServer(ordner), !doc.klassen.aktiv.isEmpty else { return }
+        let gemerkt = Konfliktkopie.gemerkt, pw = passwort, k = key
+        let gelesen = await Task.detached { () -> [(kopie: Konfliktkopie, inhalt: SyncDocument?)] in
+            let ok = ordner.startAccessingSecurityScopedResource()
+            defer { if ok { ordner.stopAccessingSecurityScopedResource() } }
+            return Konfliktkopie.suchen(neben: Self.syncDatei(ordner)).map { fund in
+                var f = fund
+                if f.id != erzwingen?.id, let s = gemerkt[f.id] { f.status = s; return (f, nil) }
+                guard let daten = try? Self.lesen(f.url),
+                      let r = try? SyncCrypto.decrypt(daten, password: pw, known: k),
+                      let d = try? SyncDocument.decoder().decode(SyncDocument.self, from: r.plain),
+                      d.format == SyncDocument.currentFormat, d.version <= SyncDocument.aktuelleVersion else {
+                    f.status = .unlesbar
+                    return (f, nil)
+                }
+                return (f, d)
+            }
+        }.value
+
+        // Ab hier ohne Unterbrechung, damit zwischendurch nichts geändert werden kann.
+        var stand = doc, kopien: [Konfliktkopie] = []
+        for g in gelesen {
+            var f = g.kopie
+            if let d = g.inhalt { (stand, f.status) = Konfliktkopie.einordnen(d, in: stand, erzwingen: f.id == erzwingen?.id) }
+            kopien.append(f)
+        }
+        if stand != doc {
+            // Ohne Sicherung nichts zusammenführen; beim nächsten Abgleich wird es erneut versucht.
+            guard sicherungAnlegen() else { return }
+            aendern(Konfliktkopie.aktion) { $0 = stand }
+            zeigeHinweis(Konfliktkopie.aktion, mitRueckgaengig: true)
+        }
+        if konfliktkopien != kopien { konfliktkopien = kopien }
+        let neu = Dictionary(kopien.map { ($0.id, $0.status) }, uniquingKeysWith: { a, _ in a })
+        if neu != gemerkt { Konfliktkopie.gemerkt = neu }
+    }
+
+    /// Nach „Rückgängig“ ist nicht mehr sicher, was übernommen ist (auch „Nichts Neues“ galt nur mit der
+    /// zusammengeführten Kopie): keine der bisher erledigten Kopien mehr zum Löschen anbieten.
+    func konfliktkopienZurueckgenommen() {
+        for i in konfliktkopien.indices where konfliktkopien[i].status.erledigt {
+            konfliktkopien[i].status = .zurueckgenommen
+        }
+        Konfliktkopie.gemerkt = Dictionary(konfliktkopien.map { ($0.id, $0.status) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    func konfliktkopieErneut(_ k: Konfliktkopie) async {
+        guard !syncLaeuft else { return }
+        syncLaeuft = true
+        await konfliktkopienPruefen(erzwingen: k)
+        syncLaeuft = false
+    }
+
+    /// Löscht nur Kopien, deren Inhalt schon übernommen ist und die sich seitdem nicht geändert haben.
+    func konfliktkopienLoeschen() async {
+        guard let ordner, !syncLaeuft, syncFehler == nil else { return }
+        let erledigt = Set(konfliktkopien.filter(\.status.erledigt).map(\.id))
+        let weg = await Task.detached { () -> Set<String> in
+            let ok = ordner.startAccessingSecurityScopedResource()
+            defer { if ok { ordner.stopAccessingSecurityScopedResource() } }
+            var weg: Set<String> = []
+            for f in Konfliktkopie.suchen(neben: Self.syncDatei(ordner)) where erledigt.contains(f.id) {
+                #if os(macOS)
+                // Am Mac in den Papierkorb, dort lassen sie sich notfalls zurückholen.
+                if (try? FileManager.default.trashItem(at: f.url, resultingItemURL: nil)) != nil { weg.insert(f.id) }
+                #else
+                if (try? FileManager.default.removeItem(at: f.url)) != nil { weg.insert(f.id) }
+                #endif
+            }
+            return weg
+        }.value
+        konfliktkopien.removeAll { weg.contains($0.id) }
+        if weg.count < erledigt.count { zeigeHinweis("Einige Kopien ließen sich nicht löschen") }
     }
 
     /// Entschlüsselt den Stand vom Server bzw. aus der Datei, führt ihn mit dem lokalen zusammen und
@@ -325,6 +500,8 @@ final class SyncStore: ObservableObject {
             key = kk
             let d = try SyncDocument.decoder().decode(SyncDocument.self, from: plain)
             guard d.format == SyncDocument.currentFormat else { throw SyncCrypto.Failure.notASyncFile }
+            // Neuere App auf einem anderen Gerät: nicht zurückschreiben, sonst gingen deren neue Daten verloren.
+            guard d.version <= SyncDocument.aktuelleVersion else { throw SyncCrypto.Failure.unsupportedVersion }
             entfernt = d
         }
         let schluessel = try key ?? SyncCrypto.newKey(password: pw)

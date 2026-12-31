@@ -146,7 +146,7 @@ struct SchnelleBeobachtungKachel: View {
                 Text("Fach: \(fach)").font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Eintragen", systemImage: "plus") { eintragen(in: k) }
+            Button("Eintragen", systemImage: "plus.circle") { eintragen(in: k) }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .disabled(!bereit)
@@ -457,7 +457,7 @@ struct DirektlinksBearbeiten: View {
                     Text("Ziehen am Griff: Reihenfolge ändern. Wischen oder Rechtsklick: löschen. Gilt auf allen deinen Geräten.")
                 }
                 Section {
-                    Button("Link hinzufügen", systemImage: "plus") { links.append(Direktlink(name: "", url: "https://")) }
+                    Button("Link hinzufügen", systemImage: "plus.circle") { links.append(Direktlink(name: "", url: "https://")) }
                     Button("Voreinstellung wiederherstellen", systemImage: "arrow.counterclockwise") { links = Direktlink.standard }
                 }
             }

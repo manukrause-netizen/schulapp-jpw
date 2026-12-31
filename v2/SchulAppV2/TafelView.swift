@@ -182,6 +182,8 @@ struct TafelView: View {
     #endif
 
     private var filterKlasse: UUID? { UUID(uuidString: klasseFilter) }
+    /// Stunde, für die die Klasse zuletzt vorgewählt wurde. Wer danach selbst umstellt, behält seine Wahl.
+    @AppStorage("v2.tafelStunde") private var tafelStunde = ""
 
     private var sichtbar: [Tafelbild] {
         store.doc.tafeln.aktiv
@@ -197,7 +199,7 @@ struct TafelView: View {
         Group {
             if sichtbar.isEmpty {
                 ContentUnavailableView {
-                    Label("Noch kein Tafelbild", systemImage: "rectangle.and.pencil.and.ellipsis")
+                    Label("Noch kein Tafelbild", systemImage: "rectangle.inset.filled.and.person.filled")
                 } description: {
                     Text("Ein Tafelbild sammelt Bausteine wie Uhr, Timer, Aufgaben, Glücksrad oder Gruppen. Darauf kannst du auch zeichnen und es im Vollbild zeigen.")
                 } actions: {
@@ -227,6 +229,10 @@ struct TafelView: View {
         .toolbar { werkzeugleiste }
         .onAppear {
             s.store = store
+            if let u = store.laufendeStunde(), tafelStunde != u.id {
+                tafelStunde = u.id
+                if !u.alleKlassen.contains(where: { $0.uuidString == klasseFilter }) { klasseFilter = u.klasse.uuidString }
+            }
             s.laden(aktuellesBild)
         }
         .onChange(of: aktuellesBild?.id) { _, _ in s.laden(aktuellesBild) }

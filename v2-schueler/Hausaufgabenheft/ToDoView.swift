@@ -39,7 +39,7 @@ struct ToDoView: View {
             }
             if liste.isEmpty {
                 ContentUnavailableView(erledigteZeigen ? "Noch nichts erledigt" : "Nichts zu tun",
-                                       systemImage: "checklist",
+                                       systemImage: "checkmark.square",
                                        description: Text(erledigteZeigen ? "" : "Schreib oben auf, woran du denken willst, z. B. „Turnbeutel mitnehmen“."))
                     .listRowBackground(Color.clear)
             }
